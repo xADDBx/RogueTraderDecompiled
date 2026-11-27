@@ -1024,7 +1024,8 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		{
 			return mechanicsPosition;
 		}
-		if ((bool)CenterTorso && (flag || (IsProne && RigidbodyController != null && RigidbodyController.RagdollWorking && (AnimationManager == null || AnimationManager.CurrentAction == null || !(AnimationManager.CurrentAction.Action is UnitAnimationActionProne unitAnimationActionProne) || !unitAnimationActionProne.AllowFallingBelowGround))))
+		bool valueOrDefault = (Data?.GetOptional<EntityPartStayOnPlatform>()?.IsOnPlatform()).GetValueOrDefault();
+		if ((bool)CenterTorso && !valueOrDefault && (flag || (IsProne && RigidbodyController != null && RigidbodyController.RagdollWorking && (AnimationManager == null || AnimationManager.CurrentAction == null || !(AnimationManager.CurrentAction.Action is UnitAnimationActionProne unitAnimationActionProne) || !unitAnimationActionProne.AllowFallingBelowGround))))
 		{
 			return base.ViewTransform.position;
 		}

@@ -87,7 +87,7 @@ public class AbilityCutsceneAttack : AbilityCustomLogic
 
 	private IEnumerator<AbilityDeliveryTarget> DeliverAttack(AbilityExecutionContext context, TargetWrapper target, int index)
 	{
-		if (!context.Ability.IsMelee)
+		if (!(context.Ability.Weapon?.Blueprint.IsMelee ?? context.Ability.IsMelee))
 		{
 			return DeliverRangedAttack(context, target, index);
 		}
@@ -128,10 +128,15 @@ public class AbilityCutsceneAttack : AbilityCustomLogic
 		vector += vector2 * num3;
 		position += Vector3.up * ((float)PFStatefulRandom.CutsceneAttack.Range(10, 17) * num2);
 		normalized = (vector - position).normalized;
-		BlueprintProjectile blueprint = context.Ability.ProjectileVariants.Random(PFStatefulRandom.CutsceneAttack);
+		BlueprintProjectile blueprintProjectile = context.Ability.ProjectileVariants.Random(PFStatefulRandom.CutsceneAttack);
+		if (blueprintProjectile == null)
+		{
+			PFLog.Default.Error($"{context.Ability}: cutscene ranged attack has no projectile in its FX settings - skipping attack!");
+			yield break;
+		}
 		Vector3 vector3 = (isHit ? vector : (position + normalized.normalized * num));
 		TargetWrapper projectileTarget = ((!isHit || target.Entity == null) ? ((TargetWrapper)vector3) : target);
-		Projectile projectile = new ProjectileLauncher(blueprint, context.Caster, projectileTarget).Ability(context.Ability).MaxRangeCells(context.Ability.RangeCells).Index(index)
+		Projectile projectile = new ProjectileLauncher(blueprintProjectile, context.Caster, projectileTarget).Ability(context.Ability).MaxRangeCells(context.Ability.RangeCells).Index(index)
 			.Launch();
 		float distance = projectile.Distance(target.Point, position);
 		while (!projectile.IsEnoughTimePassedToTraverseDistance(distance))
