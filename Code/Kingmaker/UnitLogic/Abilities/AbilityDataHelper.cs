@@ -45,6 +45,10 @@ namespace Kingmaker.UnitLogic.Abilities;
 
 public static class AbilityDataHelper
 {
+	private const int MaxCastSpellPredictionDepth = 1;
+
+	private const int MaxDeliveredAbilityDepth = 4;
+
 	public static bool HasIsAllyCondition(this ConditionsChecker conditionsChecker)
 	{
 		if (conditionsChecker.HasConditions)
@@ -127,6 +131,35 @@ public static class AbilityDataHelper
 		return ability.Blueprint.GetComponent<AbilityDeliverChain>() != null;
 	}
 
+	public static bool DeliversAttackPerTarget(this AbilityData ability)
+	{
+		foreach (AbilityEffectRunAction component in ability.Blueprint.GetComponents<AbilityEffectRunAction>())
+		{
+			if (PerformsWeaponAttack(component.Actions))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static bool PerformsWeaponAttack(ActionList actions)
+	{
+		GameAction[] actions2 = actions.Actions;
+		foreach (GameAction gameAction in actions2)
+		{
+			if (gameAction is WarhammerContextActionPerformAttack)
+			{
+				return true;
+			}
+			if (gameAction is Conditional conditional && (PerformsWeaponAttack(conditional.IfTrue) || PerformsWeaponAttack(conditional.IfFalse)))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static HashSet<CustomGridNodeBase> GetChainLightingTargets(this AbilityData ability, TargetWrapper target)
 	{
 		if (ability?.Caster == null)
@@ -144,12 +177,12 @@ public static class AbilityDataHelper
 			return TempHashSet.Get<CustomGridNodeBase>();
 		}
 		HashSet<MechanicEntity> hashSet = new HashSet<MechanicEntity> { mechanicEntity };
-		int value = component.TargetsCount.Value;
-		int num = 0;
-		while (num < value)
+		int num = component.TargetsCount.Calculate(ability.CreateExecutionContext(target));
+		int num2 = 0;
+		while (num2 < num)
 		{
-			num++;
-			if (num >= value)
+			num2++;
+			if (num2 >= num)
 			{
 				continue;
 			}
@@ -272,7 +305,168 @@ public static class AbilityDataHelper
 		return null;
 	}
 
-	public static DamagePredictionData GetDamagePrediction(this AbilityData ability, [CanBeNull] MechanicEntity target, Vector3 casterPosition, AbilityExecutionContext context = null)
+	public static bool DeliversWeaponAttackTo([NotNull] this AbilityData ability, [CanBeNull] MechanicEntity target)
+	{
+		WarhammerAbilityAttackDelivery component = ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>();
+		if (component == null)
+		{
+			return false;
+		}
+		bool num = component.WeaponAttack != 0 && ability.Weapon != null;
+		bool flag = !component.IsPattern || component.PatternProvider.CanTargetDueToType(ability.Caster, target);
+		return num && flag;
+	}
+
+	public static bool CanTargetCovers([CanBeNull] this AbilityData ability)
+	{
+		if (ability != null && ReachesNonUnitTargets(ability))
+		{
+			return ability.IsDamaging();
+		}
+		return false;
+	}
+
+	private static bool ReachesNonUnitTargets(AbilityData ability)
+	{
+		if (!HasWeaponAttack(ability))
+		{
+			AbilitySelectTarget component = ability.Blueprint.GetComponent<AbilitySelectTarget>();
+			return component == null || component.IncludesNonUnitTargets;
+		}
+		return true;
+	}
+
+	public static bool IsIntactDestructible([CanBeNull] this MechanicEntity entity)
+	{
+		if (entity is DestructibleEntity)
+		{
+			PartHealth healthOptional = entity.GetHealthOptional();
+			if (healthOptional != null)
+			{
+				return healthOptional.HitPointsLeft > 0;
+			}
+			return false;
+		}
+		return false;
+	}
+
+	public static bool IsIntactCover([CanBeNull] this MechanicEntity entity)
+	{
+		if (entity is CoverEntity || entity is ThinCoverEntity)
+		{
+			return entity.IsIntactDestructible();
+		}
+		return false;
+	}
+
+	[CanBeNull]
+	public static MechanicEntity GetIntactCover([CanBeNull] this CustomGridNodeBase node)
+	{
+		DestructibleEntity destructibleEntity = node?.GetDestructibleCover();
+		if (destructibleEntity == null || !destructibleEntity.IsIntactCover())
+		{
+			return null;
+		}
+		return destructibleEntity;
+	}
+
+	public static bool IsTargetableCover([CanBeNull] this MechanicEntity entity, [CanBeNull] AbilityData ability)
+	{
+		if (entity.IsIntactCover())
+		{
+			return ability.CanTargetCovers();
+		}
+		return false;
+	}
+
+	public static bool IsCoverUnderCursor([CanBeNull] this MechanicEntity entity, [CanBeNull] AbilityData ability, Vector3 cursorPosition)
+	{
+		if (!entity.IsTargetableCover(ability))
+		{
+			return false;
+		}
+		CustomGridNodeBase nearestNodeXZUnwalkable = cursorPosition.GetNearestNodeXZUnwalkable();
+		if (nearestNodeXZUnwalkable != null)
+		{
+			return entity.GetOccupiedNodes().Contains(nearestNodeXZUnwalkable);
+		}
+		return false;
+	}
+
+	public static bool IsDamaging([CanBeNull] this AbilityData ability)
+	{
+		if (ability != null)
+		{
+			if (!HasWeaponAttack(ability))
+			{
+				return HasDamagingEffect(ability.Blueprint, 0);
+			}
+			return true;
+		}
+		return false;
+	}
+
+	private static bool HasWeaponAttack(AbilityData ability)
+	{
+		if (HasWeaponDelivery(ability.Blueprint))
+		{
+			return ability.Weapon != null;
+		}
+		return false;
+	}
+
+	private static bool HasWeaponDelivery([CanBeNull] BlueprintAbility blueprint)
+	{
+		WarhammerAbilityAttackDelivery component = blueprint.GetComponent<WarhammerAbilityAttackDelivery>();
+		if (component != null)
+		{
+			return component.WeaponAttack != WarhammerAbilityAttackDelivery.WeaponAttackType.None;
+		}
+		return false;
+	}
+
+	private static bool HasDamagingEffect([CanBeNull] BlueprintAbility blueprint, int deliveryDepth)
+	{
+		if (blueprint == null)
+		{
+			return false;
+		}
+		if (deliveryDepth > 0 && HasWeaponDelivery(blueprint))
+		{
+			return true;
+		}
+		if (blueprint.GetComponent<AbilityMeleeBurst>() != null)
+		{
+			return true;
+		}
+		foreach (AbilityEffectRunAction component in blueprint.GetComponents<AbilityEffectRunAction>())
+		{
+			if (HasDamagingAction(component.Actions, deliveryDepth))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static bool HasDamagingAction([CanBeNull] ActionList actions, int deliveryDepth)
+	{
+		if (actions == null)
+		{
+			return false;
+		}
+		GameAction[] actions2 = actions.Actions;
+		foreach (GameAction gameAction in actions2)
+		{
+			if (gameAction is IDamagePredictingAction || ((gameAction is Conditional conditional) ? (HasDamagingAction(conditional.IfTrue, deliveryDepth) || HasDamagingAction(conditional.IfFalse, deliveryDepth)) : ((gameAction is ContextActionSavingThrow contextActionSavingThrow) ? HasDamagingAction(contextActionSavingThrow.Actions, deliveryDepth) : ((gameAction is ContextActionConditionalSaved contextActionConditionalSaved) ? (HasDamagingAction(contextActionConditionalSaved.Failed, deliveryDepth) || HasDamagingAction(contextActionConditionalSaved.Succeed, deliveryDepth)) : (gameAction is ContextActionDeliverAbilityEffect contextActionDeliverAbilityEffect && deliveryDepth < 4 && HasDamagingEffect(contextActionDeliverAbilityEffect.Ability, deliveryDepth + 1))))))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public static DamagePredictionData GetDamagePrediction(this AbilityData ability, [CanBeNull] MechanicEntity target, Vector3 casterPosition, AbilityExecutionContext context = null, [CanBeNull] DamageData overpenetrationDamage = null, int damagePercent = 100)
 	{
 		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
@@ -284,31 +478,34 @@ public static class AbilityDataHelper
 					MaxDamage = 0,
 					Penetration = 0
 				};
+				DamageData weaponDamageData = null;
+				bool flag = false;
 				if (target is StarshipEntity && (ability.StarshipWeapon != null || (bool)ability.Blueprint.GetComponent<AbilityCustomStarshipRam>()))
 				{
 					return GetStarshipDamagePrediction(target as StarshipEntity, casterPosition, ability, ability.StarshipWeapon).resultDamage;
 				}
-				WarhammerAbilityAttackDelivery component = ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>();
-				bool num = component != null && component.WeaponAttack != 0 && ability.Weapon != null;
-				bool flag = component != null && (!component.IsPattern || component.PatternProvider.CanTargetDueToType(ability.Caster, target));
-				if (num && flag)
+				if (ability.DeliversWeaponAttackTo(target))
 				{
 					bool flag2 = Rulebook.Trigger(new RuleCalculateHitChances(ability.Caster, target, ability, 0)).RighteousFuryChanceRule.ResultChance >= 100;
 					int enemyTargetCountInPattern = GetEnemyTargetCountInPattern(ability);
 					using (ContextData<EnemyTargetsInPatternData>.Request().Setup(enemyTargetCountInPattern))
 					{
 						MechanicEntity caster = ability.Caster;
+						OverpenetrationData? overpenetrationData = ((overpenetrationDamage != null) ? new OverpenetrationData?(new OverpenetrationData(overpenetrationDamage)) : null);
 						bool forceCrit = flag2;
-						DamageData resultDamage = new CalculateDamageParams(caster, target, ability, null, null, null, null, null, forceCrit).Trigger().ResultDamage;
+						bool calculatedOverpenetration = overpenetrationDamage != null;
+						DamageData resultDamage = new CalculateDamageParams(caster, target, ability, null, null, null, null, overpenetrationData, forceCrit, calculatedOverpenetration, doNotUseCrModifier: false, unmodifiable: false, ignoreDamageTypeArmorReduction: false, damagePercent).Trigger().ResultDamage;
 						if (resultDamage == null)
 						{
 							Debug.LogError("Weapon calculate damage is broken: RuleCalculateDamage == NULL");
 							return null;
 						}
+						weaponDamageData = resultDamage;
+						flag = IsDamageNullifyGuaranteed(ability, target, resultDamage);
 						DamagePredictionData damagePredictionData2 = new DamagePredictionData
 						{
-							MinDamage = resultDamage.MinValue,
-							MaxDamage = resultDamage.MaxValue,
+							MinDamage = ((!flag) ? resultDamage.MinValue : 0),
+							MaxDamage = ((!flag) ? resultDamage.MaxValue : 0),
 							Penetration = resultDamage.Penetration.Value
 						};
 						damagePredictionData += damagePredictionData2;
@@ -329,20 +526,21 @@ public static class AbilityDataHelper
 							return null;
 						}
 						int rateOfFire = ability.Blueprint.GetComponent<AbilityMeleeBurst>().GetRateOfFire(ability.CreateExecutionContext(target));
+						bool flag4 = IsDamageNullifyGuaranteed(ability, target, resultDamage2);
 						DamagePredictionData damagePredictionData3 = new DamagePredictionData
 						{
-							MinDamage = resultDamage2.MinValue * rateOfFire,
-							MaxDamage = resultDamage2.MaxValue * rateOfFire,
+							MinDamage = ((!flag4) ? (resultDamage2.MinValue * rateOfFire) : 0),
+							MaxDamage = ((!flag4) ? (resultDamage2.MaxValue * rateOfFire) : 0),
 							Penetration = resultDamage2.Penetration.Value
 						};
 						damagePredictionData += damagePredictionData3;
 					}
 				}
-				foreach (AbilityEffectRunAction component2 in ability.Blueprint.GetComponents<AbilityEffectRunAction>())
+				foreach (AbilityEffectRunAction component in ability.Blueprint.GetComponents<AbilityEffectRunAction>())
 				{
 					try
 					{
-						DamagePredictionData actionsDamage = GetActionsDamage(ability, component2.Actions, context, casterPosition, target ?? Game.Instance.DefaultUnit);
+						DamagePredictionData actionsDamage = GetActionsDamage(ability, component.Actions, context, casterPosition, target ?? Game.Instance.DefaultUnit);
 						damagePredictionData += actionsDamage;
 					}
 					catch (Exception ex)
@@ -350,9 +548,23 @@ public static class AbilityDataHelper
 						LogChannel.Default.Error(ex);
 					}
 				}
-				return (damagePredictionData.MaxDamage == 0) ? null : damagePredictionData;
+				if (damagePredictionData.MaxDamage == 0 && !flag)
+				{
+					return null;
+				}
+				damagePredictionData.WeaponDamageData = weaponDamageData;
+				return damagePredictionData;
 			}
 		}
+	}
+
+	public static bool IsDamageNullifyGuaranteed([NotNull] AbilityData ability, [CanBeNull] MechanicEntity target, [NotNull] DamageData damage)
+	{
+		if (target == null)
+		{
+			return false;
+		}
+		return Rulebook.Trigger(new RuleCalculateDamageNullifyChance(ability.Caster, target, damage, ability)).IsNullifyGuaranteed;
 	}
 
 	private static int GetEnemyTargetCountInPattern(AbilityData abilityData)
@@ -496,17 +708,6 @@ public static class AbilityDataHelper
 					damagePredictionData2 = (flag ? GetActionsDamage(ability, conditional.IfTrue, context, casterPosition, target) : GetActionsDamage(ability, conditional.IfFalse, context, casterPosition, target));
 				}
 			}
-			else if (gameAction is ContextActionDealDamage contextActionDealDamage)
-			{
-				if (context == null)
-				{
-					context = ability.CreateExecutionContext(target, casterPosition);
-				}
-				using (ContextData<MechanicsContext.Data>.Request().Setup(context, target))
-				{
-					damagePredictionData2 = contextActionDealDamage.GetDamagePrediction(context, target.Entity);
-				}
-			}
 			else if (gameAction is ContextActionSavingThrow contextActionSavingThrow)
 			{
 				if (context == null)
@@ -541,7 +742,7 @@ public static class AbilityDataHelper
 					damagePredictionData2 = DamagePredictionData.Merge(actionsDamage3, actionsDamage4);
 				}
 			}
-			else if (gameAction is ContextActionAttackWithFirstWeaponAbility contextActionAttackWithFirstWeaponAbility)
+			else if (gameAction is IDamagePredictingAction damagePredictingAction)
 			{
 				if (context == null)
 				{
@@ -549,8 +750,12 @@ public static class AbilityDataHelper
 				}
 				using (ContextData<MechanicsContext.Data>.Request().Setup(context, target))
 				{
-					damagePredictionData2 = contextActionAttackWithFirstWeaponAbility.GetDamagePrediction(context, target.Entity, casterPosition);
+					damagePredictionData2 = damagePredictingAction.GetDamagePrediction(context, target.Entity, casterPosition);
 				}
+			}
+			else if (gameAction is ContextActionDeliverAbilityEffect { Ability: not null } contextActionDeliverAbilityEffect)
+			{
+				damagePredictionData2 = new AbilityData(contextActionDeliverAbilityEffect.Ability, ability.Caster).GetDamagePrediction(target.Entity, casterPosition);
 			}
 			if (damagePredictionData2 != null)
 			{
@@ -564,7 +769,7 @@ public static class AbilityDataHelper
 		return damagePredictionData;
 	}
 
-	public static void GatherAffectedTargetsData(this AbilityData ability, OrientedPatternData pattern, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, in List<AbilityTargetUIData> listToFill, [CanBeNull] MechanicEntity targetEntity = null)
+	public static void GatherAffectedTargetsData(this AbilityData ability, in OrientedPatternData pattern, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, in List<AbilityTargetUIData> listToFill, [CanBeNull] MechanicEntity targetEntity = null)
 	{
 		if (clickedTarget == null)
 		{
@@ -576,17 +781,28 @@ public static class AbilityDataHelper
 		overpenetrationUIData.OverpenetrationDamagePercent = 100;
 		overpenetrationUIData.OverpenetrationHitChance = 100f;
 		OverpenetrationUIData overpenetrationData = overpenetrationUIData;
+		int sidePatternDamagePercent = AoEPatternHelper.GetSidePatternDamagePercent(ability);
 		HashSet<MechanicEntity> value;
 		if (ability.IsSingleShot)
 		{
 			using (CollectionPool<HashSet<MechanicEntity>, MechanicEntity>.Get(out value))
 			{
+				bool flag = ability.CanTargetCovers();
 				foreach (CustomGridNodeBase item in pattern.Nodes.OrderBy((CustomGridNodeBase node) => node.CellDistanceTo(casterPosition.GetNearestNodeXZ())))
 				{
-					BaseUnitEntity unit = item.GetUnit();
-					if (unit != null && !value.Contains(unit) && (targetEntity == null || targetEntity == unit) && !unit.IsExtra && CheckAffectedEntity(context, pattern, casterPosition, unit, out var uiData, ref overpenetrationData))
+					BaseUnitEntity baseUnitEntity = item.GetAllUnits().FirstOrDefault(ability.IsValidTargetForAttack);
+					MechanicEntity mechanicEntity = baseUnitEntity;
+					if (mechanicEntity == null && flag)
 					{
-						value.Add(unit);
+						DestructibleEntity destructibleCover = item.GetDestructibleCover();
+						if (destructibleCover.IsIntactCover() && ability.IsValidTargetForAttack(destructibleCover))
+						{
+							mechanicEntity = destructibleCover;
+						}
+					}
+					if (mechanicEntity != null && !value.Contains(mechanicEntity) && (targetEntity == null || targetEntity == mechanicEntity) && (baseUnitEntity == null || !baseUnitEntity.IsExtra) && CheckAffectedEntity(context, in pattern, casterPosition, mechanicEntity, sidePatternDamagePercent, out var uiData, ref overpenetrationData))
+					{
+						value.Add(mechanicEntity);
 						listToFill.Add(uiData);
 						ObjectExtensions.Or(AbilityTargetUIDataCache.Instance, null)?.AddOrReplace(uiData);
 					}
@@ -595,19 +811,26 @@ public static class AbilityDataHelper
 			}
 		}
 		foreach (BaseUnitEntity item2 in from u in Game.Instance.State.AllBaseUnits
-			where u != null
+			where u != null && ability.IsValidTargetForAttack(u)
 			orderby u.SqrDistanceTo(casterPosition) descending
 			select u)
 		{
-			if ((targetEntity == null || targetEntity == item2) && !item2.IsExtra && CheckAffectedEntity(context, pattern, casterPosition, item2, out var uiData2, ref overpenetrationData))
+			if ((targetEntity == null || targetEntity == item2) && !item2.IsExtra && CheckAffectedEntity(context, in pattern, casterPosition, item2, sidePatternDamagePercent, out var uiData2, ref overpenetrationData))
 			{
 				listToFill.Add(uiData2);
 				ObjectExtensions.Or(AbilityTargetUIDataCache.Instance, null)?.AddOrReplace(uiData2);
 			}
 		}
+		if (!ReachesNonUnitTargets(ability))
+		{
+			return;
+		}
+		IAbilityAoEPatternProvider patternSettings = ability.GetPatternSettings();
+		bool flag2 = patternSettings != null && !patternSettings.IncludesDestructiblesInPattern;
+		MechanicEntity mechanicEntity2 = (flag2 ? clickedTarget.Point.GetNearestNodeXZUnwalkable().GetIntactCover() : null);
 		foreach (DestructibleEntity destructibleEntity in Game.Instance.State.DestructibleEntities)
 		{
-			if ((targetEntity == null || targetEntity == destructibleEntity) && CheckAffectedEntity(context, pattern, casterPosition, destructibleEntity, out var uiData3, ref overpenetrationData))
+			if ((targetEntity == null || targetEntity == destructibleEntity) && destructibleEntity.IsIntactDestructible() && (!flag2 || mechanicEntity2 == destructibleEntity) && CheckAffectedEntity(context, in pattern, casterPosition, destructibleEntity, sidePatternDamagePercent, out var uiData3, ref overpenetrationData))
 			{
 				listToFill.Add(uiData3);
 				ObjectExtensions.Or(AbilityTargetUIDataCache.Instance, null)?.AddOrReplace(uiData3);
@@ -615,7 +838,415 @@ public static class AbilityDataHelper
 		}
 	}
 
-	private static bool IsEntityAffected(AbilityExecutionContext context, MechanicEntity entity, OrientedPatternData pattern, Vector3? desiredPosition = null)
+	public static void CollectContourPreview(this AbilityData ability, OrientedPatternData corePattern, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, in List<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargets)
+	{
+		MechanicEntity caster = ability.Caster;
+		if (caster == null || corePattern.IsEmpty)
+		{
+			return;
+		}
+		using (ContextData<DisableStatefulRandomContext>.Request())
+		{
+			List<IContourCoreProvider> value;
+			using (CollectionPool<List<IContourCoreProvider>, IContourCoreProvider>.Get(out value))
+			{
+				List<IContourProvider> value2;
+				using (CollectionPool<List<IContourProvider>, IContourProvider>.Get(out value2))
+				{
+					CollectCasterContourProviders(ability, caster, value);
+					CollectAbilityActionsContourProviders(ability, casterPosition, clickedTarget, value2);
+					if ((value.Count == 0 && value2.Count == 0) || clickedTarget == null || !ability.CanTargetFromNode(casterPosition.GetNearestNodeXZUnwalkable(), null, clickedTarget, out var _, out var _))
+					{
+						return;
+					}
+					int targetsCount;
+					(int, int) castDamageSum = SumPredictedCastDamageForContour(in affectedTargets, out targetsCount);
+					List<MechanicEntity> value3;
+					using (CollectionPool<List<MechanicEntity>, MechanicEntity>.Get(out value3))
+					{
+						if (value2.Count > 0)
+						{
+							CopyAbilityAffectedTargets(in affectedTargets, value3);
+						}
+						HashSet<CustomGridNodeBase> value4;
+						using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value4))
+						{
+							RuleCalculatePatternContour contourRule = RuleCalculatePatternContour.Calculate(caster, ability);
+							foreach (IContourCoreProvider item in value)
+							{
+								CollectCasterContour(ability, item, contourRule, corePattern, casterPosition, clickedTarget, castDamageSum, targetsCount, value4, in affectedTargets);
+							}
+							foreach (IContourProvider item2 in value2)
+							{
+								CollectActionContour(ability, item2, contourRule, corePattern, casterPosition, value3, clickedTarget, castDamageSum, targetsCount, value4, in affectedTargets);
+							}
+							foreach (CustomGridNodeBase item3 in value4)
+							{
+								contourCellsOut.Add(item3);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static void CollectCasterContour(AbilityData ability, IContourCoreProvider contourProvider, RuleCalculatePatternContour contourRule, OrientedPatternData corePattern, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		List<AbilityData> value;
+		using (CollectionPool<List<AbilityData>, AbilityData>.Get(out value))
+		{
+			CollectContourAbilities(contourProvider, ability.Caster, value);
+			HashSet<CustomGridNodeBase> value2;
+			using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value2))
+			{
+				contourProvider.CollectContourCore(corePattern, ability.Caster, clickedTarget, value2);
+				HandleContourPrediction(ability, value, contourRule, value2, corePattern, casterPosition, castDamageSum, castTargetsCount, contourCellsOut, in affectedTargetsOut);
+			}
+		}
+	}
+
+	private static void CollectActionContour(AbilityData ability, IContourProvider contourProvider, RuleCalculatePatternContour contourRule, OrientedPatternData corePattern, Vector3 casterPosition, List<MechanicEntity> abilityAffectedTargets, [CanBeNull] TargetWrapper clickedTarget, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		List<AbilityData> value;
+		using (CollectionPool<List<AbilityData>, AbilityData>.Get(out value))
+		{
+			CollectContourAbilities(contourProvider, ability.Caster, value);
+			List<TargetWrapper> value2;
+			using (CollectionPool<List<TargetWrapper>, TargetWrapper>.Get(out value2))
+			{
+				foreach (MechanicEntity abilityAffectedTarget in abilityAffectedTargets)
+				{
+					value2.Add((clickedTarget != null && clickedTarget.Entity == abilityAffectedTarget) ? clickedTarget : new TargetWrapper(abilityAffectedTarget));
+				}
+				if (value2.Count == 0 && clickedTarget != null)
+				{
+					value2.Add(clickedTarget);
+				}
+				if (!(contourProvider is IContourCoreProvider contourProvider2))
+				{
+					if (contourProvider is IContourCellsProvider cellsProvider)
+					{
+						CollectCellsContourProviderPrediction(ability, cellsProvider, value, corePattern, casterPosition, value2, castDamageSum, castTargetsCount, contourCellsOut, in affectedTargetsOut);
+					}
+				}
+				else
+				{
+					CollectContourProviderPrediction(ability, contourProvider2, value, contourRule, corePattern, casterPosition, value2, castDamageSum, castTargetsCount, contourCellsOut, in affectedTargetsOut);
+				}
+			}
+		}
+	}
+
+	private static void CollectContourProviderPrediction(AbilityData ability, IContourCoreProvider contourProvider, List<AbilityData> contourAbilities, RuleCalculatePatternContour contourRule, OrientedPatternData corePattern, Vector3 casterPosition, List<TargetWrapper> actionTargets, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		HashSet<CustomGridNodeBase> value;
+		using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
+		{
+			foreach (TargetWrapper actionTarget in actionTargets)
+			{
+				value.Clear();
+				contourProvider.CollectContourCore(corePattern, ability.Caster, actionTarget, value);
+				HandleContourPrediction(ability, contourAbilities, contourRule, value, corePattern, casterPosition, castDamageSum, castTargetsCount, contourCellsOut, in affectedTargetsOut);
+			}
+		}
+	}
+
+	private static void CollectCellsContourProviderPrediction(AbilityData ability, IContourCellsProvider cellsProvider, List<AbilityData> contourAbilities, OrientedPatternData corePattern, Vector3 casterPosition, List<TargetWrapper> actionTargets, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		foreach (TargetWrapper actionTarget in actionTargets)
+		{
+			HandleCellsContourPrediction(ability, cellsProvider, contourAbilities, actionTarget, corePattern, casterPosition, castDamageSum, castTargetsCount, contourCellsOut, in affectedTargetsOut);
+		}
+	}
+
+	private static void HandleCellsContourPrediction(AbilityData ability, IContourCellsProvider cellsProvider, List<AbilityData> contourAbilities, [CanBeNull] TargetWrapper target, OrientedPatternData corePattern, Vector3 casterPosition, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		MechanicEntity caster = ability.Caster;
+		List<CustomGridNodeBase> value;
+		using (CollectionPool<List<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
+		{
+			List<TargetWrapper> value2;
+			using (CollectionPool<List<TargetWrapper>, TargetWrapper>.Get(out value2))
+			{
+				cellsProvider.CollectContourCells(caster, casterPosition, ability, target, value, value2);
+				foreach (CustomGridNodeBase item in value)
+				{
+					if (!corePattern.Contains(item))
+					{
+						contourCellsOut.Add(item);
+					}
+				}
+				AddContourDeliveriesPredict(ability, contourAbilities, value2, casterPosition, castDamageSum, castTargetsCount, in affectedTargetsOut);
+			}
+		}
+	}
+
+	private static void HandleContourPrediction(AbilityData ability, List<AbilityData> contourAbilities, RuleCalculatePatternContour contourRule, HashSet<CustomGridNodeBase> contourCore, OrientedPatternData corePattern, Vector3 casterPosition, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, HashSet<CustomGridNodeBase> contourCellsOut, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		if (contourCore.Count == 0)
+		{
+			return;
+		}
+		using PatternContour patternContour = PatternContour.Build(contourRule, contourCore, casterPosition);
+		if (patternContour.IsEmpty)
+		{
+			return;
+		}
+		foreach (CustomGridNodeBase cell in patternContour.Cells)
+		{
+			if (!corePattern.Contains(cell))
+			{
+				contourCellsOut.Add(cell);
+			}
+		}
+		List<TargetWrapper> value;
+		using (CollectionPool<List<TargetWrapper>, TargetWrapper>.Get(out value))
+		{
+			patternContour.CollectCellDeliveriesTargets(value);
+			AddContourDeliveriesPredict(ability, contourAbilities, value, casterPosition, castDamageSum, castTargetsCount, in affectedTargetsOut);
+		}
+	}
+
+	private static void AddContourDeliveriesPredict(AbilityData ability, List<AbilityData> contourAbilities, List<TargetWrapper> deliveries, Vector3 casterPosition, (int SumMin, int SumMax) castDamageSum, int castTargetsCount, in List<AbilityTargetUIData> affectedTargetsOut)
+	{
+		Dictionary<MechanicEntity, int> value;
+		using (CollectionPool<Dictionary<MechanicEntity, int>, KeyValuePair<MechanicEntity, int>>.Get(out value))
+		{
+			foreach (TargetWrapper delivery in deliveries)
+			{
+				MechanicEntity entity = delivery.Entity;
+				if (entity != null)
+				{
+					value.TryGetValue(entity, out var value2);
+					value[entity] = value2 + 1;
+				}
+			}
+			foreach (var (entity2, hits) in value)
+			{
+				AddContourDamagePredict(ability, contourAbilities, entity2, casterPosition, castDamageSum, castTargetsCount, hits, in affectedTargetsOut);
+			}
+		}
+	}
+
+	private static void CopyAbilityAffectedTargets(in List<AbilityTargetUIData> affectedTargets, List<MechanicEntity> abilityAffectedTargetsCopy)
+	{
+		foreach (AbilityTargetUIData affectedTarget in affectedTargets)
+		{
+			abilityAffectedTargetsCopy.Add(affectedTarget.Target);
+		}
+	}
+
+	private static void CollectCasterContourProviders(AbilityData ability, MechanicEntity caster, List<IContourCoreProvider> providersOut)
+	{
+		foreach (BlueprintComponent component in caster.Facts.GetComponents<BlueprintComponent>())
+		{
+			if (component is IContourCoreProvider contourCoreProvider && contourCoreProvider.MatchesForPreview(ability))
+			{
+				providersOut.Add(contourCoreProvider);
+			}
+		}
+	}
+
+	private static void CollectAbilityActionsContourProviders(AbilityData ability, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, List<IContourProvider> actionsOut)
+	{
+		BlueprintComponentsEnumerator<AbilityEffectRunAction> components = ability.Blueprint.GetComponents<AbilityEffectRunAction>();
+		AbilityExecutionContext context = null;
+		foreach (AbilityEffectRunAction item in components)
+		{
+			CollectAbilityActionsContourProviders(ability, item.Actions, ref context, casterPosition, clickedTarget, actionsOut, 0);
+		}
+	}
+
+	private static void CollectAbilityActionsContourProviders([NotNull] AbilityData ability, [NotNull] ActionList actions, [CanBeNull] ref AbilityExecutionContext context, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, List<IContourProvider> actionsOut, int castDepth)
+	{
+		GameAction[] actions2 = actions.Actions;
+		foreach (GameAction gameAction in actions2)
+		{
+			GameAction gameAction2 = gameAction;
+			if (!(gameAction2 is Conditional conditional))
+			{
+				if (!(gameAction2 is ContextActionSavingThrow contextActionSavingThrow))
+				{
+					if (!(gameAction2 is ContextActionConditionalSaved contextActionConditionalSaved))
+					{
+						if (gameAction2 is ContextActionCastSpell contextActionCastSpell && castDepth < 1 && contextActionCastSpell.Spell != null)
+						{
+							foreach (AbilityEffectRunAction component in contextActionCastSpell.Spell.GetComponents<AbilityEffectRunAction>())
+							{
+								CollectAbilityActionsContourProviders(ability, component.Actions, ref context, casterPosition, clickedTarget, actionsOut, castDepth + 1);
+							}
+						}
+						else if (gameAction is IContourProvider contourProvider && contourProvider.MatchesForPreview(ability))
+						{
+							actionsOut.Add(contourProvider);
+						}
+					}
+					else
+					{
+						CollectAbilityActionsContourProviders(ability, contextActionConditionalSaved.Failed, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+						CollectAbilityActionsContourProviders(ability, contextActionConditionalSaved.Succeed, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+					}
+				}
+				else
+				{
+					CollectAbilityActionsContourProviders(ability, contextActionSavingThrow.Actions, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+				}
+			}
+			else
+			{
+				HandleAbilityConditionalActionForContourProvider(ability, conditional, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+			}
+		}
+	}
+
+	private static void HandleAbilityConditionalActionForContourProvider([NotNull] AbilityData ability, [NotNull] Conditional conditional, [CanBeNull] ref AbilityExecutionContext context, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, List<IContourProvider> actionsOut, int castDepth)
+	{
+		bool flag = false;
+		if (clickedTarget != null)
+		{
+			if (context == null)
+			{
+				context = ability.CreateExecutionContext(clickedTarget, casterPosition);
+			}
+			using (ContextData<MechanicsContext.Data>.Request().Setup(context, clickedTarget))
+			{
+				using (context.GetDataScope(clickedTarget))
+				{
+					flag = conditional.ConditionsChecker.Check();
+				}
+			}
+		}
+		CollectAbilityActionsContourProviders(ability, flag ? conditional.IfTrue : conditional.IfFalse, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+	}
+
+	public static OrientedPatternData BuildCoreHighlight(OrientedPatternData core)
+	{
+		if (core.IsEmpty)
+		{
+			return core;
+		}
+		CustomGridNodeBase customGridNodeBase = core.ApplicationNode;
+		Dictionary<CustomGridNodeBase, PatternCellDataAccumulator> dictionary = new Dictionary<CustomGridNodeBase, PatternCellDataAccumulator>();
+		foreach (CustomGridNodeBase node in core.Nodes)
+		{
+			if (customGridNodeBase == null)
+			{
+				customGridNodeBase = node;
+			}
+			dictionary[node] = new PatternCellDataAccumulator(new float[1] { 1f }, 0f, 0f, 0f, mainCell: true);
+		}
+		if (customGridNodeBase == null || dictionary.Count == 0)
+		{
+			return core;
+		}
+		return new OrientedPatternData(dictionary, customGridNodeBase);
+	}
+
+	private static void CollectContourAbilities(IContourProvider contourProvider, MechanicEntity caster, List<AbilityData> abilitiesOut)
+	{
+		foreach (BlueprintAbility contourAbility in contourProvider.ContourAbilities)
+		{
+			if (contourAbility != null)
+			{
+				abilitiesOut.Add(new AbilityData(contourAbility, caster));
+			}
+		}
+	}
+
+	private static void AddContourDamagePredict(AbilityData ability, List<AbilityData> contourAbilities, MechanicEntity entity, Vector3 casterPosition, (int SumMin, int SumMax) castDamage, int targetsCount, int hits, in List<AbilityTargetUIData> affectedTargets)
+	{
+		int num = -1;
+		for (int i = 0; i < affectedTargets.Count; i++)
+		{
+			if (affectedTargets[i].Target == entity)
+			{
+				num = i;
+				break;
+			}
+		}
+		DamagePredictionData damagePredictionData = null;
+		DamagePredictionData damagePredictionData2 = null;
+		try
+		{
+			damagePredictionData = PredictContourDamage(contourAbilities, entity, casterPosition, castDamage.SumMin, targetsCount);
+			damagePredictionData2 = ((castDamage.SumMax == castDamage.SumMin) ? damagePredictionData : PredictContourDamage(contourAbilities, entity, casterPosition, castDamage.SumMax, targetsCount));
+		}
+		catch (Exception ex)
+		{
+			LogChannel.Default.Error(ex);
+		}
+		if (damagePredictionData == null)
+		{
+			damagePredictionData = damagePredictionData2;
+		}
+		if (damagePredictionData2 == null)
+		{
+			damagePredictionData2 = damagePredictionData;
+		}
+		int num2 = ((damagePredictionData2 != null) ? (Math.Min(damagePredictionData.MinDamage, damagePredictionData2.MinDamage) * hits) : 0);
+		int num3 = ((damagePredictionData2 != null) ? (Math.Max(damagePredictionData.MaxDamage, damagePredictionData2.MaxDamage) * hits) : 0);
+		AbilityTargetUIData abilityTargetUIData2;
+		if (num >= 0)
+		{
+			AbilityTargetUIData abilityTargetUIData = affectedTargets[num];
+			int? minDamageOverride = abilityTargetUIData.MinDamage + num2;
+			int? maxDamageOverride = abilityTargetUIData.MaxDamage + num3;
+			abilityTargetUIData2 = abilityTargetUIData.CopyWithOverride(null, null, null, null, null, null, minDamageOverride, maxDamageOverride);
+			affectedTargets[num] = abilityTargetUIData2;
+		}
+		else
+		{
+			abilityTargetUIData2 = new AbilityTargetUIData(ability, entity, casterPosition, hitAlways: true, 100f, 100f, num2, num3, 1, 1, null, 0f, 0f, 0f, isContourTarget: true);
+			affectedTargets.Add(abilityTargetUIData2);
+		}
+		ObjectExtensions.Or(AbilityTargetUIDataCache.Instance, null)?.AddOrReplace(abilityTargetUIData2);
+	}
+
+	[CanBeNull]
+	private static DamagePredictionData PredictContourDamage(List<AbilityData> contourAbilities, MechanicEntity target, Vector3 casterPosition, int castDamage, int castTargetsCount)
+	{
+		DamagePredictionData damagePredictionData = null;
+		foreach (AbilityData contourAbility in contourAbilities)
+		{
+			AbilityExecutionContext abilityExecutionContext = contourAbility.CreateExecutionContext(new TargetWrapper(target ?? contourAbility.Caster));
+			abilityExecutionContext.HandedCast = new HandedCastData
+			{
+				DealtDamage = castDamage,
+				DamagedTargetsCount = castTargetsCount
+			};
+			DamagePredictionData damagePrediction = contourAbility.GetDamagePrediction(target, casterPosition, abilityExecutionContext);
+			if (damagePrediction != null)
+			{
+				if (damagePredictionData == null)
+				{
+					damagePredictionData = new DamagePredictionData();
+				}
+				damagePredictionData += damagePrediction;
+			}
+		}
+		return damagePredictionData;
+	}
+
+	private static (int SumMin, int SumMax) SumPredictedCastDamageForContour(in List<AbilityTargetUIData> affectedTargets, out int targetsCount)
+	{
+		int num = 0;
+		int num2 = 0;
+		targetsCount = 0;
+		foreach (AbilityTargetUIData affectedTarget in affectedTargets)
+		{
+			if (!affectedTarget.IsContourTarget && affectedTarget.Target != null)
+			{
+				int num3 = ((affectedTarget.Ability.Blueprint.GetComponent<AbilityMeleeBurst>() != null) ? 1 : Math.Max(1, affectedTarget.BurstIndex));
+				num += affectedTarget.MinDamage * num3;
+				num2 += affectedTarget.MaxDamage * num3;
+				targetsCount++;
+			}
+		}
+		return (SumMin: num, SumMax: num2);
+	}
+
+	private static bool IsEntityAffected(AbilityExecutionContext context, MechanicEntity entity, in OrientedPatternData pattern, Vector3? desiredPosition = null)
 	{
 		foreach (CustomGridNodeBase item in desiredPosition.HasValue ? entity.GetOccupiedNodes(desiredPosition.Value) : entity.GetOccupiedNodes())
 		{
@@ -635,19 +1266,20 @@ public static class AbilityDataHelper
 		}
 	}
 
-	private static bool CheckAffectedEntity(AbilityExecutionContext context, OrientedPatternData pattern, Vector3 casterPosition, MechanicEntity entity, out AbilityTargetUIData uiData, ref OverpenetrationUIData overpenetrationData)
+	private static bool CheckAffectedEntity(AbilityExecutionContext context, in OrientedPatternData pattern, Vector3 casterPosition, MechanicEntity entity, int sidePatternDamagePercent, out AbilityTargetUIData uiData, ref OverpenetrationUIData overpenetrationData)
 	{
 		AbilityData ability = context.Ability;
-		if (!IsEntityAffected(context, entity, pattern, (ability.Caster == entity) ? new Vector3?(casterPosition) : null))
+		if (!IsEntityAffected(context, entity, in pattern, (ability.Caster == entity) ? new Vector3?(casterPosition) : null))
 		{
 			uiData = default(AbilityTargetUIData);
 			return false;
 		}
 		if (ability.IsAOE || ability.IsCharge || ability.IsStarshipAttack)
 		{
+			int damagePercent = AoEPatternHelper.GetDamagePercent(entity, in pattern, sidePatternDamagePercent);
 			using (context.GetDataScope())
 			{
-				uiData = new AbilityTargetUIData(ability, entity, casterPosition, ref overpenetrationData);
+				uiData = new AbilityTargetUIData(ability, entity, casterPosition, ref overpenetrationData, isAbilityRedirected: false, damagePercent);
 			}
 			return true;
 		}
@@ -658,6 +1290,11 @@ public static class AbilityDataHelper
 				uiData = default(AbilityTargetUIData);
 				return false;
 			}
+			uiData = new AbilityTargetUIData(ability, entity, casterPosition, ref overpenetrationData);
+			return true;
+		}
+		if (ability.IsChainLighting() && ability.DeliversAttackPerTarget())
+		{
 			uiData = new AbilityTargetUIData(ability, entity, casterPosition, ref overpenetrationData);
 			return true;
 		}

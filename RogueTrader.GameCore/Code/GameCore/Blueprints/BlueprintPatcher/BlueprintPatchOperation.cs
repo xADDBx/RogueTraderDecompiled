@@ -25,6 +25,8 @@ public abstract class BlueprintPatchOperation
 
 	public virtual void Apply(SimpleBlueprint bp)
 	{
+		field = null;
+		fieldType = null;
 		object obj = bp;
 		concreteBlueprintType = bp.GetType();
 		string[] array = FieldName.Split('.');

@@ -60,7 +60,7 @@ public class TaskUseAreaTransition : ClockworkRunnerTask
 		Guid groupGuid = Guid.NewGuid();
 		UnitCommandsRunner.MoveSelectedUnitsToPointRT(transform.position, ClickGroundHandler.GetDefaultDirection(transform.position), Game.Instance.IsControllerGamepad, preview: false, BlueprintRoot.Instance.Formations.MinSpaceFactor, null, delegate(BaseUnitEntity unit, MoveCommandSettings settings)
 		{
-			ForcedPath forcedPath = PathfindingService.Instance.FindPathRT_Blocking(unit.MovementAgent, ((MechanicEntity)m_Transition.Owner).Position, 2f);
+			ForcedPath forcedPath = RealTimePathfindingService.Instance.FindPathRT_Blocking(unit.MovementAgent, ((MechanicEntity)m_Transition.Owner).Position, 2f);
 			if (forcedPath.error)
 			{
 				PFLog.Pathfinding.Error("An error path was returned. Ignoring");

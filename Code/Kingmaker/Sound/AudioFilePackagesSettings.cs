@@ -12,7 +12,9 @@ public class AudioFilePackagesSettings : ScriptableObject
 	{
 		MainGame,
 		DLC1,
-		DLC2
+		DLC2,
+		DLC3,
+		DLC4
 	}
 
 	[Serializable]
@@ -51,56 +53,139 @@ public class AudioFilePackagesSettings : ScriptableObject
 
 	public void LoadPackagesChunk(AudioChunk chunk)
 	{
-		EnsureInitialized();
-		if (m_PackageMapping == null || m_PackageMapping.Count <= (int)chunk || chunk < AudioChunk.MainGame)
+		EnsureBaseInitialized();
+		List<string> packagesForChunk = GetPackagesForChunk(chunk);
+		if (packagesForChunk == null)
 		{
 			return;
 		}
-		foreach (string value in m_PackageMapping[(int)chunk].Values)
+		foreach (string item in packagesForChunk)
 		{
-			SoundPackagesManager.LoadPackage(value);
+			SoundPackagesManager.LoadPackage(item);
 		}
 	}
 
 	public void UnloadPackagesChunk(AudioChunk chunk)
 	{
-		if (m_PackageMapping == null || m_PackageMapping.Count <= (int)chunk || chunk < AudioChunk.MainGame)
+		List<string> list = GetPackagesMappingForChunk(chunk)?.Values;
+		if (list == null)
 		{
 			return;
 		}
-		foreach (string value in m_PackageMapping[(int)chunk].Values)
+		if (chunk == AudioChunk.MainGame)
 		{
-			SoundPackagesManager.UnloadPackage(value);
+			list = GatherAllPackages(list);
 		}
+		foreach (string item in list)
+		{
+			SoundPackagesManager.UnloadPackage(item);
+		}
+	}
+
+	private List<string> GetPackagesForChunk(AudioChunk chunk)
+	{
+		List<string> list = GetPackagesMappingForChunk(chunk)?.Values;
+		if (list == null)
+		{
+			return null;
+		}
+		if (chunk == AudioChunk.MainGame && !DlcSoundPackagesUtils.IsStoredSeparated)
+		{
+			list = GatherAllPackages(list);
+		}
+		return list;
+	}
+
+	public Mapping GetPackagesMappingForChunk(AudioChunk chunk)
+	{
+		if (m_PackageMapping == null || m_PackageMapping.Count <= (int)chunk || chunk < AudioChunk.MainGame)
+		{
+			return null;
+		}
+		return m_PackageMapping[(int)chunk];
+	}
+
+	private List<string> GatherAllPackages(List<string> basePackages)
+	{
+		List<string> list = new List<string>(basePackages);
+		for (int i = 1; i < m_PackageMapping.Count; i++)
+		{
+			List<string> list2 = m_PackageMapping[i]?.Values;
+			if (list2 != null && list2.Count > 0)
+			{
+				list.AddRange(list2);
+			}
+		}
+		return list;
 	}
 
 	public void LoadBanksChunk(AudioChunk chunk)
 	{
-		if (m_BankMapping == null || m_BankMapping.Count <= (int)chunk || chunk < AudioChunk.MainGame)
+		List<string> banksForChunk = GetBanksForChunk(chunk);
+		if (banksForChunk == null)
 		{
 			return;
 		}
-		foreach (string value in m_BankMapping[(int)chunk].Values)
+		foreach (string item in banksForChunk)
 		{
-			SoundBanksManager.LoadBankSync(value);
+			SoundBanksManager.LoadBankSync(item);
 		}
 	}
 
 	public void UnloadBanksChunk(AudioChunk chunk)
 	{
-		if (m_BankMapping != null && m_BankMapping.Count > (int)chunk && chunk >= AudioChunk.MainGame)
+		List<string> list = GetBanksMappingForChunk(chunk)?.Values;
+		if (list != null)
 		{
-			SoundBanksManager.MarkBanksToUnload(m_BankMapping[(int)chunk].Values);
+			if (chunk == AudioChunk.MainGame)
+			{
+				list = GatherAllBanks(list);
+			}
+			SoundBanksManager.MarkBanksToUnload(list);
 		}
 	}
 
-	private void EnsureInitialized()
+	private List<string> GetBanksForChunk(AudioChunk chunk)
+	{
+		List<string> list = GetBanksMappingForChunk(chunk)?.Values;
+		if (list == null)
+		{
+			return null;
+		}
+		if (chunk == AudioChunk.MainGame && !DlcSoundPackagesUtils.IsStoredSeparated)
+		{
+			list = GatherAllBanks(list);
+		}
+		return list;
+	}
+
+	private Mapping GetBanksMappingForChunk(AudioChunk chunk)
+	{
+		if (m_BankMapping == null || m_BankMapping.Count <= (int)chunk || chunk < AudioChunk.MainGame)
+		{
+			return null;
+		}
+		return m_BankMapping[(int)chunk];
+	}
+
+	private List<string> GatherAllBanks(List<string> baseBanks)
+	{
+		List<string> list = new List<string>(baseBanks);
+		for (int i = 1; i < m_BankMapping.Count; i++)
+		{
+			List<string> list2 = m_BankMapping[i]?.Values;
+			if (list2 != null && list2.Count > 0)
+			{
+				list.AddRange(list2);
+			}
+		}
+		return list;
+	}
+
+	private static void EnsureBaseInitialized()
 	{
 		string text = Path.Combine(AkBasePathGetter.GetPlatformBasePath(), "Packages");
-		if (Directory.Exists(text))
-		{
-			Directory.CreateDirectory(text);
-		}
+		Directory.CreateDirectory(text);
 		AkSoundEngine.AddBasePath(text);
 	}
 }

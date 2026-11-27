@@ -16,15 +16,19 @@ public class PartSavedRagdollState : EntityPart, IHashable
 	private List<RigidbodyCreatureController.BoneData> m_BoneData = new List<RigidbodyCreatureController.BoneData>();
 
 	[JsonProperty]
+	[GameStateIgnore]
 	private bool m_Active;
 
 	[JsonProperty]
+	[GameStateIgnore]
 	private RigidbodyCreatureController.RagdollState m_State;
 
 	[JsonProperty]
+	[GameStateIgnore]
 	private TimeSpan m_StartTime;
 
 	[JsonProperty]
+	[GameStateIgnore]
 	private TimeSpan m_StartTimeToStop;
 
 	public bool Active => m_Active;
@@ -39,7 +43,7 @@ public class PartSavedRagdollState : EntityPart, IHashable
 			if (m_State == RigidbodyCreatureController.RagdollState.Falling)
 			{
 				m_StartTime = controller.StartTime;
-				m_StartTimeToStop = controller.StartTimeToStop;
+				m_StartTimeToStop = controller.SettleWindowStartTime;
 			}
 		}
 		else
@@ -62,10 +66,6 @@ public class PartSavedRagdollState : EntityPart, IHashable
 		Hash128 result = default(Hash128);
 		Hash128 val = base.GetHash128();
 		result.Append(ref val);
-		result.Append(ref m_Active);
-		result.Append(ref m_State);
-		result.Append(ref m_StartTime);
-		result.Append(ref m_StartTimeToStop);
 		return result;
 	}
 }

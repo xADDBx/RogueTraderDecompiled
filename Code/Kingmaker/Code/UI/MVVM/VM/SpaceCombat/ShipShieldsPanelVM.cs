@@ -93,10 +93,10 @@ public class ShipShieldsPanelVM : BaseDisposable, IViewModel, IBaseDisposable, I
 		StarshipEntity playerShip = Game.Instance.Player.PlayerShip;
 		ShipHealthRatio.Value = (float)playerShip.Health.HitPointsLeft / (float)playerShip.Health.MaxHitPoints;
 		ShipHealthText.Value = $"{playerShip.Health.HitPointsLeft}/{playerShip.Health.MaxHitPoints}";
-		ShipArmorFore.Value = playerShip.Stats.GetStat(StatType.ArmourFore).ModifiedValue;
-		ShipArmorStarboard.Value = playerShip.Stats.GetStat(StatType.ArmourStarboard).ModifiedValue;
-		ShipArmorPort.Value = playerShip.Stats.GetStat(StatType.ArmourPort).ModifiedValue;
-		ShipArmorAft.Value = playerShip.Stats.GetStat(StatType.ArmourAft).ModifiedValue;
+		ShipArmorFore.Value = playerShip.Stats.GetStatRaw(StatType.ArmourFore).ModifiedValue;
+		ShipArmorStarboard.Value = playerShip.Stats.GetStatRaw(StatType.ArmourStarboard).ModifiedValue;
+		ShipArmorPort.Value = playerShip.Stats.GetStatRaw(StatType.ArmourPort).ModifiedValue;
+		ShipArmorAft.Value = playerShip.Stats.GetStatRaw(StatType.ArmourAft).ModifiedValue;
 		PartStarshipShields starshipShieldsOptional = playerShip.GetStarshipShieldsOptional();
 		if (starshipShieldsOptional == null)
 		{

@@ -10,6 +10,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Interaction;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.UI.Pointer;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.View.MapObjects;
@@ -34,7 +35,7 @@ public class ClickMapObjectHandler : IClickEventHandler
 		return new HandlerPriorityResult((CheckMapObject(mapObj) && (CheckInteractions(mapObj, out isOvertip) || CheckDestructible(mapObj))) ? 1f : 0f, isOvertip);
 	}
 
-	private static bool CheckMapObject(MapObjectView mapObj)
+	internal static bool CheckMapObject(MapObjectView mapObj)
 	{
 		if (mapObj == null)
 		{
@@ -71,9 +72,10 @@ public class ClickMapObjectHandler : IClickEventHandler
 				break;
 			}
 		}
+		bool flag2 = Game.Instance.IsControllerGamepad && (ConsoleCursor.Instance.Or(null)?.IsActive ?? false);
 		if (flag)
 		{
-			return !isOvertip;
+			return !isOvertip || flag2;
 		}
 		return false;
 	}

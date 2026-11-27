@@ -66,6 +66,8 @@ public readonly struct OrientedPatternData
 	[CanBeNull]
 	private readonly Dictionary<CustomGridNodeBase, PatternCellData> m_NodesExtraData;
 
+	private readonly PatternGridData m_MainCells;
+
 	[CanBeNull]
 	public CustomGridNodeBase ApplicationNode { get; }
 
@@ -78,6 +80,7 @@ public readonly struct OrientedPatternData
 	public OrientedPatternData([NotNull] Dictionary<CustomGridNodeBase, PatternCellDataAccumulator> nodes, [NotNull] CustomGridNodeBase applicationNode)
 	{
 		ApplicationNode = applicationNode;
+		m_MainCells = PatternGridData.Empty;
 		PatternGridData pattern = PatternGridData.Create(nodes.Keys.Select((CustomGridNodeBase v) => v.CoordinatesInGrid).ToTempHashSet(), disposable: true);
 		Nodes = new NodeList((CustomGridGraph)applicationNode.Graph, in pattern);
 		m_NodesExtraData = new Dictionary<CustomGridNodeBase, PatternCellData>(nodes.Count);
@@ -88,9 +91,15 @@ public readonly struct OrientedPatternData
 	}
 
 	public OrientedPatternData(ReadonlyList<CustomGridNodeBase> nodes, CustomGridNodeBase applicationNode)
+		: this(nodes, applicationNode, in PatternGridData.Empty)
+	{
+	}
+
+	public OrientedPatternData(ReadonlyList<CustomGridNodeBase> nodes, CustomGridNodeBase applicationNode, in PatternGridData mainCells)
 	{
 		ApplicationNode = applicationNode;
 		m_NodesExtraData = null;
+		m_MainCells = mainCells;
 		if (nodes.Count == 0)
 		{
 			Nodes = NodeList.Empty;
@@ -105,6 +114,7 @@ public readonly struct OrientedPatternData
 	{
 		ApplicationNode = applicationNode;
 		m_NodesExtraData = null;
+		m_MainCells = PatternGridData.Empty;
 		if (nodes.Count == 0)
 		{
 			Nodes = NodeList.Empty;
@@ -119,12 +129,22 @@ public readonly struct OrientedPatternData
 	{
 		ApplicationNode = applicationNode;
 		m_NodesExtraData = null;
+		m_MainCells = PatternGridData.Empty;
 		Nodes = nodes;
 	}
 
 	public bool Contains(CustomGridNodeBase node)
 	{
 		return Nodes.Contains(node);
+	}
+
+	public bool IsMainCell(CustomGridNodeBase node)
+	{
+		if (!m_MainCells.IsEmpty)
+		{
+			return m_MainCells.Contains(node.CoordinatesInGrid);
+		}
+		return true;
 	}
 
 	public bool TryGet(CustomGridNodeBase node, out PatternCellData data)

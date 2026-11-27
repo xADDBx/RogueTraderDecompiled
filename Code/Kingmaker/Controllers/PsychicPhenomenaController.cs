@@ -41,8 +41,9 @@ public class PsychicPhenomenaController : IController, IAbilityExecutionProcessH
 
 	public static void TriggerFakePsychicPhenomenaEffectOnTarget(MechanicEntity target, MechanicsContext context, BlueprintAbilityReference abilityReference, BlueprintPsychicPhenomenaRoot.PsychicPhenomenaData psychicPhenomenaData)
 	{
-		Rulebook.Trigger(new RuleFakeCalculatePsychicPhenomenaEffect(target, abilityReference, psychicPhenomenaData));
-		RunPsychicPhenomenaEffectOnTarget(target, context, abilityReference, psychicPhenomenaData);
+		RuleFakeCalculatePsychicPhenomenaEffect ruleFakeCalculatePsychicPhenomenaEffect = new RuleFakeCalculatePsychicPhenomenaEffect(target, abilityReference, psychicPhenomenaData);
+		Rulebook.Trigger(ruleFakeCalculatePsychicPhenomenaEffect);
+		RunPsychicPhenomenaEffectOnTarget(ruleFakeCalculatePsychicPhenomenaEffect.OverrideTarget?.Entity ?? target, context, abilityReference, psychicPhenomenaData);
 	}
 
 	private static void RunPsychicPhenomenaEffectOnTarget(MechanicEntity target, MechanicsContext context, BlueprintAbilityReference abilityReference, BlueprintPsychicPhenomenaRoot.PsychicPhenomenaData psychicPhenomenaData)

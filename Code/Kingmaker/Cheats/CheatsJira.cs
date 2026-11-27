@@ -40,7 +40,7 @@ public class CheatsJira
 
 	private static readonly string[] s_ExceptionToParse = new string[2] { "NullReferenceException", "Assertion failed" };
 
-	[Cheat(Name = "qa_mode", Description = "Set to true to see all exceptions as a message box")]
+	[Cheat(Name = "qa_mode", Description = "When true, shows all exceptions as a message box.", Category = "Debug")]
 	public static bool QaMode { get; set; } = BuildModeUtility.IsDevelopment && !Application.isEditor;
 
 

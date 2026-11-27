@@ -239,7 +239,7 @@ public class SpaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, IS
 		{
 			return false;
 		}
-		AbilityActionCamera abilityActionCamera = unitUseAbility?.Ability.Blueprint.GetComponent<AbilityActionCamera>();
+		AbilityActionCamera abilityActionCamera = unitUseAbility?.Ability.Blueprint.GetEnabledComponent<AbilityActionCamera>();
 		if (abilityActionCamera == null)
 		{
 			return false;

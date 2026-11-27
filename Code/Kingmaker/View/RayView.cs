@@ -93,7 +93,7 @@ public class RayView : MonoBehaviour, IDeactivatableComponent
 
 	private TimeSpan LifeTime => Game.Instance.TimeController.GameTime - m_StartTime;
 
-	private Vector3 TargetPoint => m_Projectile.GetTargetPoint();
+	private Vector3 TargetPoint => m_Projectile.GetViewTargetPoint();
 
 	private Vector3 SourcePoint => m_Projectile.LaunchPosition;
 

@@ -78,6 +78,7 @@ public class CharInfoAbilitiesConsoleView : CharInfoAbilitiesBaseView, ICharInfo
 		base.DestroyViewImplementation();
 		m_CurrentAbilitySlot = null;
 		m_MoveModeAbility = null;
+		m_FeatureGroups.Clear();
 		m_NavigationBehaviour.RemoveEntity(m_ActionBarNavigation);
 	}
 
@@ -173,6 +174,7 @@ public class CharInfoAbilitiesConsoleView : CharInfoAbilitiesBaseView, ICharInfo
 	private void UpdateNavigation()
 	{
 		m_ScrollRectNavigation.Clear();
+		m_FeatureGroups.Clear();
 		if (m_WidgetList.Entries == null)
 		{
 			return;
@@ -300,17 +302,24 @@ public class CharInfoAbilitiesConsoleView : CharInfoAbilitiesBaseView, ICharInfo
 	{
 		DelayedInvoker.InvokeAtTheEndOfFrameOnlyOnes(delegate
 		{
+			if (!base.IsBinded)
+			{
+				return;
+			}
 			m_NavigationBehaviour.FocusOnFirstValidEntity();
 			foreach (CharInfoFeatureGroupConsoleView featureGroup in m_FeatureGroups)
 			{
-				CharInfoFeatureGroupVM.FeatureGroupType groupType = featureGroup.GroupType;
-				if (groupType != 0 && (groupType != CharInfoFeatureGroupVM.FeatureGroupType.Abilities || ActiveAbilitiesSelected.Value))
+				if ((bool)featureGroup && featureGroup.isActiveAndEnabled)
 				{
-					IConsoleEntity firstFeature = featureGroup.GetFirstFeature();
-					if (firstFeature != null)
+					CharInfoFeatureGroupVM.FeatureGroupType groupType = featureGroup.GroupType;
+					if (groupType != 0 && (groupType != CharInfoFeatureGroupVM.FeatureGroupType.Abilities || ActiveAbilitiesSelected.Value))
 					{
-						m_NavigationBehaviour.FocusOnEntityManual(firstFeature);
-						break;
+						IConsoleEntity firstFeature = featureGroup.GetFirstFeature();
+						if (firstFeature != null && firstFeature.IsValid())
+						{
+							m_NavigationBehaviour.FocusOnEntityManual(firstFeature);
+							break;
+						}
 					}
 				}
 			}

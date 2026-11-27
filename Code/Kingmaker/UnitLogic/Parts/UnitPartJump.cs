@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using JetBrains.Annotations;
+using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Visual.Animation.Actions;
@@ -42,6 +44,9 @@ public class UnitPartJump : BaseUnitPart, IHashable
 		public JumpPhaseType JumpPhase;
 
 		[JsonProperty(IsReference = false)]
+		public Vector3 StartPosition;
+
+		[JsonProperty(IsReference = false)]
 		public Vector3 TargetPosition;
 
 		public bool IsMaxTimePassed => PassedTime >= MaxPassedTime;
@@ -61,6 +66,7 @@ public class UnitPartJump : BaseUnitPart, IHashable
 			result.Append(ref OutClipTime);
 			result.Append(ref Speed);
 			result.Append(ref JumpPhase);
+			result.Append(ref StartPosition);
 			result.Append(ref TargetPosition);
 			return result;
 		}
@@ -86,13 +92,27 @@ public class UnitPartJump : BaseUnitPart, IHashable
 		}
 	}
 
+	public bool IsFlying
+	{
+		get
+		{
+			Chunk chunk = PeekCurrentChunk();
+			if (chunk == null)
+			{
+				return false;
+			}
+			return chunk.JumpPhase == JumpPhaseType.Fly;
+		}
+	}
+
 	public Chunk Jump(GraphNode targetNode, int cellsRemaining = 0, UnitAnimationJumpSubType jumpSubType = UnitAnimationJumpSubType.Jump, float speed = 5f)
 	{
 		if (base.Owner.View.AnimationManager == null)
 		{
 			return null;
 		}
-		float magnitude = (targetNode.Vector3Position - base.Owner.Position).magnitude;
+		Vector3 vector = ((targetNode is CustomGridNodeBase node) ? node.GetStandPosition(base.Owner) : targetNode.Vector3Position);
+		float magnitude = (vector - base.Owner.Position).magnitude;
 		if (speed.Approximately(0f))
 		{
 			speed = 5f;
@@ -108,12 +128,38 @@ public class UnitPartJump : BaseUnitPart, IHashable
 		Chunk chunk = new Chunk
 		{
 			MaxTime = num,
-			TargetPosition = targetNode.Vector3Position,
+			StartPosition = base.Owner.Position,
+			TargetPosition = vector,
 			Speed = speed
 		};
 		ExecuteJumpAnimationAction(chunk, magnitude, jumpSubType);
 		m_Chunks.Enqueue(chunk);
 		return chunk;
+	}
+
+	public bool TryGetMinFlightHeight(out float minHeight)
+	{
+		Chunk chunk = PeekCurrentChunk();
+		if (chunk == null || chunk.JumpPhase != JumpPhaseType.Fly)
+		{
+			minHeight = 0f;
+			return false;
+		}
+		minHeight = Mathf.Min(chunk.StartPosition.y, chunk.TargetPosition.y);
+		return true;
+	}
+
+	[CanBeNull]
+	private Chunk PeekCurrentChunk()
+	{
+		foreach (Chunk chunk in m_Chunks)
+		{
+			if (!chunk.IsMaxTimePassed)
+			{
+				return chunk;
+			}
+		}
+		return null;
 	}
 
 	protected override void OnDetach()

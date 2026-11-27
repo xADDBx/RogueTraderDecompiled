@@ -15,6 +15,8 @@ public class LimitationEntry
 
 	public BlueprintAbilityGroup AbilityGroupException;
 
+	public BlueprintAbility ForbiddenAbility;
+
 	public WarhammerAbilityParamsSource AbilityParamsSource = WarhammerAbilityParamsSource.None;
 
 	public UnitFact Reason;
@@ -57,7 +59,7 @@ public class LimitationEntry
 
 	private bool ForbiddenByBlueprint(AbilityData ability)
 	{
-		if (!IsInAbilityGroups(ability, ForbiddenAbilityGroup))
+		if (!IsInAbilityGroups(ability, ForbiddenAbilityGroup) && (ForbiddenAbility == null || ability.Blueprint != ForbiddenAbility))
 		{
 			if (AbilityParamsSource != WarhammerAbilityParamsSource.None)
 			{

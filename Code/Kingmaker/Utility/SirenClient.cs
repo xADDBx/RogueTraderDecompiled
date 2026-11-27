@@ -127,7 +127,7 @@ public class SirenClient
 
 	private readonly LogChannel[] loggers;
 
-	[Cheat(Name = "send_reports_as_switch")]
+	[Cheat(Name = "send_reports_as_switch", Description = "Toggles sending reports as if from a Nintendo Switch build.", Category = "Reporting")]
 	public static bool SendAsSwitch { get; set; }
 
 	public SirenClient()

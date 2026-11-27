@@ -4,6 +4,7 @@ using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.VM.Common;
 using Kingmaker.Code.UI.MVVM.VM.LoadingScreen;
 using Kingmaker.Code.UI.MVVM.VM.MainMenu;
+using Kingmaker.Code.UI.MVVM.VM.ProcessionalMap;
 using Kingmaker.Code.UI.MVVM.VM.Space;
 using Kingmaker.Code.UI.MVVM.VM.Surface;
 using Kingmaker.Utility.BuildModeUtils;
@@ -26,11 +27,15 @@ public class RootUIConfig : MonoBehaviour
 				{
 					if (!(viewModel is SpaceVM viewModel5))
 					{
-						if (viewModel is LoadingScreenRootVM viewModel6)
+						if (!(viewModel is ProcessionalMapVM viewModel6))
 						{
-							return CreateAndBindView(viewModel6);
+							if (viewModel is LoadingScreenRootVM viewModel7)
+							{
+								return CreateAndBindView(viewModel7);
+							}
+							return null;
 						}
-						return null;
+						return CreateAndBindView(viewModel6);
 					}
 					return CreateAndBindView(viewModel5);
 				}
@@ -63,11 +68,15 @@ public class RootUIConfig : MonoBehaviour
 			{
 				if (!(viewModel is MainMenuVM viewModel4))
 				{
-					if (viewModel is SpaceVM viewModel5)
+					if (!(viewModel is SpaceVM viewModel5))
 					{
-						return CreateAndBindViewCoroutine(viewModel5, view);
+						if (viewModel is ProcessionalMapVM viewModel6)
+						{
+							return CreateAndBindViewCoroutine(viewModel6, view);
+						}
+						return null;
 					}
-					return null;
+					return CreateAndBindViewCoroutine(viewModel5, view);
 				}
 				return CreateAndBindViewCoroutine(viewModel4, view);
 			}

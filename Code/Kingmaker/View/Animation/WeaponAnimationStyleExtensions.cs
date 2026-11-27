@@ -18,6 +18,7 @@ public static class WeaponAnimationStyleExtensions
 		case WeaponAnimationStyle.EldarHeavyOnHip:
 		case WeaponAnimationStyle.EldarHeavyOnShoulder:
 		case WeaponAnimationStyle.TwoHandedHammer:
+		case WeaponAnimationStyle.GrenadeLauncher:
 			return true;
 		default:
 			return false;

@@ -11,6 +11,8 @@ namespace Kingmaker.UnitLogic.Abilities.Components.Base;
 [TypeId("4d05e8ef635fa4445b63ac53e2feafe9")]
 public abstract class AbilitySelectTarget : BlueprintComponent
 {
+	public virtual bool IncludesNonUnitTargets => false;
+
 	public abstract IEnumerable<TargetWrapper> Select(AbilityExecutionContext context, TargetWrapper anchor);
 
 	public virtual float? GetSpreadSpeedMps()

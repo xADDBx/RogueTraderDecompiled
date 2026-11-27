@@ -127,7 +127,7 @@ public static class ReputationHelper
 		});
 	}
 
-	[Cheat(Name = "add_reputation_to_next_level", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_reputation_to_next_level", Description = "Adds enough reputation with the faction to reach its next reputation level.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Reputation")]
 	public static void AddReputationToNextLevel(FactionType faction)
 	{
 		int? nextLevelReputationPoints = GetNextLevelReputationPoints(faction);
@@ -138,7 +138,7 @@ public static class ReputationHelper
 		}
 	}
 
-	[Cheat(Name = "unlock_all_vendors", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "unlock_all_vendors", Description = "Maxes reputation with all factions to unlock every vendor.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Reputation")]
 	public static void UnlockAllVendors()
 	{
 		UnlockVendor(FactionType.Drusians);
@@ -148,7 +148,7 @@ public static class ReputationHelper
 		UnlockVendor(FactionType.ShipVendor);
 	}
 
-	[Cheat(Name = "unlock_vendor", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "unlock_vendor", Description = "Maxes reputation with the given faction to unlock its vendor.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Reputation")]
 	public static void UnlockVendor(FactionType faction)
 	{
 		while (!IsMaxReputation(faction))

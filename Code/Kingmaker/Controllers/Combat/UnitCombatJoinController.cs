@@ -242,6 +242,10 @@ public class UnitCombatJoinController : IControllerEnable, IController, IControl
 		{
 			unit.SnapToGrid();
 		}
+		if (Game.Instance.GetController<UnitCombatJoinController>() != this)
+		{
+			UpdatePlayerCombatState();
+		}
 	}
 
 	public void HandleUnitMakeOffensiveAction(BaseUnitEntity target)

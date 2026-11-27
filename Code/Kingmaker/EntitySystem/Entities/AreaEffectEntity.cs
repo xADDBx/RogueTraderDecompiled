@@ -17,6 +17,7 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.QA;
 using Kingmaker.StateHasher.Hashers;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Levelup.Obsolete.Blueprints.Spells;
@@ -140,7 +141,20 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 	[JsonProperty]
 	public bool RetainCameraOnEnd;
 
+	[JsonProperty]
+	private int m_RadiusBonus;
+
+	[JsonProperty]
+	private int? m_PatternRadiusOverride;
+
+	[JsonProperty]
+	private Vector3? m_CasterNodePositionAtSpawn;
+
 	private bool m_ForceUpdate;
+
+	private int? m_ResolvedRadius;
+
+	private bool m_RadiusChangedPending;
 
 	private readonly Predicate<UnitReference> m_IsMovedFromOutsideToTheVoidDelegate;
 
@@ -156,6 +170,10 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 	[JsonProperty]
 	public EntityFactRef SourceFact { get; set; }
 
+	public int RadiusBonus => m_RadiusBonus;
+
+	public Vector3? CasterNodePositionAtSpawn => m_CasterNodePositionAtSpawn;
+
 	public new AreaEffectView View => (AreaEffectView)base.View;
 
 	public NodeList CoveredNodes => View.Shape.CoveredNodes;
@@ -166,6 +184,19 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 			return baseUnitEntity != null && baseUnitEntity.IsInGame && baseUnitEntity.IsInState;
 		})
 		select ur.ToBaseUnitEntity();
+
+	[CanBeNull]
+	public BaseUnitEntity AttachedToUnit
+	{
+		get
+		{
+			if (!m_OnUnit)
+			{
+				return null;
+			}
+			return m_Target?.Entity as BaseUnitEntity;
+		}
+	}
 
 	public bool IsEnded
 	{
@@ -195,6 +226,8 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 
 	[CanBeNull]
 	public BlueprintAbilityFXSettings FXSettings => base.Blueprint.FXSettings;
+
+	public int CurrentEffectivePatternRadius => GetEffectivePatternRadius(base.Blueprint.Pattern?.Radius ?? 0);
 
 	public IUnitWithinBoundsHandler UnitHandler
 	{
@@ -247,6 +280,18 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		Duration = duration?.ToRounds();
 		m_OnUnit = onUnit;
 		m_Context.Recalculate();
+		if (!onUnit)
+		{
+			MechanicEntity maybeCaster = m_Context.MaybeCaster;
+			if (maybeCaster != null)
+			{
+				CustomGridNodeBase nearestNodeXZUnwalkable = maybeCaster.Position.GetNearestNodeXZUnwalkable();
+				if (nearestNodeXZUnwalkable != null)
+				{
+					m_CasterNodePositionAtSpawn = nearestNodeXZUnwalkable.Vector3Position;
+				}
+			}
+		}
 		m_IsMovedFromOutsideToTheVoidDelegate = IsMovedFromOutsideToTheVoid;
 		m_IsMovedFromInsideToTheVoidDelegate = IsMovedFromInsideToTheVoid;
 		m_IsMovedFromInsideToOutsideDelegate = IsMovedFromInsideToOutside;
@@ -294,17 +339,30 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 			PFLog.Default.Error($"Target for AreaEffectEntity {base.Blueprint} is null or empty! Skipping View create");
 			return null;
 		}
+		AreaEffectSpawnOverridePart optional = GetOptional<AreaEffectSpawnOverridePart>();
+		OverrideAreaEffectPatternData? overridenPatternData = optional?.RestorePattern(m_Target);
 		AreaEffectView areaEffectView = new GameObject($"AreaEffect [{base.Blueprint}]").AddComponent<AreaEffectView>();
 		areaEffectView.OnUnit = m_OnUnit;
-		areaEffectView.InitAtRuntime(m_Context, base.Blueprint, m_Target, m_CreationTime, Duration?.Seconds);
+		areaEffectView.InitAtRuntime(m_Context, base.Blueprint, m_Target, m_CreationTime, Duration?.Seconds, overridenPatternData, optional?.GetOrientationFromCaster ?? false);
 		areaEffectView.ViewTransform.position = m_Target.Point;
-		areaEffectView.ViewTransform.rotation = Quaternion.Euler(0f, m_Target.Orientation, 0f);
+		float? num = ((optional != null) ? optional.GetViewRotationY(m_Target, m_Context) : new float?(m_Target.Orientation));
+		if (num.HasValue)
+		{
+			float valueOrDefault = num.GetValueOrDefault();
+			areaEffectView.ViewTransform.rotation = Quaternion.Euler(0f, valueOrDefault, 0f);
+		}
 		return areaEffectView;
+	}
+
+	internal void RequestUnitsUpdate()
+	{
+		m_ForceUpdate = true;
 	}
 
 	protected override void OnViewDidAttach()
 	{
 		base.OnViewDidAttach();
+		m_Context.MaybeCaster?.GetOptional<UnitPartAreaEffectSize>()?.ApplyTo(this);
 		View.UpdatePatternIfNecessary(base.Blueprint);
 		UpdateFxs();
 	}
@@ -322,6 +380,24 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		{
 			PFLog.Default.ErrorWithReport($"SourceFact of area effect is missing: {base.Blueprint}");
 			ForceEnd();
+		}
+	}
+
+	protected override void OnSpawn()
+	{
+		base.OnSpawn();
+		MechanicEntity maybeCaster = m_Context.MaybeCaster;
+		if (maybeCaster != null)
+		{
+			UnitPartAreaEffectSize optional = maybeCaster.GetOptional<UnitPartAreaEffectSize>();
+			if (optional != null)
+			{
+				optional.ApplyTo(this);
+			}
+			else
+			{
+				SetRadiusBonus(0);
+			}
 		}
 	}
 
@@ -350,11 +426,7 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		base.Initiative.Order = initiative?.Order ?? 0;
 		if (initiative != null)
 		{
-			MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
-			if (currentUnit != null && initiative.TurnOrderPriority >= currentUnit.Initiative.TurnOrderPriority)
-			{
-				base.Initiative.LastTurn = Game.Instance.TurnController.GameRound;
-			}
+			base.Initiative.MarkActedIfReachedCurrentTurnOrderPosition();
 		}
 	}
 
@@ -367,6 +439,7 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		if (!IsEnded)
 		{
 			UpdateViewAndUnits();
+			DispatchRadiusChangedIfNecessary();
 			using (ProfileScope.New("HandleTick"))
 			{
 				base.Blueprint.HandleTick(m_Context, this);
@@ -430,6 +503,81 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 			HandleEnd();
 		}
 		m_ForceUpdate = true;
+	}
+
+	public void ResetLifetime()
+	{
+		Lifetime = 0.Rounds();
+	}
+
+	public void SetRadiusBonus(int bonus)
+	{
+		if (m_RadiusBonus != bonus)
+		{
+			CaptureResolvedRadius();
+			m_RadiusBonus = bonus;
+			HandlePatternRadiusChanged();
+		}
+	}
+
+	public void SetPatternRadiusOverride(int radius)
+	{
+		if (m_PatternRadiusOverride != radius)
+		{
+			CaptureResolvedRadius();
+			m_PatternRadiusOverride = radius;
+			HandlePatternRadiusChanged();
+		}
+	}
+
+	public int GetEffectivePatternRadius(int authoredRadius)
+	{
+		return Mathf.Max(0, (m_PatternRadiusOverride ?? authoredRadius) + m_RadiusBonus);
+	}
+
+	private void DispatchRadiusChangedIfNecessary()
+	{
+		if (m_RadiusChangedPending)
+		{
+			m_RadiusChangedPending = false;
+			int currentEffectivePatternRadius = CurrentEffectivePatternRadius;
+			int num = m_ResolvedRadius ?? currentEffectivePatternRadius;
+			m_ResolvedRadius = currentEffectivePatternRadius;
+			if (currentEffectivePatternRadius != num)
+			{
+				base.Blueprint.HandleRadiusChanged(m_Context, this);
+			}
+		}
+	}
+
+	internal void MarkRadiusResolved()
+	{
+		m_ResolvedRadius = CurrentEffectivePatternRadius;
+		m_RadiusChangedPending = false;
+	}
+
+	private void CaptureResolvedRadius()
+	{
+		int valueOrDefault = m_ResolvedRadius.GetValueOrDefault();
+		if (!m_ResolvedRadius.HasValue)
+		{
+			valueOrDefault = CurrentEffectivePatternRadius;
+			m_ResolvedRadius = valueOrDefault;
+		}
+	}
+
+	private void HandlePatternRadiusChanged()
+	{
+		m_ForceUpdate = true;
+		m_RadiusChangedPending = true;
+		if (View != null)
+		{
+			View.UpdatePatternIfNecessary(base.Blueprint);
+		}
+		EventBus.RaiseEvent((IAreaEffectEntity)this, (Action<IAreaEffectPatternChangedHandler>)delegate(IAreaEffectPatternChangedHandler h)
+		{
+			h.HandleAreaEffectPatternChanged();
+		}, isCheckRuntime: true);
 	}
 
 	public void HandleEnd(bool shouldDestroyEntity = true)
@@ -530,7 +678,7 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		{
 			return false;
 		}
-		if (m_UnitsNotInside.HasItem((UnitReference i) => i == unit.Reference))
+		if (m_UnitsNotInside.HasItem(unit.Reference))
 		{
 			return true;
 		}
@@ -553,7 +701,7 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		{
 			return false;
 		}
-		if (m_UnitsInside.HasItem((UnitInfo i) => i.Reference == unit))
+		if (m_UnitsInside.HasItem(new UnitInfo(unit)))
 		{
 			return true;
 		}
@@ -617,7 +765,7 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 	{
 		using (ProfileScope.NewScope("ShouldUnitBeInside"))
 		{
-			return base.IsInGame && unit.IsInGame && (!unit.IsInFogOfWar || unit.IsInCombat || unit.AwakeTimer > 0f) && (unit.LifeState.IsConscious || base.Blueprint.AffectDead) && IsSuitableTargetType(unit) && (base.Blueprint.IsAllArea || (Contains(unit) && !LineOfSightGeometry.Instance.HasObstacle(View.ViewTransform.position, unit.Position))) && !AbstractUnitCommand.CommandTargetUntargetable(this, unit) && (!unit.Features.Flying || !Context.SpellDescriptor.HasAnyFlag(SpellDescriptor.Ground));
+			return base.IsInGame && unit != null && unit.IsInGame && !unit.IsPreviewUnit && (!unit.IsInFogOfWar || unit.IsInCombat || unit.AwakeTimer > 0f) && (unit.LifeState.IsConscious || base.Blueprint.AffectDead) && IsSuitableTargetType(unit) && (base.Blueprint.IsAllArea || (Contains(unit) && !LineOfSightGeometry.Instance.HasObstacle(View.ViewTransform.position, unit.Position))) && !AbstractUnitCommand.CommandTargetUntargetable(this, unit) && !TargetingRestrictionHelper.IsForbiddenForInteractor(Context?.MaybeCaster, unit) && (!unit.Features.Flying || !Context.SpellDescriptor.HasAnyFlag(SpellDescriptor.Ground));
 		}
 	}
 
@@ -710,6 +858,11 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		return View.Contains(node);
 	}
 
+	public bool WouldContain(MechanicEntity unit, Vector3 position)
+	{
+		return View.Shape.Contains(position, unit.SizeRect, unit.Forward);
+	}
+
 	protected override void OnIsInGameChanged()
 	{
 		base.OnIsInGameChanged();
@@ -792,6 +945,17 @@ public class AreaEffectEntity : MechanicEntity<BlueprintAbilityAreaEffect>, IAre
 		Hash128 val9 = StructHasher<EntityFactRef>.GetHash128(ref obj2);
 		result.Append(ref val9);
 		result.Append(ref RetainCameraOnEnd);
+		result.Append(ref m_RadiusBonus);
+		if (m_PatternRadiusOverride.HasValue)
+		{
+			int val10 = m_PatternRadiusOverride.Value;
+			result.Append(ref val10);
+		}
+		if (m_CasterNodePositionAtSpawn.HasValue)
+		{
+			Vector3 val11 = m_CasterNodePositionAtSpawn.Value;
+			result.Append(ref val11);
+		}
 		return result;
 	}
 }

@@ -250,7 +250,7 @@ public class StateSerializationController : IControllerTick, IController, IContr
 		}
 	}
 
-	[Cheat]
+	[Cheat(Description = "Requests collecting the serialized game state on the next simulation tick; desync debugging.", Category = "Multiplayer")]
 	public static void Collect_State()
 	{
 		if (s_Instance != null)
@@ -259,7 +259,7 @@ public class StateSerializationController : IControllerTick, IController, IContr
 		}
 	}
 
-	[Cheat]
+	[Cheat(Description = "Requests saving the serialized game state to persistentData/States on the next tick.", Category = "Multiplayer")]
 	public static void Save_State()
 	{
 		if (s_Instance != null)
@@ -271,7 +271,7 @@ public class StateSerializationController : IControllerTick, IController, IContr
 		}
 	}
 
-	[Cheat]
+	[Cheat(Description = "Requests re-applying the collected game state on the next tick; desync debugging.", Category = "Multiplayer")]
 	public static void Apply_State()
 	{
 		if (s_Instance != null)

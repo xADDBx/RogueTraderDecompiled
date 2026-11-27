@@ -118,427 +118,439 @@ public static class TooltipEngine
 																																												{
 																																													if (!(vm is TooltipBrickIconPatternVM viewModel43))
 																																													{
-																																														if (!(vm is TooltipBricksGroupVM tooltipBricksGroupVM))
+																																														if (!(vm is TooltipBrickAbilitiesListVM viewModel44))
 																																														{
-																																															if (!(vm is TooltipBrickCargoCapacityVM viewModel44))
+																																															if (!(vm is TooltipBricksGroupVM tooltipBricksGroupVM))
 																																															{
-																																																if (!(vm is TooltipBrickGlobalMapPositionVM viewModel45))
+																																																if (!(vm is TooltipBrickCargoCapacityVM viewModel45))
 																																																{
-																																																	if (!(vm is TooltipBrickMomentumPortraitVM viewModel46))
+																																																	if (!(vm is TooltipBrickGlobalMapPositionVM viewModel46))
 																																																	{
-																																																		if (!(vm is TooltipBricksMomentumPortraitsVM viewModel47))
+																																																		if (!(vm is TooltipBrickMomentumPortraitVM viewModel47))
 																																																		{
-																																																			if (!(vm is TooltipBrickPortraitFeaturesVM viewModel48))
+																																																			if (!(vm is TooltipBricksMomentumPortraitsVM viewModel48))
 																																																			{
-																																																				if (!(vm is TooltipBrickSliderVM viewModel49))
+																																																				if (!(vm is TooltipBrickPortraitFeaturesVM viewModel49))
 																																																				{
-																																																					if (!(vm is TooltipBrickWeaponSetVM viewModel50))
+																																																					if (!(vm is TooltipBrickSliderVM viewModel50))
 																																																					{
-																																																						if (!(vm is TooltipBrickArmorStatsVM viewModel51))
+																																																						if (!(vm is TooltipBrickWeaponSetVM viewModel51))
 																																																						{
-																																																							if (!(vm is TooltipBrickEventVM viewModel52))
+																																																							if (!(vm is TooltipBrickArmorStatsVM viewModel52))
 																																																							{
-																																																								if (!(vm is TooltipBrickIconAndTextWithCustomColorsVM viewModel53))
+																																																								if (!(vm is TooltipBrickEventVM viewModel53))
 																																																								{
-																																																									if (!(vm is TooltipBrickChanceVM viewModel54))
+																																																									if (!(vm is TooltipBrickIconAndTextWithCustomColorsVM viewModel54))
 																																																									{
-																																																										if (!(vm is TooltipBrickShotDirectionVM viewModel55))
+																																																										if (!(vm is TooltipBrickChanceVM viewModel55))
 																																																										{
-																																																											if (!(vm is TooltipBrickShotDirectionWithNameVM viewModel56))
+																																																											if (!(vm is TooltipBrickShotDirectionVM viewModel56))
 																																																											{
-																																																												if (!(vm is TooltipBrickIconTextVM viewModel57))
+																																																												if (!(vm is TooltipBrickShotDirectionWithNameVM viewModel57))
 																																																												{
-																																																													if (!(vm is TooltipBrickTextValueVM viewModel58))
+																																																													if (!(vm is TooltipBrickIconTextVM viewModel58))
 																																																													{
-																																																														if (!(vm is TooltipBrickTextSignatureValueVM viewModel59))
+																																																														if (!(vm is TooltipBrickTextValueVM viewModel59))
 																																																														{
-																																																															if (!(vm is TooltipBrickDamageRangeVM viewModel60))
+																																																															if (!(vm is TooltipBrickTextSignatureValueVM viewModel60))
 																																																															{
-																																																																if (!(vm is TooltipBrickWidgetVM viewModel61))
+																																																																if (!(vm is TooltipBrickDamageRangeVM viewModel61))
 																																																																{
-																																																																	if (!(vm is TooltipBrickIconTextValueVM viewModel62))
+																																																																	if (!(vm is TooltipBrickWidgetVM viewModel62))
 																																																																	{
-																																																																		if (!(vm is TooltipBrickTriggeredAutoVM viewModel63))
+																																																																		if (!(vm is TooltipBrickIconTextValueVM viewModel63))
 																																																																		{
-																																																																			if (!(vm is TooltipBrickMinimalAdmissibleDamageVM viewModel64))
+																																																																			if (!(vm is TooltipBrickTriggeredAutoVM viewModel64))
 																																																																			{
-																																																																				if (!(vm is TooltipBrickCalculatedFormulaVM viewModel65))
+																																																																				if (!(vm is TooltipBrickMinimalAdmissibleDamageVM viewModel65))
 																																																																				{
-																																																																					if (!(vm is TooltipBrickDamageNullifierVM viewModel66))
+																																																																					if (!(vm is TooltipBrickCalculatedFormulaVM viewModel66))
 																																																																					{
-																																																																						if (!(vm is TooltipBrickTitleWithIconVM viewModel67))
+																																																																						if (!(vm is TooltipBrickDamageNullifierVM viewModel67))
 																																																																						{
-																																																																							if (!(vm is TooltipBrickRankEntrySelectionVM viewModel68))
+																																																																							if (!(vm is TooltipBrickTitleWithIconVM viewModel68))
 																																																																							{
-																																																																								if (!(vm is TooltipBrickTextBackgroundVM viewModel69))
+																																																																								if (!(vm is TooltipBrickRankEntrySelectionVM viewModel69))
 																																																																								{
-																																																																									if (!(vm is TooltipBrickNestedMessageVM viewModel70))
+																																																																									if (!(vm is TooltipBrickTextBackgroundVM viewModel70))
 																																																																									{
-																																																																										if (!(vm is TooltipBrickAttributeVM viewModel71))
+																																																																										if (!(vm is TooltipBrickDangerLevelVM viewModel71))
 																																																																										{
-																																																																											if (!(vm is TooltipBrickItemHeaderVM viewModel72))
+																																																																											if (!(vm is TooltipBrickNestedMessageVM viewModel72))
 																																																																											{
-																																																																												if (!(vm is TooltipBrickLastUsedAbilityPaperVM viewModel73))
+																																																																												if (!(vm is TooltipBrickAttributeVM viewModel73))
 																																																																												{
-																																																																													if (!(vm is TooltipBrickPetInfoVM viewModel74))
+																																																																													if (!(vm is TooltipBrickItemHeaderVM viewModel74))
 																																																																													{
-																																																																														if (!(vm is TooltipBrickShortLabelVM viewModel75))
+																																																																														if (!(vm is TooltipBrickLastUsedAbilityPaperVM viewModel75))
 																																																																														{
-																																																																															if (!(vm is TooltipBrickOverseerPaperVM viewModel76))
+																																																																															if (!(vm is TooltipBrickPetInfoVM viewModel76))
 																																																																															{
-																																																																																if (!(vm is TooltipBrickProtocolPetVM viewModel77))
+																																																																																if (!(vm is TooltipBrickShortLabelVM viewModel77))
 																																																																																{
-																																																																																	if (!(vm is TooltipBrickRecommendPaperVM viewModel78))
+																																																																																	if (!(vm is TooltipBrickOverseerPaperVM viewModel78))
 																																																																																	{
-																																																																																		if (!(vm is TooltipBrickCantUsePaperVM viewModel79))
+																																																																																		if (!(vm is TooltipBrickProtocolPetVM viewModel79))
 																																																																																		{
-																																																																																			if (!(vm is TooltipBrickAttackOfOpportunityPaperVM viewModel80))
+																																																																																			if (!(vm is TooltipBrickRecommendPaperVM viewModel80))
 																																																																																			{
-																																																																																				if (vm is TooltipBrickShipInspectSchemeVM viewModel81)
+																																																																																				if (!(vm is TooltipBrickCantUsePaperVM viewModel81))
 																																																																																				{
-																																																																																					TooltipBrickShipInspectSchemeView widget = WidgetFactory.GetWidget(config.BrickShipInspectSchemeView, activate: true, strictMatching: true);
-																																																																																					widget.Bind(viewModel81);
-																																																																																					return widget;
+																																																																																					if (!(vm is TooltipBrickAttackOfOpportunityPaperVM viewModel82))
+																																																																																					{
+																																																																																						if (vm is TooltipBrickShipInspectSchemeVM viewModel83)
+																																																																																						{
+																																																																																							TooltipBrickShipInspectSchemeView widget = WidgetFactory.GetWidget(config.BrickShipInspectSchemeView, activate: true, strictMatching: true);
+																																																																																							widget.Bind(viewModel83);
+																																																																																							return widget;
+																																																																																						}
+																																																																																						return null;
+																																																																																					}
+																																																																																					TooltipBrickAttackOfOpportunityPaperView widget2 = WidgetFactory.GetWidget(config.BrickAttackOfOpportunityPaperView, activate: true, strictMatching: true);
+																																																																																					widget2.Bind(viewModel82);
+																																																																																					return widget2;
 																																																																																				}
-																																																																																				return null;
+																																																																																				TooltipBrickCantUsePaperView widget3 = WidgetFactory.GetWidget(config.BrickCantUsePaperView, activate: true, strictMatching: true);
+																																																																																				widget3.Bind(viewModel81);
+																																																																																				return widget3;
 																																																																																			}
-																																																																																			TooltipBrickAttackOfOpportunityPaperView widget2 = WidgetFactory.GetWidget(config.BrickAttackOfOpportunityPaperView, activate: true, strictMatching: true);
-																																																																																			widget2.Bind(viewModel80);
-																																																																																			return widget2;
+																																																																																			TooltipBrickRecommendPaperView widget4 = WidgetFactory.GetWidget(config.BrickRecommendPaperView, activate: true, strictMatching: true);
+																																																																																			widget4.Bind(viewModel80);
+																																																																																			return widget4;
 																																																																																		}
-																																																																																		TooltipBrickCantUsePaperView widget3 = WidgetFactory.GetWidget(config.BrickCantUsePaperView, activate: true, strictMatching: true);
-																																																																																		widget3.Bind(viewModel79);
-																																																																																		return widget3;
+																																																																																		TooltipBrickProtocolPetView widget5 = WidgetFactory.GetWidget(config.BrickProtocolPetView, activate: true, strictMatching: true);
+																																																																																		widget5.Bind(viewModel79);
+																																																																																		return widget5;
 																																																																																	}
-																																																																																	TooltipBrickRecommendPaperView widget4 = WidgetFactory.GetWidget(config.BrickRecommendPaperView, activate: true, strictMatching: true);
-																																																																																	widget4.Bind(viewModel78);
-																																																																																	return widget4;
+																																																																																	TooltipBrickOverseerPaperView widget6 = WidgetFactory.GetWidget(config.BrickOverseerPaperView, activate: true, strictMatching: true);
+																																																																																	widget6.Bind(viewModel78);
+																																																																																	return widget6;
 																																																																																}
-																																																																																TooltipBrickProtocolPetView widget5 = WidgetFactory.GetWidget(config.BrickProtocolPetView, activate: true, strictMatching: true);
-																																																																																widget5.Bind(viewModel77);
-																																																																																return widget5;
+																																																																																TooltipBrickShortLabelView widget7 = WidgetFactory.GetWidget(config.BrickShortLabelView, activate: true, strictMatching: true);
+																																																																																widget7.Bind(viewModel77);
+																																																																																return widget7;
 																																																																															}
-																																																																															TooltipBrickOverseerPaperView widget6 = WidgetFactory.GetWidget(config.BrickOverseerPaperView, activate: true, strictMatching: true);
-																																																																															widget6.Bind(viewModel76);
-																																																																															return widget6;
+																																																																															TooltipBrickPetInfoView widget8 = WidgetFactory.GetWidget(config.BrickPetInfoView, activate: true, strictMatching: true);
+																																																																															widget8.Bind(viewModel76);
+																																																																															return widget8;
 																																																																														}
-																																																																														TooltipBrickShortLabelView widget7 = WidgetFactory.GetWidget(config.BrickShortLabelView, activate: true, strictMatching: true);
-																																																																														widget7.Bind(viewModel75);
-																																																																														return widget7;
+																																																																														TooltipBrickLastUsedAbilityPaperView widget9 = WidgetFactory.GetWidget(config.BrickLastUsedAbilityPaperView, activate: true, strictMatching: true);
+																																																																														widget9.Bind(viewModel75);
+																																																																														return widget9;
 																																																																													}
-																																																																													TooltipBrickPetInfoView widget8 = WidgetFactory.GetWidget(config.BrickPetInfoView, activate: true, strictMatching: true);
-																																																																													widget8.Bind(viewModel74);
-																																																																													return widget8;
+																																																																													TooltipBrickItemHeaderView widget10 = WidgetFactory.GetWidget(config.BrickItemHeaderView, activate: true, strictMatching: true);
+																																																																													widget10.Bind(viewModel74);
+																																																																													return widget10;
 																																																																												}
-																																																																												TooltipBrickLastUsedAbilityPaperView widget9 = WidgetFactory.GetWidget(config.BrickLastUsedAbilityPaperView, activate: true, strictMatching: true);
-																																																																												widget9.Bind(viewModel73);
-																																																																												return widget9;
+																																																																												TooltipBrickAttributeView widget11 = WidgetFactory.GetWidget(config.BrickAttributeView, activate: true, strictMatching: true);
+																																																																												widget11.Bind(viewModel73);
+																																																																												return widget11;
 																																																																											}
-																																																																											TooltipBrickItemHeaderView widget10 = WidgetFactory.GetWidget(config.BrickItemHeaderView, activate: true, strictMatching: true);
-																																																																											widget10.Bind(viewModel72);
-																																																																											return widget10;
+																																																																											TooltipBrickNestedMessageView widget12 = WidgetFactory.GetWidget(config.BrickNestedMessageView, activate: true, strictMatching: true);
+																																																																											widget12.Bind(viewModel72);
+																																																																											return widget12;
 																																																																										}
-																																																																										TooltipBrickAttributeView widget11 = WidgetFactory.GetWidget(config.BrickAttributeView, activate: true, strictMatching: true);
-																																																																										widget11.Bind(viewModel71);
-																																																																										return widget11;
+																																																																										TooltipBrickDangerLevelView widget13 = WidgetFactory.GetWidget(config.DangerLevelView, activate: true, strictMatching: true);
+																																																																										widget13.Bind(viewModel71);
+																																																																										return widget13;
 																																																																									}
-																																																																									TooltipBrickNestedMessageView widget12 = WidgetFactory.GetWidget(config.BrickNestedMessageView, activate: true, strictMatching: true);
-																																																																									widget12.Bind(viewModel70);
-																																																																									return widget12;
+																																																																									TooltipBrickTextBackgroundView widget14 = WidgetFactory.GetWidget(config.BrickTextBackgroundView, activate: true, strictMatching: true);
+																																																																									widget14.Bind(viewModel70);
+																																																																									return widget14;
 																																																																								}
-																																																																								TooltipBrickTextBackgroundView widget13 = WidgetFactory.GetWidget(config.BrickTextBackgroundView, activate: true, strictMatching: true);
-																																																																								widget13.Bind(viewModel69);
-																																																																								return widget13;
+																																																																								TooltipBrickRankEntrySelectionView widget15 = WidgetFactory.GetWidget(config.BrickRankEntrySelectionView, activate: true, strictMatching: true);
+																																																																								widget15.Bind(viewModel69);
+																																																																								return widget15;
 																																																																							}
-																																																																							TooltipBrickRankEntrySelectionView widget14 = WidgetFactory.GetWidget(config.BrickRankEntrySelectionView, activate: true, strictMatching: true);
-																																																																							widget14.Bind(viewModel68);
-																																																																							return widget14;
+																																																																							TooltipBrickTitleWithIconView widget16 = WidgetFactory.GetWidget(config.BrickTitleWithIconView, activate: true, strictMatching: true);
+																																																																							widget16.Bind(viewModel68);
+																																																																							return widget16;
 																																																																						}
-																																																																						TooltipBrickTitleWithIconView widget15 = WidgetFactory.GetWidget(config.BrickTitleWithIconView, activate: true, strictMatching: true);
-																																																																						widget15.Bind(viewModel67);
-																																																																						return widget15;
+																																																																						TooltipBrickDamageNullifierView widget17 = WidgetFactory.GetWidget(config.BrickDamageNullifierView, activate: true, strictMatching: true);
+																																																																						widget17.Bind(viewModel67);
+																																																																						return widget17;
 																																																																					}
-																																																																					TooltipBrickDamageNullifierView widget16 = WidgetFactory.GetWidget(config.BrickDamageNullifierView, activate: true, strictMatching: true);
-																																																																					widget16.Bind(viewModel66);
-																																																																					return widget16;
+																																																																					TooltipBrickCalculatedFormulaView widget18 = WidgetFactory.GetWidget(config.CalculatedFormulaView, activate: true, strictMatching: true);
+																																																																					widget18.Bind(viewModel66);
+																																																																					return widget18;
 																																																																				}
-																																																																				TooltipBrickCalculatedFormulaView widget17 = WidgetFactory.GetWidget(config.CalculatedFormulaView, activate: true, strictMatching: true);
-																																																																				widget17.Bind(viewModel65);
-																																																																				return widget17;
+																																																																				TooltipBrickMinimalAdmissibleDamageView widget19 = WidgetFactory.GetWidget(config.BrickMinimalAdmissibleDamageView, activate: true, strictMatching: true);
+																																																																				widget19.Bind(viewModel65);
+																																																																				return widget19;
 																																																																			}
-																																																																			TooltipBrickMinimalAdmissibleDamageView widget18 = WidgetFactory.GetWidget(config.BrickMinimalAdmissibleDamageView, activate: true, strictMatching: true);
-																																																																			widget18.Bind(viewModel64);
-																																																																			return widget18;
+																																																																			TooltipBrickTriggeredAutoView widget20 = WidgetFactory.GetWidget(config.BrickTriggeredAutoView, activate: true, strictMatching: true);
+																																																																			widget20.Bind(viewModel64);
+																																																																			return widget20;
 																																																																		}
-																																																																		TooltipBrickTriggeredAutoView widget19 = WidgetFactory.GetWidget(config.BrickTriggeredAutoView, activate: true, strictMatching: true);
-																																																																		widget19.Bind(viewModel63);
-																																																																		return widget19;
+																																																																		TooltipBrickIconTextValueView widget21 = WidgetFactory.GetWidget(config.BrickIconTextValueView, activate: true, strictMatching: true);
+																																																																		widget21.Bind(viewModel63);
+																																																																		return widget21;
 																																																																	}
-																																																																	TooltipBrickIconTextValueView widget20 = WidgetFactory.GetWidget(config.BrickIconTextValueView, activate: true, strictMatching: true);
-																																																																	widget20.Bind(viewModel62);
-																																																																	return widget20;
+																																																																	TooltipBrickWidgetView widget22 = WidgetFactory.GetWidget(config.BrickWidgetView, activate: true, strictMatching: true);
+																																																																	widget22.Bind(viewModel62);
+																																																																	return widget22;
 																																																																}
-																																																																TooltipBrickWidgetView widget21 = WidgetFactory.GetWidget(config.BrickWidgetView, activate: true, strictMatching: true);
-																																																																widget21.Bind(viewModel61);
-																																																																return widget21;
+																																																																TooltipBrickDamageRangeView widget23 = WidgetFactory.GetWidget(config.BrickDamageRangeView, activate: true, strictMatching: true);
+																																																																widget23.Bind(viewModel61);
+																																																																return widget23;
 																																																															}
-																																																															TooltipBrickDamageRangeView widget22 = WidgetFactory.GetWidget(config.BrickDamageRangeView, activate: true, strictMatching: true);
-																																																															widget22.Bind(viewModel60);
-																																																															return widget22;
+																																																															TooltipBrickTextSignatureValueView widget24 = WidgetFactory.GetWidget(config.BrickTextSignatureValueView, activate: true, strictMatching: true);
+																																																															widget24.Bind(viewModel60);
+																																																															return widget24;
 																																																														}
-																																																														TooltipBrickTextSignatureValueView widget23 = WidgetFactory.GetWidget(config.BrickTextSignatureValueView, activate: true, strictMatching: true);
-																																																														widget23.Bind(viewModel59);
-																																																														return widget23;
+																																																														TooltipBrickTextValueView widget25 = WidgetFactory.GetWidget(config.BrickTextValueView, activate: true, strictMatching: true);
+																																																														widget25.Bind(viewModel59);
+																																																														return widget25;
 																																																													}
-																																																													TooltipBrickTextValueView widget24 = WidgetFactory.GetWidget(config.BrickTextValueView, activate: true, strictMatching: true);
-																																																													widget24.Bind(viewModel58);
-																																																													return widget24;
+																																																													TooltipBrickIconTextView widget26 = WidgetFactory.GetWidget(config.BrickIconTextView, activate: true, strictMatching: true);
+																																																													widget26.Bind(viewModel58);
+																																																													return widget26;
 																																																												}
-																																																												TooltipBrickIconTextView widget25 = WidgetFactory.GetWidget(config.BrickIconTextView, activate: true, strictMatching: true);
-																																																												widget25.Bind(viewModel57);
-																																																												return widget25;
+																																																												TooltipBrickShotDeviationWithNameView widget27 = WidgetFactory.GetWidget(config.BrickShotDeviationWithNameView, activate: true, strictMatching: true);
+																																																												widget27.Bind(viewModel57);
+																																																												return widget27;
 																																																											}
-																																																											TooltipBrickShotDeviationWithNameView widget26 = WidgetFactory.GetWidget(config.BrickShotDeviationWithNameView, activate: true, strictMatching: true);
-																																																											widget26.Bind(viewModel56);
-																																																											return widget26;
+																																																											TooltipBrickShotDeviationView widget28 = WidgetFactory.GetWidget(config.BrickShotDeviationView, activate: true, strictMatching: true);
+																																																											widget28.Bind(viewModel56);
+																																																											return widget28;
 																																																										}
-																																																										TooltipBrickShotDeviationView widget27 = WidgetFactory.GetWidget(config.BrickShotDeviationView, activate: true, strictMatching: true);
-																																																										widget27.Bind(viewModel55);
-																																																										return widget27;
+																																																										TooltipBrickChanceView widget29 = WidgetFactory.GetWidget(config.BrickChanceView, activate: true, strictMatching: true);
+																																																										widget29.Bind(viewModel55);
+																																																										return widget29;
 																																																									}
-																																																									TooltipBrickChanceView widget28 = WidgetFactory.GetWidget(config.BrickChanceView, activate: true, strictMatching: true);
-																																																									widget28.Bind(viewModel54);
-																																																									return widget28;
+																																																									TooltipBrickIconAndTextWithCustomColorsView widget30 = WidgetFactory.GetWidget(config.IconAndTextWithCustomColorsView, activate: true, strictMatching: true);
+																																																									widget30.Bind(viewModel54);
+																																																									return widget30;
 																																																								}
-																																																								TooltipBrickIconAndTextWithCustomColorsView widget29 = WidgetFactory.GetWidget(config.IconAndTextWithCustomColorsView, activate: true, strictMatching: true);
-																																																								widget29.Bind(viewModel53);
-																																																								return widget29;
+																																																								TooltipBrickEventsView widget31 = WidgetFactory.GetWidget(config.EventsView, activate: true, strictMatching: true);
+																																																								widget31.Bind(viewModel53);
+																																																								return widget31;
 																																																							}
-																																																							TooltipBrickEventsView widget30 = WidgetFactory.GetWidget(config.EventsView, activate: true, strictMatching: true);
-																																																							widget30.Bind(viewModel52);
-																																																							return widget30;
+																																																							TooltipBrickArmorStatsView widget32 = WidgetFactory.GetWidget(config.ArmorStatsView, activate: true, strictMatching: true);
+																																																							widget32.Bind(viewModel52);
+																																																							return widget32;
 																																																						}
-																																																						TooltipBrickArmorStatsView widget31 = WidgetFactory.GetWidget(config.ArmorStatsView, activate: true, strictMatching: true);
-																																																						widget31.Bind(viewModel51);
-																																																						return widget31;
+																																																						TooltipBrickWeaponSetView widget33 = WidgetFactory.GetWidget(config.WeaponSetView, activate: true, strictMatching: true);
+																																																						widget33.Bind(viewModel51);
+																																																						return widget33;
 																																																					}
-																																																					TooltipBrickWeaponSetView widget32 = WidgetFactory.GetWidget(config.WeaponSetView, activate: true, strictMatching: true);
-																																																					widget32.Bind(viewModel50);
-																																																					return widget32;
+																																																					TooltipBrickSliderView widget34 = WidgetFactory.GetWidget(config.SliderView, activate: true, strictMatching: true);
+																																																					widget34.Bind(viewModel50);
+																																																					return widget34;
 																																																				}
-																																																				TooltipBrickSliderView widget33 = WidgetFactory.GetWidget(config.SliderView, activate: true, strictMatching: true);
-																																																				widget33.Bind(viewModel49);
-																																																				return widget33;
+																																																				TooltipBrickPortraitFeaturesView widget35 = WidgetFactory.GetWidget(config.PortraitFeaturesView, activate: true, strictMatching: true);
+																																																				widget35.Bind(viewModel49);
+																																																				return widget35;
 																																																			}
-																																																			TooltipBrickPortraitFeaturesView widget34 = WidgetFactory.GetWidget(config.PortraitFeaturesView, activate: true, strictMatching: true);
-																																																			widget34.Bind(viewModel48);
-																																																			return widget34;
+																																																			TooltipBricksMomentumPortraitsView widget36 = WidgetFactory.GetWidget(config.MomentumPortraitsView, activate: true, strictMatching: true);
+																																																			widget36.Bind(viewModel48);
+																																																			return widget36;
 																																																		}
-																																																		TooltipBricksMomentumPortraitsView widget35 = WidgetFactory.GetWidget(config.MomentumPortraitsView, activate: true, strictMatching: true);
-																																																		widget35.Bind(viewModel47);
-																																																		return widget35;
+																																																		TooltipBrickMomentumPortraitView widget37 = WidgetFactory.GetWidget(config.MomentumPortraitView, activate: true, strictMatching: true);
+																																																		widget37.Bind(viewModel47);
+																																																		return widget37;
 																																																	}
-																																																	TooltipBrickMomentumPortraitView widget36 = WidgetFactory.GetWidget(config.MomentumPortraitView, activate: true, strictMatching: true);
-																																																	widget36.Bind(viewModel46);
-																																																	return widget36;
+																																																	TooltipBrickGlobalMapPositionView widget38 = WidgetFactory.GetWidget(config.GlobalMapPositionView, activate: true, strictMatching: true);
+																																																	widget38.Bind(viewModel46);
+																																																	return widget38;
 																																																}
-																																																TooltipBrickGlobalMapPositionView widget37 = WidgetFactory.GetWidget(config.GlobalMapPositionView, activate: true, strictMatching: true);
-																																																widget37.Bind(viewModel45);
-																																																return widget37;
+																																																TooltipBrickCargoCapacityView widget39 = WidgetFactory.GetWidget(config.CargoCapacityView, activate: true, strictMatching: true);
+																																																widget39.Bind(viewModel45);
+																																																return widget39;
 																																															}
-																																															TooltipBrickCargoCapacityView widget38 = WidgetFactory.GetWidget(config.CargoCapacityView, activate: true, strictMatching: true);
-																																															widget38.Bind(viewModel44);
-																																															return widget38;
+																																															if (tooltipBricksGroupVM.Type == TooltipBricksGroupType.Start)
+																																															{
+																																																TooltipBricksGroupView widget40 = WidgetFactory.GetWidget(config.BricksGroupView, activate: true, strictMatching: true);
+																																																widget40.Bind(tooltipBricksGroupVM);
+																																																return widget40;
+																																															}
+																																															return null;
 																																														}
-																																														if (tooltipBricksGroupVM.Type == TooltipBricksGroupType.Start)
-																																														{
-																																															TooltipBricksGroupView widget39 = WidgetFactory.GetWidget(config.BricksGroupView, activate: true, strictMatching: true);
-																																															widget39.Bind(tooltipBricksGroupVM);
-																																															return widget39;
-																																														}
-																																														return null;
+																																														TooltipBrickAbilitiesListView widget41 = WidgetFactory.GetWidget(config.AbilitiesListView, activate: true, strictMatching: true);
+																																														widget41.Bind(viewModel44);
+																																														return widget41;
 																																													}
-																																													TooltipBrickIconPatternView widget40 = WidgetFactory.GetWidget(config.IconPatternView, activate: true, strictMatching: true);
-																																													widget40.Bind(viewModel43);
-																																													return widget40;
+																																													TooltipBrickIconPatternView widget42 = WidgetFactory.GetWidget(config.IconPatternView, activate: true, strictMatching: true);
+																																													widget42.Bind(viewModel43);
+																																													return widget42;
 																																												}
-																																												TooltipBrickProfitFactorView widget41 = WidgetFactory.GetWidget(config.ProfitFactorView, activate: true, strictMatching: true);
-																																												widget41.Bind(viewModel42);
-																																												return widget41;
+																																												TooltipBrickProfitFactorView widget43 = WidgetFactory.GetWidget(config.ProfitFactorView, activate: true, strictMatching: true);
+																																												widget43.Bind(viewModel42);
+																																												return widget43;
 																																											}
-																																											TooltipBrickUnifiedStatusView widget42 = WidgetFactory.GetWidget(config.UnifiedStatusView, activate: true, strictMatching: true);
-																																											widget42.Bind(viewModel41);
-																																											return widget42;
+																																											TooltipBrickUnifiedStatusView widget44 = WidgetFactory.GetWidget(config.UnifiedStatusView, activate: true, strictMatching: true);
+																																											widget44.Bind(viewModel41);
+																																											return widget44;
 																																										}
-																																										TooltipBrickResourceInfoView widget43 = WidgetFactory.GetWidget(config.ResourceInfoView, activate: true, strictMatching: true);
-																																										widget43.Bind(viewModel40);
-																																										return widget43;
+																																										TooltipBrickResourceInfoView widget45 = WidgetFactory.GetWidget(config.ResourceInfoView, activate: true, strictMatching: true);
+																																										widget45.Bind(viewModel40);
+																																										return widget45;
 																																									}
-																																									TooltipBrickAnomalyInfoView widget44 = WidgetFactory.GetWidget(config.AnomalyInfoView, activate: true, strictMatching: true);
-																																									widget44.Bind(viewModel39);
-																																									return widget44;
+																																									TooltipBrickAnomalyInfoView widget46 = WidgetFactory.GetWidget(config.AnomalyInfoView, activate: true, strictMatching: true);
+																																									widget46.Bind(viewModel39);
+																																									return widget46;
 																																								}
-																																								TooltipBrickOtherObjectsInfoView widget45 = WidgetFactory.GetWidget(config.OtherObjectsInfoView, activate: true, strictMatching: true);
-																																								widget45.Bind(viewModel38);
-																																								return widget45;
+																																								TooltipBrickOtherObjectsInfoView widget47 = WidgetFactory.GetWidget(config.OtherObjectsInfoView, activate: true, strictMatching: true);
+																																								widget47.Bind(viewModel38);
+																																								return widget47;
 																																							}
-																																							TooltipBrickPlanetInfoView widget46 = WidgetFactory.GetWidget(config.PlanetInfoView, activate: true, strictMatching: true);
-																																							widget46.Bind(viewModel37);
-																																							return widget46;
+																																							TooltipBrickPlanetInfoView widget48 = WidgetFactory.GetWidget(config.PlanetInfoView, activate: true, strictMatching: true);
+																																							widget48.Bind(viewModel37);
+																																							return widget48;
 																																						}
-																																						TooltipBrickHintView widget47 = WidgetFactory.GetWidget(config.BrickHintView, activate: true, strictMatching: true);
-																																						widget47.Bind(viewModel36);
-																																						return widget47;
+																																						TooltipBrickHintView widget49 = WidgetFactory.GetWidget(config.BrickHintView, activate: true, strictMatching: true);
+																																						widget49.Bind(viewModel36);
+																																						return widget49;
 																																					}
-																																					TooltipBrickAbilityTargetView widget48 = WidgetFactory.GetWidget(config.BrickAbilityTargetView, activate: true, strictMatching: true);
-																																					widget48.Bind(viewModel35);
-																																					return widget48;
+																																					TooltipBrickAbilityTargetView widget50 = WidgetFactory.GetWidget(config.BrickAbilityTargetView, activate: true, strictMatching: true);
+																																					widget50.Bind(viewModel35);
+																																					return widget50;
 																																				}
-																																				TooltipBrickSkillsView widget49 = WidgetFactory.GetWidget(config.BrickSkillsView, activate: true, strictMatching: true);
-																																				widget49.Bind(viewModel34);
-																																				return widget49;
+																																				TooltipBrickSkillsView widget51 = WidgetFactory.GetWidget(config.BrickSkillsView, activate: true, strictMatching: true);
+																																				widget51.Bind(viewModel34);
+																																				return widget51;
 																																			}
-																																			TooltipBrickFeatureShortDescriptionView widget50 = WidgetFactory.GetWidget(config.BrickFeatureShortDescriptionView, activate: true, strictMatching: true);
-																																			widget50.Bind(viewModel33);
-																																			return widget50;
+																																			TooltipBrickFeatureShortDescriptionView widget52 = WidgetFactory.GetWidget(config.BrickFeatureShortDescriptionView, activate: true, strictMatching: true);
+																																			widget52.Bind(viewModel33);
+																																			return widget52;
 																																		}
-																																		TooltipBrickRateView widget51 = WidgetFactory.GetWidget(config.BrickRateView, activate: true, strictMatching: true);
-																																		widget51.Bind(viewModel32);
-																																		return widget51;
+																																		TooltipBrickRateView widget53 = WidgetFactory.GetWidget(config.BrickRateView, activate: true, strictMatching: true);
+																																		widget53.Bind(viewModel32);
+																																		return widget53;
 																																	}
-																																	TooltipBrickPrerequisiteView widget52 = WidgetFactory.GetWidget(config.BrickPrerequisiteView, activate: true, strictMatching: true);
-																																	widget52.Bind(viewModel31);
-																																	return widget52;
+																																	TooltipBrickPrerequisiteView widget54 = WidgetFactory.GetWidget(config.BrickPrerequisiteView, activate: true, strictMatching: true);
+																																	widget54.Bind(viewModel31);
+																																	return widget54;
 																																}
-																																TooltipBrickNonStackView widget53 = WidgetFactory.GetWidget(config.BrickNonStackView, activate: true, strictMatching: true);
-																																widget53.Bind(viewModel30);
-																																return widget53;
+																																TooltipBrickNonStackView widget55 = WidgetFactory.GetWidget(config.BrickNonStackView, activate: true, strictMatching: true);
+																																widget55.Bind(viewModel30);
+																																return widget55;
 																															}
-																															TooltipBrickHistoryManagementView widget54 = WidgetFactory.GetWidget(config.BrickHistoryManagementView, activate: true, strictMatching: true);
-																															widget54.Bind(viewModel29);
-																															return widget54;
+																															TooltipBrickHistoryManagementView widget56 = WidgetFactory.GetWidget(config.BrickHistoryManagementView, activate: true, strictMatching: true);
+																															widget56.Bind(viewModel29);
+																															return widget56;
 																														}
-																														TooltipBrickButtonView widget55 = WidgetFactory.GetWidget(config.BrickButtonView, activate: true, strictMatching: true);
-																														widget55.Bind(viewModel28);
-																														return widget55;
+																														TooltipBrickButtonView widget57 = WidgetFactory.GetWidget(config.BrickButtonView, activate: true, strictMatching: true);
+																														widget57.Bind(viewModel28);
+																														return widget57;
 																													}
-																													TooltipBrickEncumbranceView widget56 = WidgetFactory.GetWidget(config.BrickEncumbranceView, activate: true, strictMatching: true);
-																													widget56.Bind(viewModel27);
-																													return widget56;
+																													TooltipBrickEncumbranceView widget58 = WidgetFactory.GetWidget(config.BrickEncumbranceView, activate: true, strictMatching: true);
+																													widget58.Bind(viewModel27);
+																													return widget58;
 																												}
-																												TooltipBrickAbilityScoresView widget57 = WidgetFactory.GetWidget(config.BrickAbilityScoresView, activate: true, strictMatching: true);
-																												widget57.Bind(viewModel26);
-																												return widget57;
+																												TooltipBrickAbilityScoresView widget59 = WidgetFactory.GetWidget(config.BrickAbilityScoresView, activate: true, strictMatching: true);
+																												widget59.Bind(viewModel26);
+																												return widget59;
 																											}
-																											TooltipBrickAbilityScoresBlockView widget58 = WidgetFactory.GetWidget(config.BrickAbilityScoresBlockView, activate: true, strictMatching: true);
-																											widget58.Bind(viewModel25);
-																											return widget58;
+																											TooltipBrickAbilityScoresBlockView widget60 = WidgetFactory.GetWidget(config.BrickAbilityScoresBlockView, activate: true, strictMatching: true);
+																											widget60.Bind(viewModel25);
+																											return widget60;
 																										}
 																										if (tooltipBrickFeatureVM.IsHeader)
 																										{
-																											TooltipBrickFeatureHeaderView widget59 = WidgetFactory.GetWidget(config.BrickFeatureHeaderView, activate: true, strictMatching: true);
-																											widget59.Bind(tooltipBrickFeatureVM);
-																											return widget59;
+																											TooltipBrickFeatureHeaderView widget61 = WidgetFactory.GetWidget(config.BrickFeatureHeaderView, activate: true, strictMatching: true);
+																											widget61.Bind(tooltipBrickFeatureVM);
+																											return widget61;
 																										}
-																										TooltipBrickFeatureView widget60 = WidgetFactory.GetWidget(config.BrickFeatureView, activate: true, strictMatching: true);
-																										widget60.Bind(tooltipBrickFeatureVM);
-																										return widget60;
+																										TooltipBrickFeatureView widget62 = WidgetFactory.GetWidget(config.BrickFeatureView, activate: true, strictMatching: true);
+																										widget62.Bind(tooltipBrickFeatureVM);
+																										return widget62;
 																									}
-																									TooltipBrickWeaponDOTInitialDamageView widget61 = WidgetFactory.GetWidget(config.BrickWeaponDOTInitialDamageView, activate: true, strictMatching: true);
-																									widget61.Bind(viewModel24);
-																									return widget61;
+																									TooltipBrickWeaponDOTInitialDamageView widget63 = WidgetFactory.GetWidget(config.BrickWeaponDOTInitialDamageView, activate: true, strictMatching: true);
+																									widget63.Bind(viewModel24);
+																									return widget63;
 																								}
-																								TooltipBrickBuffDOTView widget62 = WidgetFactory.GetWidget(config.BrickBuffDOTView, activate: true, strictMatching: true);
-																								widget62.Bind(viewModel23);
-																								return widget62;
+																								TooltipBrickBuffDOTView widget64 = WidgetFactory.GetWidget(config.BrickBuffDOTView, activate: true, strictMatching: true);
+																								widget64.Bind(viewModel23);
+																								return widget64;
 																							}
-																							TooltipBrickBuffView widget63 = WidgetFactory.GetWidget(config.BrickBuffView, activate: true, strictMatching: true);
-																							widget63.Bind(viewModel22);
-																							return widget63;
+																							TooltipBrickBuffView widget65 = WidgetFactory.GetWidget(config.BrickBuffView, activate: true, strictMatching: true);
+																							widget65.Bind(viewModel22);
+																							return widget65;
 																						}
-																						TooltipBrickEntityHeaderView widget64 = WidgetFactory.GetWidget(config.BrickEntityHeaderView, activate: true, strictMatching: true);
-																						widget64.Bind(viewModel21);
-																						return widget64;
+																						TooltipBrickEntityHeaderView widget66 = WidgetFactory.GetWidget(config.BrickEntityHeaderView, activate: true, strictMatching: true);
+																						widget66.Bind(viewModel21);
+																						return widget66;
 																					}
-																					TooltipBrickValueStatFormulaView widget65 = WidgetFactory.GetWidget(config.BrickValueStatFormulaView, activate: true, strictMatching: true);
-																					widget65.Bind(viewModel20);
-																					return widget65;
+																					TooltipBrickValueStatFormulaView widget67 = WidgetFactory.GetWidget(config.BrickValueStatFormulaView, activate: true, strictMatching: true);
+																					widget67.Bind(viewModel20);
+																					return widget67;
 																				}
-																				TooltipBrickTwoColumnsStatView widget66 = WidgetFactory.GetWidget(config.BrickTwoColumnsStatView, activate: true, strictMatching: true);
-																				widget66.Bind(viewModel19);
-																				return widget66;
+																				TooltipBrickTwoColumnsStatView widget68 = WidgetFactory.GetWidget(config.BrickTwoColumnsStatView, activate: true, strictMatching: true);
+																				widget68.Bind(viewModel19);
+																				return widget68;
 																			}
-																			TooltipBrickIconStatValueView widget67 = WidgetFactory.GetWidget(config.BrickIconStatValueView, activate: true, strictMatching: true);
-																			widget67.Bind(viewModel18);
-																			return widget67;
+																			TooltipBrickIconStatValueView widget69 = WidgetFactory.GetWidget(config.BrickIconStatValueView, activate: true, strictMatching: true);
+																			widget69.Bind(viewModel18);
+																			return widget69;
 																		}
-																		TooltipBrickIconValueStatView widget68 = WidgetFactory.GetWidget(config.BrickIconValueStatView, activate: true, strictMatching: true);
-																		widget68.Bind(viewModel17);
-																		return widget68;
+																		TooltipBrickIconValueStatView widget70 = WidgetFactory.GetWidget(config.BrickIconValueStatView, activate: true, strictMatching: true);
+																		widget70.Bind(viewModel17);
+																		return widget70;
 																	}
-																	TooltipBrickDoubleTextView widget69 = WidgetFactory.GetWidget(config.BrickDoubleTextView, activate: true, strictMatching: true);
-																	widget69.Bind(viewModel16);
-																	return widget69;
+																	TooltipBrickDoubleTextView widget71 = WidgetFactory.GetWidget(config.BrickDoubleTextView, activate: true, strictMatching: true);
+																	widget71.Bind(viewModel16);
+																	return widget71;
 																}
-																TooltipBrickTripleTextView widget70 = WidgetFactory.GetWidget(config.BrickTripleTextView, activate: true, strictMatching: true);
-																widget70.Bind(viewModel15);
-																return widget70;
+																TooltipBrickTripleTextView widget72 = WidgetFactory.GetWidget(config.BrickTripleTextView, activate: true, strictMatching: true);
+																widget72.Bind(viewModel15);
+																return widget72;
 															}
-															TooltipBrickItemFooterView widget71 = WidgetFactory.GetWidget(config.BrickItemFooterView, activate: true, strictMatching: true);
-															widget71.Bind(viewModel14);
-															return widget71;
+															TooltipBrickItemFooterView widget73 = WidgetFactory.GetWidget(config.BrickItemFooterView, activate: true, strictMatching: true);
+															widget73.Bind(viewModel14);
+															return widget73;
 														}
-														TooltipBrickFactionStatusView widget72 = WidgetFactory.GetWidget(config.FactionStatusView, activate: true, strictMatching: true);
-														widget72.Bind(viewModel13);
-														return widget72;
+														TooltipBrickFactionStatusView widget74 = WidgetFactory.GetWidget(config.FactionStatusView, activate: true, strictMatching: true);
+														widget74.Bind(viewModel13);
+														return widget74;
 													}
-													TooltipBrickIconAndNameView widget73 = WidgetFactory.GetWidget(config.BrickIconAndNameView, activate: true, strictMatching: true);
-													widget73.Bind(viewModel12);
-													return widget73;
+													TooltipBrickIconAndNameView widget75 = WidgetFactory.GetWidget(config.BrickIconAndNameView, activate: true, strictMatching: true);
+													widget75.Bind(viewModel12);
+													return widget75;
 												}
-												TooltipBrickPFIconAndNameView widget74 = WidgetFactory.GetWidget(config.BrickPFIconAndNameView, activate: true, strictMatching: true);
-												widget74.Bind(viewModel11);
-												return widget74;
+												TooltipBrickPFIconAndNameView widget76 = WidgetFactory.GetWidget(config.BrickPFIconAndNameView, activate: true, strictMatching: true);
+												widget76.Bind(viewModel11);
+												return widget76;
 											}
-											TooltipBrickColonyProjectProgressView widget75 = WidgetFactory.GetWidget(config.BrickColonyProjectProgressView, activate: true, strictMatching: true);
-											widget75.Bind(viewModel10);
-											return widget75;
+											TooltipBrickColonyProjectProgressView widget77 = WidgetFactory.GetWidget(config.BrickColonyProjectProgressView, activate: true, strictMatching: true);
+											widget77.Bind(viewModel10);
+											return widget77;
 										}
-										TooltipBrickResourceIconAndNameView widget76 = WidgetFactory.GetWidget(config.BrickResourceIconAndNameView, activate: true, strictMatching: true);
-										widget76.Bind(viewModel9);
-										return widget76;
+										TooltipBrickResourceIconAndNameView widget78 = WidgetFactory.GetWidget(config.BrickResourceIconAndNameView, activate: true, strictMatching: true);
+										widget78.Bind(viewModel9);
+										return widget78;
 									}
-									TooltipBrickItemIconAndNameView widget77 = WidgetFactory.GetWidget(config.BrickItemIconAndNameView, activate: true, strictMatching: true);
-									widget77.Bind(viewModel8);
-									return widget77;
+									TooltipBrickItemIconAndNameView widget79 = WidgetFactory.GetWidget(config.BrickItemIconAndNameView, activate: true, strictMatching: true);
+									widget79.Bind(viewModel8);
+									return widget79;
 								}
-								TooltipBrickPortraitAndNameView widget78 = WidgetFactory.GetWidget(config.BrickPortraitAndNameView, activate: true, strictMatching: true);
-								widget78.Bind(viewModel7);
-								return widget78;
+								TooltipBrickPortraitAndNameView widget80 = WidgetFactory.GetWidget(config.BrickPortraitAndNameView, activate: true, strictMatching: true);
+								widget80.Bind(viewModel7);
+								return widget80;
 							}
-							TooltipBrickPictureView widget79 = WidgetFactory.GetWidget(config.BrickPictureView, activate: true, strictMatching: true);
-							widget79.Bind(viewModel6);
-							return widget79;
+							TooltipBrickPictureView widget81 = WidgetFactory.GetWidget(config.BrickPictureView, activate: true, strictMatching: true);
+							widget81.Bind(viewModel6);
+							return widget81;
 						}
-						TooltipBrickTitleView widget80 = WidgetFactory.GetWidget(config.BrickTitleView, activate: true, strictMatching: true);
-						widget80.Bind(viewModel5);
-						return widget80;
+						TooltipBrickTitleView widget82 = WidgetFactory.GetWidget(config.BrickTitleView, activate: true, strictMatching: true);
+						widget82.Bind(viewModel5);
+						return widget82;
 					}
-					TooltipBrickSpaceView widget81 = WidgetFactory.GetWidget(config.BrickSpaceView, activate: true, strictMatching: true);
-					widget81.Bind(viewModel4);
-					return widget81;
+					TooltipBrickSpaceView widget83 = WidgetFactory.GetWidget(config.BrickSpaceView, activate: true, strictMatching: true);
+					widget83.Bind(viewModel4);
+					return widget83;
 				}
-				TooltipBrickSeparatorView widget82 = WidgetFactory.GetWidget(config.BrickSeparatorView, activate: true, strictMatching: true);
-				widget82.Bind(viewModel3);
-				return widget82;
+				TooltipBrickSeparatorView widget84 = WidgetFactory.GetWidget(config.BrickSeparatorView, activate: true, strictMatching: true);
+				widget84.Bind(viewModel3);
+				return widget84;
 			}
-			TooltipBrickTextView widget83 = WidgetFactory.GetWidget(config.BrickTextView, activate: true, strictMatching: true);
-			widget83.Bind(viewModel2);
-			return widget83;
+			TooltipBrickTextView widget85 = WidgetFactory.GetWidget(config.BrickTextView, activate: true, strictMatching: true);
+			widget85.Bind(viewModel2);
+			return widget85;
 		}
-		TooltipBrickTimerView widget84 = WidgetFactory.GetWidget(config.BrickTimerView, activate: true, strictMatching: true);
-		widget84.Bind(viewModel);
-		return widget84;
+		TooltipBrickTimerView widget86 = WidgetFactory.GetWidget(config.BrickTimerView, activate: true, strictMatching: true);
+		widget86.Bind(viewModel);
+		return widget86;
 	}
 
 	public static void DestroyBrickView(MonoBehaviour view)

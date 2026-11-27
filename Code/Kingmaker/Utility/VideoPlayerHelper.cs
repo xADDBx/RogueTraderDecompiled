@@ -415,7 +415,7 @@ public class VideoPlayerHelper : MonoBehaviour
 		}
 	}
 
-	[Cheat(Name = "seek_video", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "seek_video", Description = "Forces the currently playing video to seek to the given time (seconds).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static void CheatSeekVideo(double seekTime)
 	{
 		s_ForceVideoSeekTime = seekTime;

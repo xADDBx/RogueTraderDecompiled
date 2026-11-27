@@ -23,6 +23,8 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.QA;
+using Kingmaker.RuleSystem;
+using Kingmaker.RuleSystem.Rules;
 using Kingmaker.Signals;
 using Kingmaker.SpaceCombat.MeteorStream;
 using Kingmaker.UI.Common;
@@ -38,7 +40,6 @@ using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Groups;
 using Kingmaker.UnitLogic.Parts;
-using Kingmaker.UnitLogic.Progression.Paths;
 using Kingmaker.UnitLogic.Squads;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.Core.Logging;
@@ -49,6 +50,8 @@ namespace Kingmaker.Controllers.TurnBased;
 public class TurnController : IControllerEnable, IController, IControllerDisable, IControllerStart, IControllerStop, IControllerTick, IAreaHandler, ISubscriber, IUnitCombatHandler, ISubscriber<IBaseUnitEntity>, IAbilityExecutionProcessHandler, ISubscriber<IMechanicEntity>
 {
 	private const float OutOfCombatSpeedMod = 5f;
+
+	private const float AiTurnFastForwardTimeScale = 16f;
 
 	private const int FirstCombatRound = 1;
 
@@ -144,15 +147,15 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		}
 	}
 
-	public bool IsUltimateAbilityUsedThisRound
+	public bool IsDesperateMeasureUsedThisRound
 	{
 		get
 		{
-			return Data.IsUltimateAbilityUsedThisRound;
+			return Data.IsDesperateMeasureUsedThisRound;
 		}
 		private set
 		{
-			Data.IsUltimateAbilityUsedThisRound = value;
+			Data.IsDesperateMeasureUsedThisRound = value;
 		}
 	}
 
@@ -198,7 +201,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		where i.IsInCombat
 		select i;
 
-	private IEnumerable<MechanicEntity> UnitsInCombatWithRemoveFromInitiative => from i in EnumerateAllUnits(withRemoveFromInitiative: true)
+	public IEnumerable<MechanicEntity> UnitsInCombatWithRemoveFromInitiative => from i in EnumerateAllUnits(withRemoveFromInitiative: true)
 		where i.IsInCombat
 		select i;
 
@@ -293,10 +296,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		{
 			BeginPreparationTurn(IsDeploymentAllowed);
 		}
-		EventBus.RaiseEvent(delegate(ITurnBasedModeStartHandler h)
-		{
-			h.HandleTurnBasedModeStarted();
-		});
+		EventBus.RaiseEvent(TurnControllerEventDelegates.TurnBasedModeStarted);
 	}
 
 	public void OnEnable()
@@ -308,10 +308,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		EventBus.Subscribe(MomentumController);
 		if (Data.InCombat)
 		{
-			EventBus.RaiseEvent(delegate(ITurnBasedModeResumeHandler h)
-			{
-				h.HandleTurnBasedModeResumed();
-			});
+			EventBus.RaiseEvent(TurnControllerEventDelegates.TurnBasedModeResumed);
 			MomentumController.AddUnitsToMomentumGroups(UnitsInCombat);
 		}
 	}
@@ -373,10 +370,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 			return;
 		}
 		Data.InCombat = true;
-		EventBus.RaiseEvent(delegate(ITurnBasedModeHandler h)
-		{
-			h.HandleTurnBasedModeSwitched(isTurnBased: true);
-		});
+		EventBus.RaiseEvent(TurnControllerEventDelegates.TurnBasedModeSwitchedOn);
 		MomentumController.InitializeGroups();
 		InitiativeHelper.Update();
 		AddUnitsToCombat();
@@ -391,6 +385,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		NextRound(isFirst: true);
 		if (NeedDeploymentPhase)
 		{
+			SetDeploymentMovementPoints();
 			BeginPreparationTurn(IsDeploymentAllowed);
 		}
 		else
@@ -398,6 +393,19 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 			NextTurnTB();
 		}
 		HandleJoinedThisTickEntities();
+	}
+
+	private static void SetDeploymentMovementPoints()
+	{
+		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
+		{
+			PartUnitCombatState combatStateOptional = partyAndPet.GetCombatStateOptional();
+			if (combatStateOptional != null)
+			{
+				int result = Rulebook.Trigger(new RuleCalculateMovementPoints(partyAndPet)).Result;
+				combatStateOptional.SetBluePoint(result);
+			}
+		}
 	}
 
 	private void ExitTb()
@@ -411,10 +419,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		{
 			allBaseAwakeUnit.Commands.InterruptAllInterruptible();
 		}
-		EventBus.RaiseEvent(delegate(ITurnBasedModeHandler h)
-		{
-			h.HandleTurnBasedModeSwitched(isTurnBased: false);
-		});
+		EventBus.RaiseEvent(TurnControllerEventDelegates.TurnBasedModeSwitchedOff);
 		foreach (UnitGroup unitGroup in Game.Instance.UnitGroups)
 		{
 			for (int i = 0; i < unitGroup.Count; i++)
@@ -445,10 +450,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 				continue;
 			}
 			PrepareUnitForNewTurn(joinedThisTickEntity, isTurnBased: true, setPreparedRound: false);
-			EventBus.RaiseEvent((IMechanicEntity)joinedThisTickEntity, (Action<IEntityJoinTBCombat>)delegate(IEntityJoinTBCombat h)
-			{
-				h.HandleEntityJoinTBCombat();
-			}, isCheckRuntime: true);
+			EventBus.RaiseEvent((IMechanicEntity)joinedThisTickEntity, TurnControllerEventDelegates.EntityJoinTBCombat, isCheckRuntime: true);
 		}
 		m_JoinedThisTickEntities.Clear();
 	}
@@ -635,20 +637,14 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 
 	private void NextRound(bool isFirst)
 	{
-		EventBus.RaiseEvent(delegate(IRoundEndHandler h)
-		{
-			h.HandleRoundEnd(TurnBasedModeActive, isFirst);
-		});
+		EventBus.RaiseEvent(isFirst ? TurnControllerEventDelegates.RoundEndFirst : TurnControllerEventDelegates.RoundEndNotFirst);
 		if (TurnBasedModeActive)
 		{
 			Data.CombatRound = (isFirst ? 1 : (Data.CombatRound + 1));
-			IsUltimateAbilityUsedThisRound = false;
+			IsDesperateMeasureUsedThisRound = false;
 		}
 		Data.GameRound++;
-		EventBus.RaiseEvent(delegate(IRoundStartHandler h)
-		{
-			h.HandleRoundStart(TurnBasedModeActive);
-		});
+		EventBus.RaiseEvent(TurnControllerEventDelegates.RoundStart);
 	}
 
 	private void NextRoundRT()
@@ -673,19 +669,20 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 	private void StartUnitTurn([NotNull] MechanicEntity entity, bool isTurnBased, InterruptionData interruptionData = null)
 	{
 		bool flag = entity.Initiative.WasPreparedForRound == CombatRound && entity.IsInCombat && !entity.Features.DoesNotCountTurns;
-		if (entity is UnitSquad unitSquad)
+		if (entity is UnitSquad { Units: var units })
 		{
-			unitSquad.Units.ForEach(delegate(UnitReference u)
+			foreach (UnitReference item in units)
 			{
-				u.ToBaseUnitEntity().MaybeAnimationManager.Or(null)?.CurrentMainHandAttackForPrepare?.Release();
-				StartUnitTurnInternal(u.ToBaseUnitEntity(), isTurnBased, interruptionData);
-			});
+				BaseUnitEntity baseUnitEntity = item.ToBaseUnitEntity();
+				baseUnitEntity.MaybeAnimationManager.Or(null)?.CurrentMainHandAttackForPrepare?.Release();
+				StartUnitTurnInternal(baseUnitEntity, isTurnBased, interruptionData);
+			}
 		}
 		else if (!entity.IsInSquad)
 		{
 			StartUnitTurnInternal(entity, isTurnBased, interruptionData);
 		}
-		IsCurrentUnitHunter = (entity.GetProgressionOptional()?.AllCareerPaths?.Any(((BlueprintCareerPath Blueprint, int Rank) c) => c.Blueprint.IsHunter)).GetValueOrDefault();
+		IsCurrentUnitHunter = entity.GetProgressionOptional()?.HasHunterCareerPath() ?? false;
 		if (entity.Initiative.InterruptingOrder > 0)
 		{
 			if (interruptionData != null)
@@ -701,18 +698,12 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 			}
 			else
 			{
-				EventBus.RaiseEvent((IMechanicEntity)entity, (Action<IInterruptTurnContinueHandler>)delegate(IInterruptTurnContinueHandler h)
-				{
-					h.HandleUnitContinueInterruptTurn();
-				}, isCheckRuntime: true);
+				EventBus.RaiseEvent((IMechanicEntity)entity, TurnControllerEventDelegates.UnitContinueInterruptTurn, isCheckRuntime: true);
 			}
 		}
 		else if (flag)
 		{
-			EventBus.RaiseEvent((IMechanicEntity)entity, (Action<IContinueTurnHandler>)delegate(IContinueTurnHandler h)
-			{
-				h.HandleUnitContinueTurn(isTurnBased);
-			}, isCheckRuntime: true);
+			EventBus.RaiseEvent((IMechanicEntity)entity, isTurnBased ? TurnControllerEventDelegates.UnitContinueTurnTb : TurnControllerEventDelegates.UnitContinueTurnRt, isCheckRuntime: true);
 			if (entity.HasMechanicFeature(MechanicsFeatureType.HasNoStandardTurn))
 			{
 				EndUnitTurn(CurrentUnit, isTurnBased: true, Data.EndTurnRequested);
@@ -720,10 +711,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		}
 		else
 		{
-			EventBus.RaiseEvent((IMechanicEntity)entity, (Action<ITurnStartHandler>)delegate(ITurnStartHandler h)
-			{
-				h.HandleUnitStartTurn(isTurnBased);
-			}, isCheckRuntime: true);
+			EventBus.RaiseEvent((IMechanicEntity)entity, isTurnBased ? TurnControllerEventDelegates.UnitStartTurnTb : TurnControllerEventDelegates.UnitStartTurnRt, isCheckRuntime: true);
 			if (entity.HasMechanicFeature(MechanicsFeatureType.HasNoStandardTurn))
 			{
 				EndUnitTurn(CurrentUnit, isTurnBased: true, Data.EndTurnRequested);
@@ -808,10 +796,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 				unit.Initiative.IsInEndInterrupting = true;
 				unit.GetAbilityCooldownsOptional()?.RestoreCooldownData();
 				unit.Initiative.InterruptingOrder = 0;
-				EventBus.RaiseEvent((IMechanicEntity)unit, (Action<IInterruptTurnEndHandler>)delegate(IInterruptTurnEndHandler h)
-				{
-					h.HandleUnitEndInterruptTurn();
-				}, isCheckRuntime: true);
+				EventBus.RaiseEvent((IMechanicEntity)unit, TurnControllerEventDelegates.UnitEndInterruptTurn, isCheckRuntime: true);
 				unit.Initiative.IsInEndInterrupting = false;
 			}
 			else
@@ -823,15 +808,12 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 					{
 						unit.Initiative.WasPreparedForRound = CombatRound;
 					}
-					if (TurnOrder?.CurrentRoundUnitsOrder.FirstOrDefault() == unit)
+					if (TurnBasedModeActive && TurnOrder?.CurrentRoundUnitsOrder.FirstOrDefault() == unit)
 					{
 						unit.Initiative.LastTurn = GameRound;
 					}
 				}
-				EventBus.RaiseEvent((IMechanicEntity)unit, (Action<ITurnEndHandler>)delegate(ITurnEndHandler h)
-				{
-					h.HandleUnitEndTurn(TurnBasedModeActive);
-				}, isCheckRuntime: true);
+				EventBus.RaiseEvent((IMechanicEntity)unit, TurnControllerEventDelegates.UnitEndTurn, isCheckRuntime: true);
 			}
 			if (isTurnBased)
 			{
@@ -950,6 +932,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 
 	private void HandleUnitLeaveCombat(BaseUnitEntity unit)
 	{
+		TurnOrder.HandleUnitLeavingCombat();
 		unit.Initiative.Clear();
 		unit.GetAbilityCooldownsOptional()?.ResetSavedCooldowns();
 		RemoveUnit(unit);
@@ -972,18 +955,11 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		{
 			m_UnableToActUnitForceTurnEndTime = gameTime + 1.Seconds();
 		}
-		else
+		else if (m_UnableToActUnitForceTurnEndTime <= gameTime)
 		{
-			if (!(m_UnableToActUnitForceTurnEndTime <= gameTime))
-			{
-				return;
-			}
 			if (baseUnitEntity != null)
 			{
-				EventBus.RaiseEvent((IEntity)baseUnitEntity, (Action<IUnitMissedTurnHandler>)delegate(IUnitMissedTurnHandler h)
-				{
-					h.HandleOnMissedTurn();
-				}, isCheckRuntime: true);
+				EventBus.RaiseEvent((IEntity)baseUnitEntity, TurnControllerEventDelegates.UnitMissedTurn, isCheckRuntime: true);
 			}
 			RequestEndTurn();
 			m_UnableToActUnitForceTurnEndTime = null;
@@ -1041,7 +1017,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		Data.EndTurnRequested = false;
 		if (!(unit is UnitSquad) && unit.IsInSquad)
 		{
-			if (unit.IsSquadLeader)
+			if (unit.GetSquadOptional()?.Squad?.Representative == unit)
 			{
 				InterruptCurrentTurnBySquad(unit, source, interruptionData);
 			}
@@ -1055,25 +1031,26 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 	private void InterruptCurrentTurnBySquad(MechanicEntity squadLeader, MechanicEntity source, InterruptionData interruptionData)
 	{
 		UnitSquad unitSquad = squadLeader.GetSquadOptional()?.Squad;
-		if (unitSquad != null)
+		if (unitSquad == null)
 		{
-			for (int num = unitSquad.Units.Count - 1; num >= 0; num--)
-			{
-				AbstractUnitEntity unit = unitSquad.Units[num].ToAbstractUnitEntity();
-				InterruptCurrentTurnInternal(unit, source, interruptionData);
-			}
-			InterruptCurrentTurnInternal(unitSquad, source, interruptionData);
+			return;
 		}
+		for (int num = unitSquad.Units.Count - 1; num >= 0; num--)
+		{
+			AbstractUnitEntity abstractUnitEntity = unitSquad.Units[num].ToAbstractUnitEntity();
+			if (abstractUnitEntity != null && abstractUnitEntity.IsInCombat)
+			{
+				InterruptCurrentTurnInternal(abstractUnitEntity, source, interruptionData);
+			}
+		}
+		InterruptCurrentTurnInternal(unitSquad, source, interruptionData);
 	}
 
 	private void InterruptCurrentTurnInternal(MechanicEntity unit, MechanicEntity source, InterruptionData interruptionData)
 	{
 		using (ContextData<InterruptTurnData>.Request().Setup(unit, source))
 		{
-			EventBus.RaiseEvent((IMechanicEntity)unit, (Action<IInterruptCurrentTurnHandler>)delegate(IInterruptCurrentTurnHandler h)
-			{
-				h.HandleOnInterruptCurrentTurn();
-			}, isCheckRuntime: true);
+			EventBus.RaiseEvent((IMechanicEntity)unit, TurnControllerEventDelegates.InterruptCurrentTurn, isCheckRuntime: true);
 		}
 		TurnOrder.InterruptCurrentUnit(unit);
 		StartUnitTurn(unit, isTurnBased: true, interruptionData);
@@ -1088,7 +1065,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		return false;
 	}
 
-	[Cheat(Name = "end_turn")]
+	[Cheat(Name = "end_turn", Description = "Ends the player's current turn in turn-based combat.", Category = "Combat")]
 	public static void TryEndPlayerTurnStatic()
 	{
 		Game.Instance.TurnController.TryEndPlayerTurn();
@@ -1121,27 +1098,20 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		}
 		m_StartBattleSignal = SignalService.Instance.RegisterNext();
 		TurnOrder.BeginPreparationTurn();
-		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
-		{
-			partyAndPet.GetCombatStateOptional()?.SetBluePoint(BlueprintWarhammerRoot.Instance.CombatRoot.DistanceInPreparationTurn);
-		}
 		BaseUnitEntity[] array = Game.Instance.State.AllBaseAwakeUnits.Where((BaseUnitEntity i) => i.IsInCombat && i.IsPlayerEnemy && !i.HasMechanicFeature(MechanicsFeatureType.CanDeployNearThisUnit)).ToArray();
-		foreach (BaseUnitEntity partyAndPet2 in Game.Instance.Player.PartyAndPets)
+		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
 		{
 			BaseUnitEntity[] array2 = array;
 			foreach (BaseUnitEntity other in array2)
 			{
-				if (partyAndPet2.CombatState.StartedCombatNearEnemy = partyAndPet2.DistanceToInCells(other) <= 1)
+				if (partyAndPet.CombatState.StartedCombatNearEnemy = partyAndPet.DistanceToInCells(other) <= 1)
 				{
 					break;
 				}
 			}
 		}
 		AddPreparationTurnVisualEffect();
-		EventBus.RaiseEvent(delegate(IPreparationTurnBeginHandler h)
-		{
-			h.HandleBeginPreparationTurn(canDeploy);
-		});
+		EventBus.RaiseEvent(canDeploy ? TurnControllerEventDelegates.BeginPreparationTurnCanDeploy : TurnControllerEventDelegates.BeginPreparationTurnNoDeploy);
 	}
 
 	public void RequestEndPreparationTurn()
@@ -1174,10 +1144,7 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 		}
 		RemovePreparationTurnVisualEffect();
 		TurnOrder.EndPreparationTurn();
-		EventBus.RaiseEvent(delegate(IPreparationTurnEndHandler h)
-		{
-			h.HandleEndPreparationTurn();
-		});
+		EventBus.RaiseEvent(TurnControllerEventDelegates.EndPreparationTurn);
 	}
 
 	public void BeginManualCombat()
@@ -1208,9 +1175,9 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 	private static void TryRestrictAbilityTillNextRound(AbilityExecutionContext context)
 	{
 		BlueprintAbility blueprint = context.Ability.Blueprint;
-		if ((blueprint != null && (blueprint.IsHeroicAct || blueprint.IsDesperateMeasure)) ? true : false)
+		if (blueprint != null && blueprint.IsDesperateMeasure)
 		{
-			Game.Instance.TurnController.IsUltimateAbilityUsedThisRound = true;
+			Game.Instance.TurnController.IsDesperateMeasureUsedThisRound = true;
 		}
 	}
 

@@ -46,6 +46,10 @@ public class LocalizationPack
 	[JsonProperty(PropertyName = "strings")]
 	private Dictionary<string, StringEntry> m_Strings = new Dictionary<string, StringEntry>();
 
+	private const uint AlignedPackMagic = 843272012u;
+
+	private const int EntryAlignment = 16;
+
 	private FileStream m_PackFile;
 
 	private readonly object m_Lock = new object();
@@ -114,9 +118,15 @@ public class LocalizationPack
 			using BinaryReader binaryReader = new BinaryReader(m_PackFile, Encoding.UTF8, leaveOpen: true);
 			using (CodeTimer.New("Loading LOC-TOC"))
 			{
-				int num = binaryReader.ReadInt32();
-				for (int i = 0; i < num; i++)
+				uint num = binaryReader.ReadUInt32();
+				bool flag = num == 843272012;
+				int num2 = (flag ? binaryReader.ReadInt32() : ((int)num));
+				for (int i = 0; i < num2; i++)
 				{
+					if (flag)
+					{
+						SkipAlignmentPadding(m_PackFile);
+					}
 					string key = binaryReader.ReadString();
 					uint offset = binaryReader.ReadUInt32();
 					m_Strings[key] = new StringEntry
@@ -125,6 +135,15 @@ public class LocalizationPack
 					};
 				}
 			}
+		}
+	}
+
+	private static void SkipAlignmentPadding(Stream stream)
+	{
+		long num = stream.Position % 16;
+		if (num != 0L)
+		{
+			stream.Seek(16 - num, SeekOrigin.Current);
 		}
 	}
 

@@ -31,10 +31,12 @@ using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.CasterCheckers;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Parts;
+using Kingmaker.UnitLogic.Progression.Features;
 using Kingmaker.UnitLogic.UI;
 using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.Utility.UnitDescription;
@@ -232,10 +234,29 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 		AddHitChances(list);
 		AddAttackOfOpportunity(list);
 		AddDescription(list, type, isPreview: true);
+		TryAddTrailAbilities(list);
 		AddMovementActionVeil(list, type);
 		TryAddRetargetableIconBrick(list, type);
 		TryAddRedirectDrivenBrick(list);
 		return list;
+	}
+
+	private void TryAddTrailAbilities(List<ITooltipBrick> result)
+	{
+		PsyonicTrailHelper psyonicTrailHelper = UIConfig.Instance.PsyonicTrailHelper;
+		if (psyonicTrailHelper != null && psyonicTrailHelper.TryGetTrailAbilitiesFilter(BlueprintAbility, out var filter))
+		{
+			MechanicEntity caster = Caster ?? UIUtility.GetCurrentSelectedUnit();
+			BlueprintBuff casterTrail = psyonicTrailHelper.GetCasterTrail(caster);
+			List<BlueprintAbility> abilitiesList = psyonicTrailHelper.GetAbilitiesList(casterTrail, filter);
+			if (abilitiesList == null)
+			{
+				result.Add(new TooltipBrickTitle(UIStrings.Instance.Tooltips.DependsOnTheTrailAbilityWillBeCasted, TooltipTitleType.H4, TextAlignmentOptions.Left, TextAnchor.MiddleLeft));
+				return;
+			}
+			result.Add(new TooltipBrickTitle(UIStrings.Instance.Tooltips.OneOfTheAbilitiesWillBeCasted, TooltipTitleType.H4, TextAlignmentOptions.Left, TextAnchor.MiddleLeft));
+			result.Add(new TooltipBrickAbilitiesList(abilitiesList, caster));
+		}
 	}
 
 	private void TryAddRetargetableIconBrick(List<ITooltipBrick> result, TooltipTemplateType type)
@@ -384,7 +405,10 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 			textFieldValues.Value = ((!IsSpaceCombatAbility) ? m_UIAbilityData.CostAP : string.Empty);
 			break;
 		}
-		return new TooltipBrickIconPattern(m_UIAbilityData.Icon, null, titleValues, textFieldValues, tertiaryValues);
+		BlueprintFeature psykerSchoolFeature = UIConfig.Instance.PsykerSchoolsHelper.GetPsykerSchoolFeature(BlueprintAbility.AbilityGroups);
+		BlueprintAbility blueprintAbility = BlueprintAbility;
+		string insanityText = ((blueprintAbility != null && blueprintAbility.IsInsanity) ? UIStrings.Instance.Tooltips.InsanityAbility.Text : null);
+		return new TooltipBrickIconPattern(m_UIAbilityData.Icon, null, titleValues, textFieldValues, tertiaryValues, null, IconPatternMode.SkillMode, null, null, null, null, null, psykerSchoolFeature?.Icon, psykerSchoolFeature?.Name, psykerSchoolFeature, insanityText);
 	}
 
 	private string GetCost(BlueprintAbility blueprintAbility)
@@ -395,17 +419,21 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 
 	private string GetCost(AbilityData abilityData)
 	{
-		int cost = Math.Max(0, abilityData.CalculateActionPointCost());
-		return GetCost(cost, abilityData.Blueprint);
+		int num = Math.Max(0, abilityData.CalculateActionPointCost());
+		if (!abilityData.Blueprint.IsPsykerAbility)
+		{
+			return string.Format(UIStrings.Instance.Tooltips.CostAP, num);
+		}
+		return string.Format(UIStrings.Instance.Tooltips.PsychicPowerCostAP, num, abilityData.GetBaseVeilThicknessPointsToAdd());
 	}
 
 	private string GetVeil(AbilityData abilityData)
 	{
-		if (abilityData.Blueprint.AbilityParamsSource != WarhammerAbilityParamsSource.PsychicPower)
+		if (!abilityData.Blueprint.IsPsykerAbility)
 		{
 			return string.Empty;
 		}
-		if (abilityData.Blueprint.PsychicPower != PsychicPower.Major)
+		if (abilityData.PsychicPowerLevel != PsychicPower.Major)
 		{
 			return UIStrings.Instance.Tooltips.MinorVeilDegradation.Text;
 		}
@@ -414,7 +442,7 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 
 	private string GetCost(int cost, BlueprintAbility blueprintAbility)
 	{
-		if (blueprintAbility.AbilityParamsSource != WarhammerAbilityParamsSource.PsychicPower)
+		if (!blueprintAbility.IsPsykerAbility)
 		{
 			return string.Format(UIStrings.Instance.Tooltips.CostAP, cost);
 		}
@@ -423,7 +451,7 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 
 	private string GetAbilityType(BlueprintAbility blueprintAbility)
 	{
-		if (blueprintAbility.AbilityParamsSource != WarhammerAbilityParamsSource.PsychicPower)
+		if (!blueprintAbility.IsPsykerAbility)
 		{
 			return LocalizedTexts.Instance.AbilityTypes.GetText(blueprintAbility.Type);
 		}
@@ -586,12 +614,12 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 			Value = UIConfig.Instance.PercentHelper.AddPercentTo(m_UIAbilityData.HitChance),
 			TextParams = textParams
 		};
-		TooltipBrickIconPattern.TextFieldValues tertiaryValues = new TooltipBrickIconPattern.TextFieldValues
+		TooltipBrickIconPattern.TextFieldValues tertiaryValues = (m_UIAbilityData.IsDistanceFactorIgnored ? null : new TooltipBrickIconPattern.TextFieldValues
 		{
 			Text = UIStrings.Instance.Tooltips.HitChancesMaxDistance,
 			Value = UIConfig.Instance.PercentHelper.AddPercentTo(m_UIAbilityData.HitChance / 2),
 			TextParams = textParams
-		};
+		});
 		bricks.Add(new TooltipBrickIconPattern(UIConfig.Instance.UIIcons.TooltipIcons.HitChances, null, titleValues, secondaryValues, tertiaryValues, null, IconPatternMode.IconMode));
 	}
 
@@ -669,7 +697,7 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 		if (!(AbilityData == null))
 		{
 			BaseUnitEntity entity = (BaseUnitEntity)AbilityData.Caster;
-			if (AbilityData.UsingInThreateningArea == BlueprintAbility.UsingInThreateningAreaType.WillCauseAOO && (!entity.HasMechanicFeature(MechanicsFeatureType.PsychicPowersDoNotProvokeAoO) || AbilityData.Blueprint.AbilityParamsSource != WarhammerAbilityParamsSource.PsychicPower))
+			if (AbilityData.UsingInThreateningArea == BlueprintAbility.UsingInThreateningAreaType.WillCauseAOO && (!entity.HasMechanicFeature(MechanicsFeatureType.PsychicPowersDoNotProvokeAoO) || !AbilityData.Blueprint.IsPsykerAbility))
 			{
 				bricks.Add(new TooltipBrickAttackOfOpportunityPaper());
 			}
@@ -764,15 +792,15 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 		{
 			return link switch
 			{
-				EntityProperty.BallisticSkill => "{g|Encyclopedia:WarhammerBallisticSkill}" + caster.Stats.GetStat(StatType.WarhammerBallisticSkill)?.ToString() + "{/g}", 
-				EntityProperty.WeaponSkill => "{g|Encyclopedia:WarhammerWeaponSkill}" + caster.Stats.GetStat(StatType.WarhammerWeaponSkill)?.ToString() + "{/g}", 
-				EntityProperty.Strength => "{g|Encyclopedia:WarhammerStrength}" + caster.Stats.GetStat(StatType.WarhammerStrength)?.ToString() + "{/g}", 
-				EntityProperty.Toughness => "{g|Encyclopedia:WarhammerToughness}" + caster.Stats.GetStat(StatType.WarhammerToughness)?.ToString() + "{/g}", 
-				EntityProperty.Agility => "{g|Encyclopedia:WarhammerAgility}" + caster.Stats.GetStat(StatType.WarhammerAgility)?.ToString() + "{/g}", 
-				EntityProperty.Intelligence => "{g|Encyclopedia:WarhammerIntelligence}" + caster.Stats.GetStat(StatType.WarhammerIntelligence)?.ToString() + "{/g}", 
-				EntityProperty.Willpower => "{g|Encyclopedia:WarhammerWillpower}" + caster.Stats.GetStat(StatType.WarhammerWillpower)?.ToString() + "{/g}", 
-				EntityProperty.Perception => "{g|Encyclopedia:WarhammerPerception}" + caster.Stats.GetStat(StatType.WarhammerPerception)?.ToString() + "{/g}", 
-				EntityProperty.Fellowship => "{g|Encyclopedia:WarhammerFellowship}" + caster.Stats.GetStat(StatType.WarhammerFellowship)?.ToString() + "{/g}", 
+				EntityProperty.BallisticSkill => "{g|Encyclopedia:WarhammerBallisticSkill}" + caster.Stats.GetStatRaw(StatType.WarhammerBallisticSkill)?.ToString() + "{/g}", 
+				EntityProperty.WeaponSkill => "{g|Encyclopedia:WarhammerWeaponSkill}" + caster.Stats.GetStatRaw(StatType.WarhammerWeaponSkill)?.ToString() + "{/g}", 
+				EntityProperty.Strength => "{g|Encyclopedia:WarhammerStrength}" + caster.Stats.GetStatRaw(StatType.WarhammerStrength)?.ToString() + "{/g}", 
+				EntityProperty.Toughness => "{g|Encyclopedia:WarhammerToughness}" + caster.Stats.GetStatRaw(StatType.WarhammerToughness)?.ToString() + "{/g}", 
+				EntityProperty.Agility => "{g|Encyclopedia:WarhammerAgility}" + caster.Stats.GetStatRaw(StatType.WarhammerAgility)?.ToString() + "{/g}", 
+				EntityProperty.Intelligence => "{g|Encyclopedia:WarhammerIntelligence}" + caster.Stats.GetStatRaw(StatType.WarhammerIntelligence)?.ToString() + "{/g}", 
+				EntityProperty.Willpower => "{g|Encyclopedia:WarhammerWillpower}" + caster.Stats.GetStatRaw(StatType.WarhammerWillpower)?.ToString() + "{/g}", 
+				EntityProperty.Perception => "{g|Encyclopedia:WarhammerPerception}" + caster.Stats.GetStatRaw(StatType.WarhammerPerception)?.ToString() + "{/g}", 
+				EntityProperty.Fellowship => "{g|Encyclopedia:WarhammerFellowship}" + caster.Stats.GetStatRaw(StatType.WarhammerFellowship)?.ToString() + "{/g}", 
 				EntityProperty.BallisticSkillBonus => "{g|Encyclopedia:WarhammerBallisticSkill}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerBallisticSkill)?.Bonus ?? 0) + "{/g}", 
 				EntityProperty.WeaponSkillBonus => "{g|Encyclopedia:WarhammerWeaponSkill}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerWeaponSkill)?.Bonus ?? 0) + "{/g}", 
 				EntityProperty.StrengthBonus => "{g|Encyclopedia:WarhammerStrength}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerStrength)?.Bonus ?? 0) + "{/g}", 
@@ -782,7 +810,7 @@ public class TooltipTemplateAbility : TooltipBaseTemplate
 				EntityProperty.WillpowerBonus => "{g|Encyclopedia:WarhammerWillpower}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerWillpower)?.Bonus ?? 0) + "{/g}", 
 				EntityProperty.PerceptionBonus => "{g|Encyclopedia:WarhammerPerception}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerPerception)?.Bonus ?? 0) + "{/g}", 
 				EntityProperty.FellowshipBonus => "{g|Encyclopedia:WarhammerFellowship}" + (caster.Stats.GetAttributeOptional(StatType.WarhammerFellowship)?.Bonus ?? 0) + "{/g}", 
-				EntityProperty.Resolve => "<u>{g|Encyclopedia:Resolve}resolve" + caster.Stats.GetStat(StatType.Resolve)?.ToString() + "{/g}</u>", 
+				EntityProperty.Resolve => "<u>{g|Encyclopedia:Resolve}resolve" + caster.Stats.GetStatRaw(StatType.Resolve)?.ToString() + "{/g}</u>", 
 				_ => "UNKNOWN STAT", 
 			};
 		}

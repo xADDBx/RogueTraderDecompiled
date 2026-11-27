@@ -50,6 +50,8 @@ public class InteractionVariantVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	public bool LimitedUnitsCheck => UnitCount.HasValue;
 
+	public InteractionActorType ActorType => m_InteractionActor.Type;
+
 	public InteractionVariantVM(EntityViewBase view, IInteractionVariantActor interactionActor, string resourceName, int? resourceCount, int? requiredResourceCount, int? unitCount, Action onInteract)
 	{
 		InteractionVariantVM interactionVariantVM = this;

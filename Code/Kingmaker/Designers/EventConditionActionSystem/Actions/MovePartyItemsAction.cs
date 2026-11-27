@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.Items;
+using Kingmaker.Items.Slots;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.UnitLogic.Parts;
 using Owlcat.Runtime.Core.Utility;
@@ -56,7 +57,7 @@ public class MovePartyItemsAction : GameAction
 		}
 		MoveItemsBetweenCollections(Game.Instance.Player.Inventory, value);
 		PartInventory partInventory = Game.Instance.Player?.MainCharacterEntity?.ToBaseUnitEntity().Inventory;
-		if (partInventory != null)
+		if (partInventory != null && partInventory.Collection != Game.Instance.Player.Inventory)
 		{
 			MoveItemsBetweenCollections(partInventory.Collection, value);
 		}
@@ -67,7 +68,11 @@ public class MovePartyItemsAction : GameAction
 		List<ItemEntity> list = ListPool<ItemEntity>.Claim();
 		foreach (ItemEntity item7 in sourceCollection.Items)
 		{
-			if (item7.HoldingSlot != null && item7.HoldingSlot.Owner != null)
+			if (item7.HoldingSlot is AugmentSlot { IsDefaultAugmentEquipped: not false })
+			{
+				continue;
+			}
+			if (item7.HoldingSlot?.Owner != null)
 			{
 				CompanionState? companionState = item7.HoldingSlot.Owner.GetOptional<UnitPartCompanion>()?.State;
 				if ((m_LeaveEquipmentOf.Detached && companionState == CompanionState.InPartyDetached) || (m_LeaveEquipmentOf.Remote && companionState == CompanionState.Remote) || (m_LeaveEquipmentOf.Ex && companionState == CompanionState.ExCompanion))

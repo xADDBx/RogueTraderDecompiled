@@ -20,11 +20,15 @@ public static class GameScenes
 
 	public const string IngameConsoleScene = "IngameConsole";
 
+	public const string ProcessionalMapUI = "UI_ProcessionalMap_Scene";
+
 	public static readonly SceneReference SurfaceUIRef = new SceneReference("UI_Surface_Scene");
 
 	public static readonly SceneReference SpaceUIRef = new SceneReference("UI_Space_Scene");
 
-	public static readonly string[] ScenesToIncludeInBundles = new string[6] { MainMenu, "UI_Surface_Scene", "UI_Common_Scene", "UI_Space_Scene", "IngameConsole", "LoadingScreen" };
+	public static readonly SceneReference ProcessionalMapUIRef = new SceneReference("UI_ProcessionalMap_Scene");
+
+	public static readonly string[] ScenesToIncludeInBundles = new string[7] { MainMenu, "UI_Surface_Scene", "UI_Common_Scene", "UI_Space_Scene", "IngameConsole", "LoadingScreen", "UI_ProcessionalMap_Scene" };
 
 	public static string MainMenu => "MainMenu";
 }

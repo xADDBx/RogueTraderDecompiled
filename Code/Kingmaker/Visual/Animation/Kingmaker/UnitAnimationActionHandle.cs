@@ -62,6 +62,8 @@ public class UnitAnimationActionHandle : AnimationActionHandle, ICloneable
 
 	public bool DoesNotPreventMovement { get; set; }
 
+	public bool DoesNotInterruptPendingAttack { get; set; }
+
 	public float CastingTime { get; set; }
 
 	public UnitAnimationActionCastSpell.CastAnimationStyle CastStyle { get; set; }

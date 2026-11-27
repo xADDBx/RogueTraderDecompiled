@@ -481,7 +481,10 @@ public class NetLobbyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposab
 
 	public void ChooseSave()
 	{
-		SaveSlotCollectionVm.Value = new SaveSlotCollectionVM(SaveLoadMode, CurrentSave, OnClose);
+		SaveSlotCollectionVm.Value = new SaveSlotCollectionVM(SaveLoadMode, CurrentSave, OnClose, delegate(SaveSlotVM slot)
+		{
+			m_SaveSlotVMs.Remove(slot);
+		});
 		Game.Instance.SaveManager.UpdateSaveListAsync();
 		ShowWaitingSaveAnim.Value = true;
 	}
@@ -780,14 +783,14 @@ public class NetLobbyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposab
 		}
 	}
 
-	[Cheat(Name = "clear_net_lobby_tutorial")]
+	[Cheat(Name = "clear_net_lobby_tutorial", Description = "Resets the net-lobby first-launch tutorial flag so it shows again.", Category = "Settings")]
 	public static void ClearFirstLaunchPrefs()
 	{
 		PlayerPrefs.SetInt("first_open_net_lobby_tutorial", 0);
 		PlayerPrefs.Save();
 	}
 
-	[Cheat(Name = "set_net_lobby_tutorial")]
+	[Cheat(Name = "set_net_lobby_tutorial", Description = "Marks the net-lobby first-launch tutorial as already seen.", Category = "Settings")]
 	public static void SetFirstLaunchPrefs()
 	{
 		PlayerPrefs.SetInt("first_open_net_lobby_tutorial", 1);

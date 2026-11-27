@@ -1,4 +1,5 @@
 using Kingmaker.Controllers.Interfaces;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameCommands;
 using Kingmaker.Networking;
 using Kingmaker.PubSubSystem.Core;
@@ -48,7 +49,7 @@ public class PauseController : IControllerTick, IController, IControllerReset
 
 	public void RequestPauseUi(bool isPaused)
 	{
-		if (isPaused != IsPausedByLocalPlayer)
+		if (isPaused != IsPausedByLocalPlayer && !LoadingProcess.Instance.IsAnyLoadingScreenActive)
 		{
 			Game.Instance.GameCommandQueue.RequestPauseUi(isPaused);
 		}

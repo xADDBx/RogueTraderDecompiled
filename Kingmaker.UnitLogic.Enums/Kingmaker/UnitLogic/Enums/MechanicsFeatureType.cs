@@ -81,5 +81,9 @@ public enum MechanicsFeatureType
 	CantHaveTHP = 74,
 	CanAffectMomentumIfOutsideOfParty = 75,
 	CanBlockWithoutShield = 76,
-	CanDeployNearThisUnit = 77
+	CanDeployNearThisUnit = 77,
+	DoNotTriggerOverwatch = 78,
+	WeaponSetChangeForbidden = 79,
+	CanPassThroughDestructibleCovers = 80,
+	AnimatedMovementRequired = 81
 }

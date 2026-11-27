@@ -11,7 +11,7 @@ namespace Kingmaker.Cheats;
 
 internal static class CheatsColonization
 {
-	[Cheat(Name = "colonize", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "colonize", Description = "Colonizes the given planet (marks it scanned first).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ColonizePlanet(BlueprintPlanet blueprintPlanet)
 	{
 		PlanetEntity planetEntity = (Game.Instance.State.StarSystemObjects.FirstOrDefault((StarSystemObjectEntity sso) => sso.Blueprint == blueprintPlanet) as PlanetEntity) ?? new PlanetEntity(null, blueprintPlanet);
@@ -19,13 +19,13 @@ internal static class CheatsColonization
 		Game.Instance.ColonizationController.Colonize(planetEntity, isPlayerCommand: false);
 	}
 
-	[Cheat(Name = "enable_colonization", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "enable_colonization", Description = "Lifts all colonization restrictions (allows colonizing).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void EnableColonization()
 	{
 		Game.Instance.Player.ColoniesState.ForbidColonization.ReleaseAll();
 	}
 
-	[Cheat(Name = "finish_projects", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "finish_projects", Description = "Instantly finishes all in-progress colony projects.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void FinishAllCurrentProjects()
 	{
 		foreach (ColoniesState.ColonyData colony in Game.Instance.Player.ColoniesState.Colonies)
@@ -40,7 +40,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "add_colony_resource", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_colony_resource", Description = "Adds the given colony resource to the pool (a negative count spends it instead).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddResourceToColoniesCheat(BlueprintResource resource, int resourceCount = 1)
 	{
 		if (resourceCount > 0)
@@ -53,7 +53,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "start_project", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "start_project", Description = "Starts the given project in the colony with the given blueprint.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void StartProject(BlueprintColony colonyBlueprint, BlueprintColonyProject project)
 	{
 		Colony colony = Game.Instance.Player.ColoniesState.Colonies.FirstOrDefault((ColoniesState.ColonyData state) => state.Colony.Blueprint == colonyBlueprint)?.Colony;
@@ -67,7 +67,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "use_miner", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "use_miner", Description = "Places a resource miner for the given resource on the currently landed-on star-system object.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void UseMiner(BlueprintResource resource)
 	{
 		StarSystemObjectEntity data = Game.Instance.StarSystemMapController.StarSystemShip.StarSystemObjectLandOn.Data;
@@ -81,7 +81,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "remove_miner", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "remove_miner", Description = "Removes the resource miner for the given resource from the currently landed-on star-system object.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RemoveMiner(BlueprintResource resource)
 	{
 		StarSystemObjectEntity data = Game.Instance.StarSystemMapController.StarSystemShip.StarSystemObjectLandOn.Data;
@@ -95,19 +95,19 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "add_pf", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_pf", Description = "Adds the given amount to Profit Factor.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddPF(int value)
 	{
 		Game.Instance.Player.ProfitFactor.AddModifier(value);
 	}
 
-	[Cheat(Name = "add_combativity", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_combativity", Description = "Adds the given amount to Combativity.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddCombativity(int value)
 	{
 		Game.Instance.Player.Combativity.AddModifier(value);
 	}
 
-	[Cheat(Name = "add_colony_stat", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_colony_stat", Description = "Adds a modifier to a colony stat (contentment|efficiency|security) by the given value.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddColonyStat(BlueprintColony colonyBlueprint, string stat, int value)
 	{
 		ColoniesState.ColonyData colonyData = Game.Instance.Player.ColoniesState.Colonies.FirstOrDefault((ColoniesState.ColonyData state) => state.Colony.Blueprint == colonyBlueprint);
@@ -145,7 +145,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "add_event_to_colony", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_event_to_colony", Description = "Adds the given colony event to a planet's colony (optionally ignoring event requirements).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CheatAddEventToColony(BlueprintColonyEvent colonyEvent, BlueprintPlanet planet, bool ignoreColonyEventRequirements = false)
 	{
 		using (ContextData<IgnoreColonyEventRequirements>.RequestIf(ignoreColonyEventRequirements))
@@ -154,7 +154,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "remove_event_from_colony", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "remove_event_from_colony", Description = "Removes the given colony event from colonies (with replace / exclusive-planet / allowed-planet options).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CheatRemoveEventFromColony(BlueprintColonyEvent colonyEvent, bool replaceWithOtherEvent = false, bool addToExclusivePlanet = false, bool ignoreColonyEventRequirements = false, bool removeFromAllowedPlanet = false)
 	{
 		using (ContextData<IgnoreColonyEventRequirements>.RequestIf(ignoreColonyEventRequirements))
@@ -163,7 +163,7 @@ internal static class CheatsColonization
 		}
 	}
 
-	[Cheat(Name = "log_colonies_events", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "log_colonies_events", Description = "Logs each colony's planet and its colony events.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CheatLogColoniesEvents()
 	{
 		foreach (ColoniesState.ColonyData colony in Game.Instance.Player.ColoniesState.Colonies)

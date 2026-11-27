@@ -11,6 +11,7 @@ using Kingmaker.Code.UI.MVVM.VM.Tooltip.Bricks;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Bricks.Utils;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats.Base;
+using Kingmaker.Enums;
 using Kingmaker.Items;
 using Kingmaker.Localization;
 using Kingmaker.UI.Common;
@@ -167,8 +168,21 @@ public class BaseItemPart : TooltipBaseTemplate
 		return ComparisonResult.Equal;
 	}
 
+	private static bool IsGrenadeLauncher(BlueprintItem item)
+	{
+		if (item is BlueprintItemWeapon blueprintItemWeapon)
+		{
+			return blueprintItemWeapon.Classification == WeaponClassification.GrenadeLauncher;
+		}
+		return false;
+	}
+
 	protected void AddDamage(List<ITooltipBrick> bricks)
 	{
+		if (IsGrenadeLauncher(BlueprintItem))
+		{
+			return;
+		}
 		TooltipElement type = (string.IsNullOrEmpty(ItemTooltipData.GetText(TooltipElement.EquipDamage)) ? TooltipElement.Damage : TooltipElement.EquipDamage);
 		string text = ItemTooltipData.GetText(TooltipElement.BaseDamage);
 		string text2 = ItemTooltipData.GetText(type);
@@ -181,7 +195,8 @@ public class BaseItemPart : TooltipBaseTemplate
 		{
 			ComparisonResult comparisonLeft = ComparisonResult.Equal;
 			ComparisonResult comparisonRight = ComparisonResult.Equal;
-			if (HasCompareItem)
+			BlueprintItem item = CompareItemTooltipData?.Item?.Blueprint ?? CompareItemTooltipData?.BlueprintItem;
+			if (HasCompareItem && !IsGrenadeLauncher(item))
 			{
 				CompareData compareData = ItemTooltipData.GetCompareData(type);
 				CompareData compareData2 = CompareItemTooltipData.GetCompareData(type);
@@ -274,7 +289,10 @@ public class BaseItemPart : TooltipBaseTemplate
 				else
 				{
 					TooltipBrickIconStatValueType tooltipBrickIconStatValueType = ((!restrictionItem.MeetPrerequisite) ? TooltipBrickIconStatValueType.Negative : TooltipBrickIconStatValueType.Normal);
-					bricks.Add(new TooltipBrickIconStatValue(restrictionItem.Key, restrictionItem.Value, null, null, tooltipBrickIconStatValueType, tooltipBrickIconStatValueType));
+					string key = restrictionItem.Key;
+					string value = restrictionItem.Value;
+					bool hasValue = !string.IsNullOrEmpty(restrictionItem.Value);
+					bricks.Add(new TooltipBrickIconStatValue(key, value, null, null, tooltipBrickIconStatValueType, tooltipBrickIconStatValueType, TooltipBrickIconStatValueStyle.Normal, null, null, null, null, null, null, null, hasValue));
 				}
 				flag5 = true;
 				flag = true;

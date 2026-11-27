@@ -102,10 +102,10 @@ public class UnitPredictionManager : MonoBehaviour, IUnitCommandEndHandler, ISub
 		}
 	}
 
-	public List<MechanicEntity> RicochetPreviewTargets { get; } = new List<MechanicEntity>();
+	public List<MechanicEntity> IndirectPreviewTargets { get; } = new List<MechanicEntity>();
 
 
-	public bool IsRicochetPreview => RicochetPreviewTargets.Any();
+	public bool IsIndirectPreview => IndirectPreviewTargets.Any();
 
 	[CanBeNull]
 	private BaseUnitEntity CurrentUnit
@@ -507,7 +507,7 @@ public class UnitPredictionManager : MonoBehaviour, IUnitCommandEndHandler, ISub
 		if (!(m_SelectedAbility == null))
 		{
 			ClearAbilityArea();
-			ClearRicochetPreview();
+			ClearIndirectPreview();
 			ClearExtraHologramOnly();
 			UpdateVirtualHologramPosition();
 		}
@@ -650,19 +650,19 @@ public class UnitPredictionManager : MonoBehaviour, IUnitCommandEndHandler, ISub
 		m_AttackOfOpportunityEffects.Clear();
 	}
 
-	public void SetRicochetPreview(IEnumerable<MechanicEntity> ricochetPreviewTargets)
+	public void SetIndirectPreview(IEnumerable<MechanicEntity> indirectPreviewTargets)
 	{
-		RicochetPreviewTargets.Clear();
-		RicochetPreviewTargets.AddRange(ricochetPreviewTargets);
+		IndirectPreviewTargets.Clear();
+		IndirectPreviewTargets.AddRange(indirectPreviewTargets);
 	}
 
-	public void ClearRicochetPreview()
+	public void ClearIndirectPreview()
 	{
-		RicochetPreviewTargets.Clear();
+		IndirectPreviewTargets.Clear();
 	}
 
-	public bool IsUnitRicochetTarget(MechanicEntity unit)
+	public bool IsUnitIndirectPreviewTarget(MechanicEntity unit)
 	{
-		return RicochetPreviewTargets.Contains(unit);
+		return IndirectPreviewTargets.Contains(unit);
 	}
 }

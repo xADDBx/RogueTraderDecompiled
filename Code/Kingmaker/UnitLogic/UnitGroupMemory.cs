@@ -149,6 +149,18 @@ public class UnitGroupMemory : IHashable
 		return value;
 	}
 
+	public void AddFrom(UnitGroupMemory other)
+	{
+		foreach (UnitInfo value in other.m_Units.Values)
+		{
+			BaseUnitEntity unit = value.Unit;
+			if (unit != null)
+			{
+				Add(unit);
+			}
+		}
+	}
+
 	public void Remove(BaseUnitEntity unit)
 	{
 		m_EnemiesListValid = false;

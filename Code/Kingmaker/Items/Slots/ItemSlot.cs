@@ -149,11 +149,20 @@ public class ItemSlot : IHashable
 		{
 			return true;
 		}
-		if (Game.Instance.TurnController.TurnBasedModeActive && Owner.IsPlayerFaction)
+		if ((bool)Lock)
 		{
 			return false;
 		}
-		return !Lock;
+		return IsInsertAllowedInTurnBased();
+	}
+
+	protected virtual bool IsInsertAllowedInTurnBased()
+	{
+		if (Game.Instance.TurnController.TurnBasedModeActive)
+		{
+			return !Owner.IsPlayerFaction;
+		}
+		return true;
 	}
 
 	public bool CanInsertItem(ItemEntity item)

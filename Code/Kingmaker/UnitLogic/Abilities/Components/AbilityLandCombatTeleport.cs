@@ -25,6 +25,7 @@ using Kingmaker.Visual.Particles;
 using Owlcat.Runtime.Core.Utility;
 using Pathfinding;
 using UnityEngine;
+using UnityEngine.Pool;
 using UnityEngine.Serialization;
 
 namespace Kingmaker.UnitLogic.Abilities.Components;
@@ -36,29 +37,32 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 
 	public TeleportationType TeleportationType;
 
-	[ShowIf("IsMoveSelf")]
-	[Tooltip("Радиус в котором мы ищем позицию для побега или врага для телепортации к нему.")]
+	[ShowIf("ShowRange")]
+	[Tooltip("Радиус в котором мы ищем позицию для побега, врага для телепортации к нему или случайную клетку (RandomDestination).")]
 	public int Range;
 
-	[ShowIf("IsMoveSelf")]
+	[Tooltip("Если галочка стоит, то клетка выбирается случайно в радиусе Range вокруг телепортируемого юнита (в MoveSelf это кастер, в MoveTarget — цель) из тех, куда он может дойти сам. Поиск врагов, LoS и приоритеты не используются.")]
+	public bool RandomDestination;
+
+	[ShowIf("ShowEnemySearch")]
 	[Tooltip("Если галочка стоит, то телепортироваться будет только к видимым врагам или к видимым клеткам.")]
 	public bool UseLos;
 
-	[ShowIf("IsMoveSelf")]
+	[ShowIf("ShowEnemySearch")]
 	[Tooltip("Если галочка стоит, то пытаемся телепортироваться как можно дальше от всех врагов. В противном случае вымираем кого-то из врагов и телепортируемся рядом с ним.")]
 	public bool Escape;
 
-	[ShowIf("IsMoveSelf")]
+	[ShowIf("ShowEnemySearch")]
 	[HideIf("Escape")]
 	[Tooltip("Выбираем наиболее удаленного от кастера врага, но с учетом приоритета и дальности. В противном случае - ближайшего.")]
 	public bool SearchFurthestEnemy;
 
-	[ShowIf("IsMoveSelf")]
+	[ShowIf("ShowEnemySearch")]
 	[HideIf("Escape")]
 	[Tooltip("Выбрав цель пытаемся телепортироваться рядом с ней, но как можно дальше от стартовой точки. В противном случае - как можно ближе.")]
 	public bool TryJumpOverEnemy;
 
-	[ShowIf("IsMoveSelf")]
+	[ShowIf("ShowEnemySearch")]
 	[HideIf("Escape")]
 	[Tooltip("Игнорируем внутренний выбор цели и телепортируемся только на выбранного юнита.")]
 	public bool MoveToSelectedTarget;
@@ -119,11 +123,35 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 	{
 		get
 		{
-			if (!MoveToSelectedTarget)
+			if (!MoveToSelectedTarget && IsMoveSelf)
 			{
-				return IsMoveSelf;
+				return !RandomDestination;
 			}
 			return false;
+		}
+	}
+
+	private bool ShowEnemySearch
+	{
+		get
+		{
+			if (IsMoveSelf)
+			{
+				return !RandomDestination;
+			}
+			return false;
+		}
+	}
+
+	private bool ShowRange
+	{
+		get
+		{
+			if (!IsMoveSelf)
+			{
+				return RandomDestination;
+			}
+			return true;
 		}
 	}
 
@@ -174,7 +202,23 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 		TeleportSettings settings = teleportSettings;
 		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)caster.CurrentNode.node;
 		uint area = customGridNodeBase.Area;
-		if (IsMoveSelf)
+		if (RandomDestination)
+		{
+			if (entityToMove == null)
+			{
+				PFLog.Default.Error("teleportation of a non-unit entity");
+				yield break;
+			}
+			CustomGridNodeBase customGridNodeBase2 = (CustomGridNodeBase)entityToMove.CurrentNode.node;
+			CustomGridNodeBase customGridNodeBase3 = TryFindRandomNodeAround(entityToMove, customGridNodeBase2, customGridNodeBase2.Area);
+			if (customGridNodeBase3 == null)
+			{
+				PFLog.Default.Warning($"{entityToMove}: no reachable cell in radius {Range} found for random teleport");
+				yield break;
+			}
+			target = new TargetWrapper(customGridNodeBase3.Vector3Position);
+		}
+		else if (IsMoveSelf)
 		{
 			IEnumerable<BaseUnitEntity> enemies = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity unit) => caster.IsEnemy(unit) && unit.IsConscious);
 			if (UseLos)
@@ -281,15 +325,15 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 				target = new TargetWrapper(graphNode.Vector3Position);
 			}
 		}
-		if (IsMoveTarget)
+		if (IsMoveTarget && !RandomDestination)
 		{
 			if (!TryFindLandingNodeAroundUnit(entityToMove, caster, out var landingNode3, area))
 			{
 				PFLog.Default.Error("teleportation of target with no space for it");
 				yield break;
 			}
-			CustomGridNodeBase customGridNodeBase2 = (CustomGridNodeBase)caster.CurrentNode.node;
-			target = new TargetWrapper(((CustomGridGraph)customGridNodeBase2.Graph).GetNode(landingNode3.x, landingNode3.y).Vector3Position);
+			CustomGridNodeBase customGridNodeBase4 = (CustomGridNodeBase)caster.CurrentNode.node;
+			target = new TargetWrapper(((CustomGridGraph)customGridNodeBase4.Graph).GetNode(landingNode3.x, landingNode3.y).Vector3Position);
 		}
 		IEnumerator<AbilityDeliveryTarget> deliver = Deliver(context, settings, entityToMove, target);
 		while (deliver.MoveNext())
@@ -466,6 +510,31 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 		return enemies.Where((BaseUnitEntity e) => e.IsConscious).Min((BaseUnitEntity e) => e.DistanceToInCells(checkNode.Vector3Position, rect));
 	}
 
+	private CustomGridNodeBase TryFindRandomNodeAround(BaseUnitEntity unit, CustomGridNodeBase unitNode, uint requiredArea)
+	{
+		HashSet<Vector2Int> hashSet = new HashSet<Vector2Int>();
+		GridPatterns.AddCircleNodes(hashSet, Range, unit.Size);
+		CustomGridGraph customGridGraph = (CustomGridGraph)unitNode.Graph;
+		BlueprintAbilityAreaEffect areaEffect = AreaEffectToStayAwayFrom?.Get();
+		List<CustomGridNodeBase> value;
+		using (CollectionPool<List<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
+		{
+			foreach (Vector2Int item in hashSet)
+			{
+				if (!(item == Vector2Int.zero))
+				{
+					CustomGridNodeBase node = customGridGraph.GetNode(unitNode.XCoordinateInGrid + item.x, unitNode.ZCoordinateInGrid + item.y);
+					if (node != null && node.Area == requiredArea && unit.CanStandHere(node) && (areaEffect == null || !Game.Instance.State.AreaEffects.All.Any((AreaEffectEntity area) => area.IsInGame && area.Blueprint == areaEffect && area.Contains(node))))
+					{
+						value.Add(node);
+					}
+				}
+			}
+			value.Sort((CustomGridNodeBase a, CustomGridNodeBase b) => (a.XCoordinateInGrid == b.XCoordinateInGrid) ? a.ZCoordinateInGrid.CompareTo(b.ZCoordinateInGrid) : a.XCoordinateInGrid.CompareTo(b.XCoordinateInGrid));
+			return (value.Count > 0) ? value[unit.Random.Range(0, value.Count)] : null;
+		}
+	}
+
 	private bool CanMoveByVector(MechanicEntity caster, Vector2Int movement, uint requiredArea)
 	{
 		BlueprintAbilityAreaEffect areaEffect = AreaEffectToStayAwayFrom?.Get();
@@ -610,6 +679,10 @@ public class AbilityLandCombatTeleport : AbilityCustomLogic, IAbilityTargetRestr
 			{
 				unavailabilityReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetIsInvalid;
 				return false;
+			}
+			if (RandomDestination)
+			{
+				return true;
 			}
 			if (!TryFindLandingNodeAroundUnit(target.Entity as BaseUnitEntity, ability.Caster as BaseUnitEntity, out var _, area))
 			{

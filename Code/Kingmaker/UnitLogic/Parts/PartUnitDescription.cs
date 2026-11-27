@@ -2,6 +2,7 @@ using JetBrains.Annotations;
 using Kingmaker.Blueprints.Base;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities.Base;
+using Kingmaker.Networking.Serialization;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility.UnityExtensions;
 using Kingmaker.View.Spawners;
@@ -18,6 +19,7 @@ public class PartUnitDescription : BaseUnitPart, IHashable
 		PartUnitDescription Description { get; }
 	}
 
+	[GameStateIgnore("Localized/user text: the value depends on each client's language and must not enter the coop desync hash")]
 	[JsonProperty]
 	[CanBeNull]
 	public string CustomPetName;
@@ -26,6 +28,7 @@ public class PartUnitDescription : BaseUnitPart, IHashable
 	[CanBeNull]
 	public Gender? CustomGender { get; private set; }
 
+	[GameStateIgnore("Localized/user text: the value depends on each client's language and must not enter the coop desync hash")]
 	[JsonProperty]
 	[CanBeNull]
 	public string CustomName { get; private set; }
@@ -88,8 +91,6 @@ public class PartUnitDescription : BaseUnitPart, IHashable
 			Gender val2 = CustomGender.Value;
 			result.Append(ref val2);
 		}
-		result.Append(CustomName);
-		result.Append(CustomPetName);
 		bool val3 = ForceUseClassEquipment;
 		result.Append(ref val3);
 		return result;

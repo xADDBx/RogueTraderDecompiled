@@ -123,9 +123,10 @@ public class AbilityCustomStarshipShallowJump : AbilityCustomLogic, ICustomShipP
 		CustomGridNodeBase node = customGridNodeBase;
 		for (int i = 1; i <= num2; i++)
 		{
-			for (int j = 0; j < width; j++)
+			node = node.GetNodeAlongDirection(direction, width, checkConnectivity: false);
+			if (node == null)
 			{
-				node = node.GetNeighbourAlongDirection(direction);
+				return (availableNodes: list, jumpedOverUnits: hashSet);
 			}
 			if (starship.Navigation.CanStand(node, direction))
 			{

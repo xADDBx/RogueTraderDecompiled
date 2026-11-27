@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.TextTools.Base;
 using Kingmaker.UI.Common;
@@ -41,7 +42,8 @@ public class UnitStatStartTemplate : TextTemplate
 			string text2 = (flag ? LocalizedTexts.Instance.Stats.GetBonusText(statType.Value) : LocalizedTexts.Instance.Stats.GetShortText(statType.Value));
 			return "<b><color=" + color + "><link=\"" + EntityLink.Type.Encyclopedia.GetTag() + ":" + text + "\">" + text2 + "</link></color></b>";
 		}
-		string text3 = ((!flag) ? ((unitEntity.Stats.GetStatOptional(statType.Value) != null) ? Math.Abs(unitEntity.Stats.GetStatOptional(statType.Value).ModifiedValue).ToString() : "-") : Math.Abs(unitEntity.Stats.GetAttributeOptional(statType.Value)?.Bonus ?? ((int)unitEntity.Stats.GetStatOptional(statType.Value))).ToString());
+		ModifiableValue statOptional = unitEntity.Stats.GetStatOptional(statType.Value);
+		string text3 = (flag ? Math.Abs(unitEntity.Stats.GetAttributeOptional(statType.Value)?.Bonus ?? ((int)statOptional)).ToString() : Math.Abs(statOptional?.ModifiedValue ?? 0).ToString());
 		return "<b><color=" + color + "><link=\"" + EntityLink.Type.UnitStat.GetTag() + ":" + text + ":" + unitEntity.UniqueId + "\">" + text3 + "</link></color></b>";
 	}
 

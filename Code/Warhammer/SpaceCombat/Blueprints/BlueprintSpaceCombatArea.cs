@@ -5,6 +5,7 @@ using Kingmaker.Blueprints.Camera;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.GameModes;
+using UnityEngine;
 
 namespace Warhammer.SpaceCombat.Blueprints;
 
@@ -12,6 +13,9 @@ namespace Warhammer.SpaceCombat.Blueprints;
 public class BlueprintSpaceCombatArea : BlueprintArea
 {
 	public int AdditionalExperience;
+
+	[Header("SpaceCombatBackgroundComposer")]
+	public SpaceCombatBackgroundComposerConfigs BackgroundComposerConfigOverride;
 
 	public override BlueprintCameraSettings CameraSettings => BlueprintRoot.Instance.CameraRoot.SpaceCombatSettings;
 

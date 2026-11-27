@@ -151,6 +151,15 @@ public class WarhammerNodeLink : GraphModifier, INodeLink
 		return m_CurrentTraverserList.Contains(traverser);
 	}
 
+	public bool IsOnlyTraverser(ILinkTraversalProvider traverser)
+	{
+		if (m_CurrentTraverserList.Count == 1)
+		{
+			return m_CurrentTraverserList[0] == traverser;
+		}
+		return false;
+	}
+
 	public void StartTransition(ILinkTraversalProvider traverser)
 	{
 		m_CurrentTraverserList.Add(traverser);

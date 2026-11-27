@@ -24,7 +24,7 @@ using UnityEngine.Pool;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Party;
 
-public class UnitBuffPartVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, ISubscriber, IEntitySubscriber, IApplyAbilityEffectHandler, IUnitDeathHandler, IOnUnitChangeSetMarkBuffMap
+public class UnitBuffPartVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, ISubscriber, IEntitySubscriber, IUnitBuffFlagsChangedHandler<EntitySubscriber>, IEventTag<IUnitBuffFlagsChangedHandler, EntitySubscriber>, IUnitBuffFlagsChangedHandler, IApplyAbilityEffectHandler, IUnitDeathHandler, IOnUnitChangeSetMarkBuffMap
 {
 	public ReactiveCommand<((BlueprintCareerPath, BuffVM), bool)> DrawUniqueBuff = new ReactiveCommand<((BlueprintCareerPath, BuffVM), bool)>();
 
@@ -194,6 +194,14 @@ public class UnitBuffPartVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 		else
 		{
 			HandleBuffDidAdded(buff);
+		}
+	}
+
+	public void HandleBuffFlagsChanged(Buff buff)
+	{
+		if (Unit != null && Unit == buff.Owner)
+		{
+			UpdateData();
 		}
 	}
 

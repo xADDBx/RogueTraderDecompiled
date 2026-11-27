@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Abilities;
+using Kingmaker.Code.UI.MVVM.View.Slots;
 using Kingmaker.Code.UI.MVVM.VM.SaveLoad;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -43,6 +44,10 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 
 	[SerializeField]
 	private TextMeshProUGUI m_NoFeaturesText;
+
+	[Header("Search")]
+	[SerializeField]
+	private ItemsFilterSearchConsoleView m_SearchView;
 
 	[Header("Selector")]
 	[SerializeField]
@@ -111,6 +116,7 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 		base.Initialize();
 		m_VirtualList.Initialize(new VirtualListElementTemplate<RankEntrySelectionFeatureVM>(m_RankEntryFeatureItemCommonView, 0), new VirtualListElementTemplate<RankEntrySelectionFeatureVM>(m_RankEntryUltimateFeatureUpgradeItemCommonView, 1), new VirtualListElementTemplate<RankEntrySelectionStatVM>(m_RankEntryStatItemCommonView, 0), new VirtualListElementTemplate<SeparatorElementVM>(m_SeparatorElementView), new VirtualListElementTemplate<AvailableTalentsDropDownVM>(m_AvailableTalentsDropDown), new VirtualListElementTemplate<RankEntryDescriptionVM>(m_RankEntryDescriptionView));
 		m_FeaturesFilter.Or(null)?.Initialize();
+		m_SearchView.Or(null)?.Initialize();
 	}
 
 	protected override void BindViewImplementation()
@@ -155,6 +161,13 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 				}
 			}));
 		}
+		bool showSearch = base.ViewModel.ShowSearch;
+		if (showSearch)
+		{
+			base.ViewModel.SearchText.Value = string.Empty;
+			m_SearchView.Or(null)?.Bind(base.ViewModel.SearchVM);
+		}
+		m_SearchView.Or(null)?.gameObject.SetActive(showSearch);
 		AddDisposable(ObservableExtensions.Subscribe(base.ViewModel.OnFilterChange, delegate
 		{
 			UpdateCollection();
@@ -185,6 +198,15 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 		m_Navigation?.Clear();
 		m_Navigation = null;
 		m_FeaturesFilter.Or(null)?.Unbind();
+		m_SearchView.Or(null)?.Unbind();
+		m_FeaturesFilter.gameObject.SetActive(value: false);
+		m_GroupByTypeButton.gameObject.SetActive(value: false);
+		m_GroupBySourceButton.gameObject.SetActive(value: false);
+		if (m_FavouriteGroupingButton != null)
+		{
+			m_FavouriteGroupingButton.gameObject.SetActive(value: false);
+		}
+		m_SearchView.Or(null)?.gameObject.SetActive(value: false);
 	}
 
 	public override void AddInput(InputLayer inputLayer, ConsoleHintsWidget hintsWidget)
@@ -252,6 +274,11 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 		}, 17, InputActionEventType.ButtonJustLongPressed);
 		AddDisposable(hintsWidget.BindHint(inputBindStruct3, UIStrings.Instance.InventoryScreen.FavoriteCategory));
 		AddDisposable(inputBindStruct3);
+		IDisposable disposable = m_SearchView.Or(null)?.AddInputDisposable(inputLayer, null, useLevelUpSearchButton: true);
+		if (disposable != null)
+		{
+			AddDisposable(disposable);
+		}
 		void UpdateFocus()
 		{
 			DelayedInvoker.InvokeInFrames(delegate

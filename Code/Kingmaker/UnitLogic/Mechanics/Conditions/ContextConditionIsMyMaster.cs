@@ -13,14 +13,20 @@ public class ContextConditionIsMyMaster : ContextCondition
 
 	protected override bool CheckCondition()
 	{
-		if (!(base.Context.MaybeCaster is BaseUnitEntity baseUnitEntity))
+		MechanicEntity maybeCaster = base.Context.MaybeCaster;
+		if (maybeCaster == null)
 		{
 			PFLog.Default.Error("Caster is missing");
 			return false;
 		}
-		if (!(base.Target.Entity is BaseUnitEntity baseUnitEntity2))
+		MechanicEntity entity = base.Target.Entity;
+		if (entity == null)
 		{
 			PFLog.Default.Error("Target is missing");
+			return false;
+		}
+		if (!(maybeCaster is BaseUnitEntity baseUnitEntity) || !(entity is BaseUnitEntity baseUnitEntity2))
+		{
 			return false;
 		}
 		if (baseUnitEntity.IsPet)

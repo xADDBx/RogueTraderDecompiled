@@ -82,6 +82,12 @@ public class HandsEquipmentSet : IHashable
 		return true;
 	}
 
+	public void UpdateOwnSlotsActive()
+	{
+		m_PrimaryHand.UpdateActive();
+		m_SecondaryHand.UpdateActive();
+	}
+
 	public void ClearForShieldInOtherSet(HandsEquipmentSet setWithShield)
 	{
 		if (m_PrimaryHand.MaybeItem is ItemEntityWeapon { HoldInTwoHands: not false })

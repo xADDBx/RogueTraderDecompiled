@@ -43,11 +43,11 @@ public class WarhammerAbilityCasterHasBuffRank : BlueprintComponent, IAbilityCas
 
 	public string GetAbilityCasterRestrictionUIText(MechanicEntity caster)
 	{
-		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoConditionAndBuff : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasConditionOrBuff);
+		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.HasForbiddenCondition : BlueprintRoot.Instance.LocalizedTexts.Reasons.NoRequiredCondition);
 		int displayedRank = GetRequiredRank(caster, Buff);
 		return obj.ToString(delegate
 		{
-			GameLogContext.Text = $"{Buff.name} ({displayedRank})";
+			GameLogContext.Text = $"{Buff?.Name} ({displayedRank})";
 		});
 	}
 

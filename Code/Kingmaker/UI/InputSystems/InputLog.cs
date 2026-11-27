@@ -19,14 +19,14 @@ public static class InputLog
 		}
 	}
 
-	[Cheat(Name = "log_key_input", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "log_key_input", Description = "Toggles logging of key input events.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static bool LogInput()
 	{
 		InputLogEnabled = !InputLogEnabled;
 		return InputLogEnabled;
 	}
 
-	[Cheat(Name = "log_current_input_state", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "log_current_input_state", Description = "Logs the current keyboard/input state (optionally after a delay in seconds).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static void LogCurrentInput(float delay = 5f)
 	{
 		if (delay <= 0f)

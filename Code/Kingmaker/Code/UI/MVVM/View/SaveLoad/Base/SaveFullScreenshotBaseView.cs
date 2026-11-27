@@ -30,8 +30,13 @@ public class SaveFullScreenshotBaseView : ViewBase<SaveSlotVM>
 
 	protected override void DestroyViewImplementation()
 	{
-		m_FadeAnimator.DisappearAnimation();
-		base.ViewModel.DisposeHighResScreenshot();
+		SaveSlotVM vm = base.ViewModel;
+		m_FadeAnimator.DisappearAnimation(delegate
+		{
+			SetScreenshot(null);
+			vm.DisposeHighResScreenshot();
+			m_FadeAnimator.gameObject.SetActive(value: false);
+		});
 	}
 
 	private void SetScreenshot(Texture2D screenshot)

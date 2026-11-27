@@ -72,7 +72,10 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 			}));
 			AddDisposable(saveInfo);
 		}));
-		AddDisposable(SaveSlotCollectionVm = new SaveSlotCollectionVM(Mode, SelectedSaveSlot));
+		AddDisposable(SaveSlotCollectionVm = new SaveSlotCollectionVM(Mode, SelectedSaveSlot, null, delegate(SaveSlotVM slot)
+		{
+			m_SaveSlotVMs.Remove(slot);
+		}));
 		AddDisposable(Mode.Subscribe(delegate(SaveLoadMode value)
 		{
 			HideScreenshot();
@@ -133,6 +136,7 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 			m_SaveSlotVMs.Remove(item);
 		}
 		SaveListUpdating.Value = false;
+		m_SelectionGroup?.Dispose();
 		AddDisposable(m_SelectionGroup = new SelectionGroupRadioVM<SaveSlotVM>(m_SaveSlotVMs, SelectedSaveSlot));
 		m_SelectionGroup.InsertEntityAtIndex(0, NewSaveSlotVM);
 		if (!m_JustOpened)

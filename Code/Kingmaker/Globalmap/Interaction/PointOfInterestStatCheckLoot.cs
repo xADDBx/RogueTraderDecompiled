@@ -48,10 +48,15 @@ public class PointOfInterestStatCheckLoot : BasePointOfInterest, IItemsCollectio
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status == ExplorationStatus.Explored)
 		{
+			return;
+		}
+		if (!(entity is StarSystemObjectEntity ssoEntity))
+		{
+			PFLog.Default.Warning("PointOfInterestStatCheckLoot is only supported on a star system object, got " + entity?.GetType().Name);
 			return;
 		}
 		if (m_IsStatChecked)
@@ -62,7 +67,7 @@ public class PointOfInterestStatCheckLoot : BasePointOfInterest, IItemsCollectio
 			});
 			return;
 		}
-		m_SsoEntity = entity;
+		m_SsoEntity = ssoEntity;
 		EventBus.RaiseEvent(delegate(IStatCheckLootPointOfInterestHandler h)
 		{
 			h.HandleStatCheckLootStartCheck(this);

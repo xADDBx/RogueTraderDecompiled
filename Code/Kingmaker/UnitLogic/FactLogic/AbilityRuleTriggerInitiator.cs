@@ -3,6 +3,7 @@ using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.Utility;
 using StateHasher.Core;
 using UnityEngine;
@@ -23,7 +24,8 @@ public class AbilityRuleTriggerInitiator : AbilityTrigger, IInitiatorRulebookHan
 
 	public void OnEventDidTrigger(RulePerformAbility evt)
 	{
-		if (Restrictions.IsPassed(base.Fact, evt, evt.Spell))
+		AbilityExecutionContext parentCast = evt.Context.ParentCast;
+		if ((parentCast == null || !Restrictions.IsPassed(base.Fact, evt, parentCast.Ability) || !CanRunActions(parentCast.Ability.Blueprint)) && Restrictions.IsPassed(base.Fact, evt, evt.Spell))
 		{
 			if (AssignContextFromAbility)
 			{

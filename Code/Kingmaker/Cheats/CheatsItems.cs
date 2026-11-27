@@ -30,10 +30,10 @@ internal class CheatsItems
 			{
 				CheatsHelper.Run("aoe_loot");
 			});
-			SmartConsole.RegisterCommand("use_item", UseItem);
-			SmartConsole.RegisterCommand("list_items", ListItems);
-			SmartConsole.RegisterCommand("drop_heavy_items", DropHeavyItems);
-			SmartConsole.RegisterCommand("drop_groups_items", DropItems);
+			SmartConsole.RegisterCommand("use_item", "Uses the main character's quick-slot item at the given slot index.", UseItem);
+			SmartConsole.RegisterCommand("list_items", "Logs blueprint paths of all item blueprints, optionally filtered by a name substring.", ListItems);
+			SmartConsole.RegisterCommand("drop_heavy_items", "Drops the party's heaviest unslotted items until the party is no longer overloaded.", DropHeavyItems);
+			SmartConsole.RegisterCommand("drop_groups_items", "Drops all unslotted items from the party inventory.", DropItems);
 			SmartConsole.RegisterCommand("priority_class", "Sets equipment priority class on main character. No argument to reset", SetPriorityEquipClass);
 		}
 	}
@@ -111,7 +111,7 @@ internal class CheatsItems
 		}
 	}
 
-	[Cheat(Name = "aoe_loot", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "aoe_loot", Description = "Loots all lootable items from dead bodies within 30m of any party member into the main character's inventory.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AoeLoot()
 	{
 		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
@@ -135,8 +135,8 @@ internal class CheatsItems
 		}
 	}
 
-	[Cheat(Name = "equip_item", ExecutionPolicy = ExecutionPolicy.PlayMode)]
-	public static void EquipItem(string blueprintName)
+	[Cheat(Name = "equip_item", Description = "Equips an inventory item (by blueprint name) onto the picked unit (empty = unit under cursor, else the main character).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void EquipItem(string blueprintName, BaseUnitEntity target = null)
 	{
 		BlueprintItem itemBp = GetItemBlueprintByName(blueprintName);
 		if (itemBp == null)
@@ -148,22 +148,22 @@ internal class CheatsItems
 			PFLog.SmartConsole.Log("No non-equipped item of blueprint {0} in inventory", blueprintName);
 			return;
 		}
-		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat();
+		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat(target);
 		if (contextUnitForCheat != null)
 		{
 			GameCommandHelper.EquipItemAutomatically(result, contextUnitForCheat);
 		}
 	}
 
-	[Cheat(Name = "unequip_item", ExecutionPolicy = ExecutionPolicy.PlayMode)]
-	public static void UnequipItem(string blueprintName)
+	[Cheat(Name = "unequip_item", Description = "Unequips the item with the given blueprint from the picked unit (empty = unit under cursor, else the main character).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void UnequipItem(string blueprintName, BaseUnitEntity target = null)
 	{
 		BlueprintItem itemBp = GetItemBlueprintByName(blueprintName);
 		if (itemBp == null)
 		{
 			return;
 		}
-		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat();
+		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat(target);
 		if (contextUnitForCheat != null)
 		{
 			ItemSlot itemSlot = contextUnitForCheat.Body.AllSlots.FirstItem((ItemSlot slot) => slot.MaybeItem?.Blueprint == itemBp);
@@ -178,10 +178,10 @@ internal class CheatsItems
 		}
 	}
 
-	[Cheat(Name = "augment_overdrive", ExecutionPolicy = ExecutionPolicy.PlayMode)]
-	public static void OverdriveAugment(string blueprintName = null)
+	[Cheat(Name = "augment_overdrive", Description = "Sets the picked unit's overdrive augment slot to the given equipped augment blueprint; empty clears it (empty target = unit under cursor, else main character).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void OverdriveAugment(string blueprintName = null, BaseUnitEntity target = null)
 	{
-		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat();
+		BaseUnitEntity contextUnitForCheat = GetContextUnitForCheat(target);
 		if (contextUnitForCheat == null)
 		{
 			return;
@@ -212,14 +212,14 @@ internal class CheatsItems
 		}
 	}
 
-	[Cheat(Name = "augments_unlock_t2", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "augments_unlock_t2", Description = "Unlocks augment tier 2 for the party.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void UnlockAugmentsTier2()
 	{
 		Game.Instance.Player.PartyAugmentManager.SetCurrentAvailableTier(AugmentTier.Tier2);
 		PFLog.SmartConsole.Log("Augment tier 2 unlocked");
 	}
 
-	[Cheat(Name = "augments_lock_t2", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "augments_lock_t2", Description = "Locks party augments back to tier 1.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void LockAugmentsTier2()
 	{
 		Game.Instance.Player.PartyAugmentManager.SetCurrentAvailableTier(AugmentTier.Tier1);
@@ -237,9 +237,9 @@ internal class CheatsItems
 		return blueprint;
 	}
 
-	private static BaseUnitEntity GetContextUnitForCheat()
+	private static BaseUnitEntity GetContextUnitForCheat(BaseUnitEntity target)
 	{
-		BaseUnitEntity baseUnitEntity = Utilities.GetUnitUnderMouse() ?? (Game.Instance.Player.MainCharacter.Entity as BaseUnitEntity);
+		BaseUnitEntity baseUnitEntity = target ?? Utilities.GetUnitUnderMouse() ?? (Game.Instance.Player.MainCharacter.Entity as BaseUnitEntity);
 		if (baseUnitEntity == null)
 		{
 			PFLog.SmartConsole.Log("No unit found to apply cheat to.");

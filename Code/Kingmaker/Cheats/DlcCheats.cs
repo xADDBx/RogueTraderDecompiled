@@ -7,13 +7,13 @@ namespace Kingmaker.Cheats;
 
 internal static class DlcCheats
 {
-	[Cheat(Name = "refresh_all_dlc_statuses", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "refresh_all_dlc_statuses", Description = "Refreshes the store status of all DLCs.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RefreshAllDLCStatuses()
 	{
 		StoreManager.RefreshAllDLCStatuses();
 	}
 
-	[Cheat(Name = "set_dlc_available", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_dlc_available", Description = "Cheats the given DLC to Available (errors if already available).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetDlcAvailable(BlueprintDlc dlc)
 	{
 		StoreManager.RefreshAllDLCStatuses();
@@ -26,7 +26,7 @@ internal static class DlcCheats
 		StoreManager.RefreshAllDLCStatuses();
 	}
 
-	[Cheat(Name = "set_dlc_unavailable", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_dlc_unavailable", Description = "Cheats the given DLC to Unavailable (errors if already unavailable).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetDlcUnAvailable(BlueprintDlc dlc)
 	{
 		StoreManager.RefreshAllDLCStatuses();
@@ -39,19 +39,19 @@ internal static class DlcCheats
 		StoreManager.RefreshAllDLCStatuses();
 	}
 
-	[Cheat(Name = "set_dlc_enabled", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_dlc_enabled", Description = "Enables the given DLC.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetDlcEnabled(BlueprintDlc dlc)
 	{
 		SetDlcStatus(dlc, isEnabled: true);
 	}
 
-	[Cheat(Name = "set_dlc_disabled", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_dlc_disabled", Description = "Disables the given DLC.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetDlcDisabled(BlueprintDlc dlc)
 	{
 		SetDlcStatus(dlc, isEnabled: false);
 	}
 
-	[Cheat(Name = "check_dlc_status", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "check_dlc_status", Description = "Logs the given DLC's purchase/download/mount/enabled status.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static string CheckDlcStatus(BlueprintDlc dlc)
 	{
 		string dlcStatus = GetDlcStatus(dlc);
@@ -59,7 +59,7 @@ internal static class DlcCheats
 		return dlcStatus;
 	}
 
-	[Cheat(Name = "check_all_dlc_statuses", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "check_all_dlc_statuses", Description = "Logs the status of every DLC.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CheckAllDlcStatuses()
 	{
 		foreach (IBlueprintDlc dlc in Game.Instance.BlueprintRoot.DlcSettings.Dlcs)
@@ -68,7 +68,7 @@ internal static class DlcCheats
 		}
 	}
 
-	[Cheat(Name = "set_all_dlc_enabled", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_all_dlc_enabled", Description = "Enables all DLCs.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetAllDlcEnabled()
 	{
 		foreach (IBlueprintDlc dlc in Game.Instance.BlueprintRoot.DlcSettings.Dlcs)
@@ -77,7 +77,7 @@ internal static class DlcCheats
 		}
 	}
 
-	[Cheat(Name = "set_all_dlc_disabled", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_all_dlc_disabled", Description = "Disables all DLCs.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetAllDlcDisabled()
 	{
 		foreach (IBlueprintDlc dlc in Game.Instance.BlueprintRoot.DlcSettings.Dlcs)

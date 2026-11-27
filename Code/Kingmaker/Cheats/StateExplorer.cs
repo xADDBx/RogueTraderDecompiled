@@ -110,7 +110,7 @@ internal class StateExplorer
 
 	private static readonly Regex _indexer = new Regex("(\\w+)\\[(.+)\\]");
 
-	[Cheat(Name = "game_data")]
+	[Cheat(Name = "game_data", Description = "Dumps a game object or type by reflective path (e.g. Game.Player.QuestBook), supporting indexers and aliases.", Category = "Debug")]
 	public static object GetObject(string path)
 	{
 		var (obj, type) = GetObjectRaw(path);

@@ -29,6 +29,8 @@ namespace Kingmaker.Controllers.Clicks.Handlers;
 
 public sealed class ClickUnitHandler : IClickEventHandler
 {
+	private const int ChaseRangeMarginCells = 1;
+
 	public PointerMode GetMode()
 	{
 		return PointerMode.Default;
@@ -158,7 +160,7 @@ public sealed class ClickUnitHandler : IClickEventHandler
 			Vector3 vector = ((targetUnit is UnitEntityView unitEntityView && unitEntityView.EntityData.Inventory.IsLootDropped) ? targetUnit.Data.Position : targetUnit.ViewTransform.position);
 			Vector3 vector2 = selectedUnit.Position - vector;
 			Vector3 targetPoint = vector + vector2 / vector2.magnitude;
-			PathfindingService.Instance.FindPathRT(selectedUnit.MovementAgent, targetPoint, targetUnit.MovementAgent.ApproachRadius, delegate(ForcedPath path)
+			RealTimePathfindingService.Instance.FindPathRT(selectedUnit.MovementAgent, targetPoint, targetUnit.MovementAgent.ApproachRadius, delegate(ForcedPath path)
 			{
 				if (path.error)
 				{
@@ -173,13 +175,13 @@ public sealed class ClickUnitHandler : IClickEventHandler
 					MoveCommandSettings moveCommandSettings2 = default(MoveCommandSettings);
 					moveCommandSettings2.Destination = targetPoint;
 					MoveCommandSettings settings2 = moveCommandSettings2;
-					UnitMoveToParams unitMoveToParams = UnitHelper.CreateMoveCommandParamsRT(selectedUnit, settings2, path);
+					UnitMoveToParams unitMoveToParams2 = UnitHelper.CreateMoveCommandParamsRT(selectedUnit, settings2, path);
 					if (Game.Instance.CurrentMode == GameModeType.StarSystem)
 					{
 						float num3 = (selectedUnit.Blueprint as BlueprintStarship)?.SpeedOnStarSystemMap ?? 1f;
-						unitMoveToParams.OverrideSpeed = num3 / StarSystemTimeController.TimeMultiplier;
+						unitMoveToParams2.OverrideSpeed = num3 / StarSystemTimeController.TimeMultiplier;
 					}
-					selectedUnit.Commands.Run(unitMoveToParams);
+					selectedUnit.Commands.Run(unitMoveToParams2);
 					selectedUnit.Commands.AddToQueue(new UnitLootUnitParams(targetUnit.EntityData, targetPoint)
 					{
 						IsSynchronized = true
@@ -188,10 +190,10 @@ public sealed class ClickUnitHandler : IClickEventHandler
 			});
 			return true;
 		}
-		IUnitInteraction unitInteraction = targetUnit.EntityData.SelectClickInteraction(selectedUnit);
-		if (!targetUnit.EntityData.IsInCombat && !selectedUnit.IsInCombat && unitInteraction != null)
+		IUnitInteraction interaction = targetUnit.EntityData.SelectClickInteraction(selectedUnit);
+		if (!targetUnit.EntityData.IsInCombat && !selectedUnit.IsInCombat && interaction != null)
 		{
-			if (unitInteraction.MainPlayerPreferred)
+			if (interaction.MainPlayerPreferred)
 			{
 				BaseUnitEntity mainCharacterEntity = Game.Instance.Player.MainCharacterEntity;
 				if (UIAccess.SelectionManager.IsSelected(mainCharacterEntity) && mainCharacterEntity.IsDirectlyControllable && !mainCharacterEntity.Stealth.Active)
@@ -204,7 +206,7 @@ public sealed class ClickUnitHandler : IClickEventHandler
 					}
 				}
 			}
-			PathfindingService.Instance.FindPathRT(selectedUnit.MovementAgent, targetUnit.ViewTransform.position, unitInteraction.Distance, delegate(ForcedPath path)
+			RealTimePathfindingService.Instance.FindPathRT(selectedUnit.MovementAgent, targetUnit.ViewTransform.position, interaction.Distance, delegate(ForcedPath path)
 			{
 				if (path.error)
 				{
@@ -219,8 +221,13 @@ public sealed class ClickUnitHandler : IClickEventHandler
 					MoveCommandSettings moveCommandSettings = default(MoveCommandSettings);
 					moveCommandSettings.Destination = targetUnit.ViewTransform.position;
 					MoveCommandSettings settings = moveCommandSettings;
-					UnitMoveToParams cmdParams = UnitHelper.CreateMoveCommandParamsRT(selectedUnit, settings, path);
-					selectedUnit.Commands.Run(cmdParams);
+					UnitMoveToParams unitMoveToParams = UnitHelper.CreateMoveCommandParamsRT(selectedUnit, settings, path);
+					if (!targetUnit.EntityData.IsExtra)
+					{
+						unitMoveToParams.ChaseTarget = targetUnit.EntityData;
+						unitMoveToParams.ChaseRangeCells = Mathf.Max(interaction.Distance - 1, 1);
+					}
+					selectedUnit.Commands.Run(unitMoveToParams);
 					selectedUnit.Commands.AddToQueue(new UnitInteractWithUnitParams(targetUnit.EntityData)
 					{
 						IsSynchronized = true

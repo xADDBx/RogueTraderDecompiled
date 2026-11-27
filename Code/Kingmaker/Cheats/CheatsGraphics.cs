@@ -94,7 +94,7 @@ internal class CheatsGraphics
 		return "Materials modified : " + num;
 	}
 
-	[Cheat(Name = "gl_ToggleSRPBatching")]
+	[Cheat(Name = "gl_ToggleSRPBatching", Description = "Toggles the SRP Batcher on/off in the render pipeline.")]
 	public static string ToggleSRPBatching()
 	{
 		FieldInfo field = typeof(WaaaghPipelineAsset).GetField("m_UseSRPBatcher", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.GetField);
@@ -106,7 +106,7 @@ internal class CheatsGraphics
 		return "SRP batching is now turned " + (WaaaghPipeline.Asset.UseSRPBatcher ? "on" : "off");
 	}
 
-	[Cheat(Name = "gl_PBDResetMemory")]
+	[Cheat(Name = "gl_PBDResetMemory", Description = "Resets the position-based-dynamics (cloth/physics) simulation memory.")]
 	public static string ResetPBD()
 	{
 		FieldInfo field = typeof(PBD).GetField("s_Simulation", BindingFlags.Static | BindingFlags.NonPublic);
@@ -128,7 +128,7 @@ internal class CheatsGraphics
 		return "PBD memory reseted";
 	}
 
-	[Cheat(Name = "gl_TogglePBDEnabled")]
+	[Cheat(Name = "gl_TogglePBDEnabled", Description = "Toggles position-based-dynamics (cloth/physics) on/off.")]
 	public static string TogglePBDEnabled()
 	{
 		PositionBasedDynamicsConfig instance = PositionBasedDynamicsConfig.Instance;
@@ -140,7 +140,7 @@ internal class CheatsGraphics
 		return $"PBD Enabled: {instance.Enabled}";
 	}
 
-	[Cheat(Name = "gl_TogglePBDCameraCullingEnabled")]
+	[Cheat(Name = "gl_TogglePBDCameraCullingEnabled", Description = "Toggles PBD (cloth/physics) camera culling on/off.")]
 	public static string TogglePBDCameraCullingEnabled()
 	{
 		PositionBasedDynamicsConfig instance = PositionBasedDynamicsConfig.Instance;

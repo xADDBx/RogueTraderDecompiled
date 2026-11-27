@@ -124,6 +124,10 @@ public class CharGenCareerPhaseVM : CharGenPhaseBaseVM, ICareerPathHoverHandler,
 			m_SelectionStateFeature.ClearSelection();
 			m_SelectionStateFeature.Select(value);
 		}
+		else
+		{
+			PFLog.UI.Error("Career path " + careerPath.name + " (" + careerPath.AssetGuid + ") has no chargen selection item: it is missing from the ChargenCareerPath feature group of the current chargen path");
+		}
 		UpdateIsCompleted();
 		base.PhaseNextHint.Value = string.Empty;
 		UpdateTooltipTemplate();

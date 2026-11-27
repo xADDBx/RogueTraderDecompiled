@@ -102,7 +102,7 @@ public class CustomAbilityQueue : AbilityCustomLogic, IAbilityIsValidToCast
 			TargetWrapper targetWrapper = target;
 			if (QueOnRandomTarget)
 			{
-				targetWrapper = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && IsConditionPassed(ConditionsOnTarget, context, p) && context.Caster.InRangeInCells(p, Range.Calculate(context))).Cast<MechanicEntity>().ToList()
+				targetWrapper = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.IsUntargetableFor(context.Caster) && !p.LifeState.IsDead && p.IsInCombat && IsConditionPassed(ConditionsOnTarget, context, p) && context.Caster.InRangeInCells(p, Range.Calculate(context))).Cast<MechanicEntity>().ToList()
 					.Random(PFStatefulRandom.Mechanics);
 			}
 			AbilityData abilityData2 = CreateAbility(AbilityToQue, context);
@@ -144,10 +144,7 @@ public class CustomAbilityQueue : AbilityCustomLogic, IAbilityIsValidToCast
 
 	private AbilityData CreateAbility(BlueprintAbilityReference ability, AbilityExecutionContext context)
 	{
-		return new AbilityData(ability, context.Caster)
-		{
-			OverrideWeapon = context.Ability.Weapon
-		};
+		return AbilityData.CreateSubAbility(ability, context.Caster, context.Ability.Weapon);
 	}
 
 	private static bool IsNeedToWaitAbilityConditions(ConditionsChecker waitConditions)

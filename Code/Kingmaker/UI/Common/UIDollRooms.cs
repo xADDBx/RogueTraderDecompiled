@@ -20,6 +20,8 @@ public class UIDollRooms : MonoBehaviour
 
 	public CharGenShipDollRoom CharGenShipDollRoom;
 
+	public ProcessionalShipDollRoom ProcessionalShipDollRoom;
+
 	public PlanetDollRoom PlanetDollRoom;
 
 	private bool m_IsInit;

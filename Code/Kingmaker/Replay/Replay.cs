@@ -200,13 +200,13 @@ public static class Replay
 			Value = BuildModeUtility.ReplaySaveState;
 		}
 
-		[Cheat(Name = "replay_log_on")]
+		[Cheat(Name = "replay_log_on", Description = "Enables per-tick game-state logging used by replay recording.")]
 		public static void TurnOn()
 		{
 			SetValue(value: true);
 		}
 
-		[Cheat(Name = "replay_log_off")]
+		[Cheat(Name = "replay_log_off", Description = "Disables per-tick game-state logging used by replay recording.")]
 		public static void TurnOff()
 		{
 			SetValue(value: false);
@@ -281,20 +281,20 @@ public static class Replay
 		}
 	}
 
-	[Cheat(Name = "replay_skip")]
+	[Cheat(Name = "replay_skip", Description = "Sets how many simulation frames to skip between saved replay states.")]
 	public static void SetStateSkipFrames(int n)
 	{
 		s_StateSkipFrames = n;
 		PFLog.Replay.Log($"Replay.StateSkipFrames={s_StateSkipFrames}");
 	}
 
-	[Cheat(Name = "replay_skip_get")]
+	[Cheat(Name = "replay_skip_get", Description = "Logs the current replay state-skip frame count.")]
 	public static void GetStateSkipFrames()
 	{
 		PFLog.Replay.Log($"Replay.StateSkipFrames={s_StateSkipFrames}");
 	}
 
-	[Cheat(Name = "replay_create_start", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "replay_create_start", Description = "Starts recording a replay (auto-creates a save if none given); returns the unique replay name.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static string CreateReplayStart([NotNull] string replayName, string saveName = null)
 	{
 		replayName = MakeUniqueName(replayName);
@@ -375,7 +375,7 @@ public static class Replay
 		}
 	}
 
-	[Cheat(Name = "replay_create_cancel", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "replay_create_cancel", Description = "Cancels the in-progress replay recording and deletes its files.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CreateReplayCancel()
 	{
 		if (s_State == State.Recording)
@@ -385,7 +385,7 @@ public static class Replay
 		}
 	}
 
-	[Cheat(Name = "replay_create_stop", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "replay_create_stop", Description = "Stops and saves the in-progress replay recording to disk.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CreateReplayStop()
 	{
 		if (s_State == State.Recording)
@@ -401,7 +401,7 @@ public static class Replay
 		}
 	}
 
-	[Cheat(Name = "replay_play", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "replay_play", Description = "Loads the replay's save and plays back its recorded commands.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void PlayReplay([NotNull] string replayName, Action callbackAfterStart = null, bool popupOnEnd = false)
 	{
 		if (!PrepareToPlay(replayName, out var saveInfo, popupOnEnd))
@@ -461,7 +461,7 @@ public static class Replay
 		}
 	}
 
-	[Cheat(Name = "replay_cancel", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "replay_cancel", Description = "Cancels the currently playing replay.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CancelReplay()
 	{
 		ResetState(success: false);

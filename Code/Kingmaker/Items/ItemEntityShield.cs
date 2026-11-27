@@ -1,5 +1,6 @@
 using System.Linq;
 using JetBrains.Annotations;
+using Kingmaker.Blueprints.Items.Components;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Items.Shields;
 using Kingmaker.EntitySystem.Entities;
@@ -32,6 +33,19 @@ public class ItemEntityShield : ItemEntity<BlueprintItemShield>, IHashable
 	protected ItemEntityShield(JsonConstructorMark _)
 		: base(_)
 	{
+	}
+
+	protected override bool CanBeEquippedInternal(MechanicEntity owner)
+	{
+		if (base.Wielder == owner)
+		{
+			return base.CanBeEquippedInternal(owner);
+		}
+		if (base.CanBeEquippedInternal(owner))
+		{
+			return EquipmentRestrictionNoShield.FindBlockingItem(owner) == null;
+		}
+		return false;
 	}
 
 	public override void OnDidEquipped(MechanicEntity wielder)

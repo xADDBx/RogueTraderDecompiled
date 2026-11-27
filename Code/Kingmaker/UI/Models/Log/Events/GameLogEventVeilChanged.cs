@@ -5,7 +5,7 @@ namespace Kingmaker.UI.Models.Log.Events;
 
 public class GameLogEventVeilChanged : GameLogEvent<GameLogEventVeilChanged>
 {
-	private class EventsHandler : GameLogController.GameEventsHandler, IPsychicPhenomenaUIHandler, ISubscriber
+	private class EventsHandler : GameLogController.GameEventsHandler, IVeilThicknessChangedHandler, ISubscriber
 	{
 		public void HandleVeilThicknessValueChanged(int delta, int value)
 		{

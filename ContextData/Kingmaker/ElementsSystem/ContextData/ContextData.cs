@@ -25,11 +25,12 @@ public abstract class ContextData
 
 	public static void Check()
 	{
-		foreach (RefIndex index in Indexes)
+		for (int i = 0; i < Indexes.Count; i++)
 		{
-			if (-1 < index.Value)
+			RefIndex refIndex = Indexes[i];
+			if (refIndex != null && -1 < refIndex.Value)
 			{
-				LogChannel.Error($"[ContextData] Unexpected index={index.Value} for type={index.Type}");
+				LogChannel.Error($"[ContextData] Unexpected index={refIndex.Value} for type={refIndex.Type}");
 			}
 		}
 	}

@@ -46,7 +46,7 @@ public abstract class CharInfoComponentView<TViewModel> : ViewBase<TViewModel>, 
 		Unbind();
 	}
 
-	private void Show()
+	protected void Show()
 	{
 		OnShow();
 		base.gameObject.SetActive(value: true);

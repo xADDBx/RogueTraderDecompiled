@@ -49,10 +49,6 @@ public class CharGenVoiceItemView : SelectionGroupEntityView<CharGenVoiceItemVM>
 		if (value && !base.ViewModel.IsSelected.Value)
 		{
 			base.ViewModel.Barks.PlayPreview();
-			if (UINetUtility.IsControlMainCharacter())
-			{
-				base.ViewModel.SetSelectedFromView(state: true);
-			}
 		}
 	}
 

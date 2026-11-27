@@ -25,4 +25,7 @@ public class CameraRoot : BlueprintScriptableObject
 
 	[SerializeField]
 	public BlueprintCameraSettings.Reference SpaceCombatSettings;
+
+	[SerializeField]
+	public BlueprintCameraSettings.Reference ProcessionalGlobalMapSettings;
 }

@@ -12,7 +12,6 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.SpaceCombat.StarshipLogic.Parts;
 using Kingmaker.UnitLogic.Abilities;
-using Kingmaker.UnitLogic.Abilities.Blueprints;
 using UnityEngine;
 
 namespace Warhammer.SpaceCombat.AI.BehaviourTrees;
@@ -25,9 +24,23 @@ public class TaskNodeFindBestTrajectory : TaskNode
 
 	private const int AllowedIterations = 100;
 
-	private readonly Dictionary<BlueprintAbility, int> m_abilityValues = new Dictionary<BlueprintAbility, int>();
+	private const int InvalidChain = -1;
+
+	private const int NoParentChain = -2;
 
 	private readonly List<StarshipEntity> m_hardEnemies = new List<StarshipEntity>();
+
+	private readonly List<(Ability Ability, int BlueprintIndex)> m_scoredAbilities = new List<(Ability, int)>();
+
+	private int m_scoredBlueprintCount;
+
+	private readonly Dictionary<ShipPath.DirectionalPathNode, int> m_chainMaxOffsets = new Dictionary<ShipPath.DirectionalPathNode, int>();
+
+	private readonly List<int> m_chainMaxValues = new List<int>();
+
+	private readonly List<ShipPath.DirectionalPathNode> m_chainToFill = new List<ShipPath.DirectionalPathNode>();
+
+	private AbilityValueCalculator m_valueCalculator;
 
 	public TaskNodeFindBestTrajectory()
 	{
@@ -43,21 +56,32 @@ public class TaskNodeFindBestTrajectory : TaskNode
 		base.InitInternal();
 		LastStatus = Status.Unknown;
 		WorkCoroutine = null;
+		m_valueCalculator = null;
 	}
 
 	protected override Status TickInternal(Blackboard blackboard)
 	{
 		if (WorkCoroutine == null)
 		{
+			m_valueCalculator = new AbilityValueCalculator((SpaceCombatDecisionContext)blackboard.DecisionContext);
 			WorkCoroutine = CreateCoroutine(blackboard);
 		}
-		for (int i = 0; i < 100; i++)
+		int i = 0;
+		m_valueCalculator.BeginAvailabilityCaching();
+		try
 		{
-			if (!WorkCoroutine.MoveNext())
+			for (; i < 100; i++)
 			{
-				break;
+				if (!WorkCoroutine.MoveNext())
+				{
+					break;
+				}
+				LastStatus = WorkCoroutine.Current;
 			}
-			LastStatus = WorkCoroutine.Current;
+		}
+		finally
+		{
+			m_valueCalculator.EndAvailabilityCaching();
 		}
 		return LastStatus;
 	}
@@ -68,7 +92,8 @@ public class TaskNodeFindBestTrajectory : TaskNode
 		PartStarshipNavigation navigation = context.Unit.GetOptional<PartStarshipNavigation>();
 		float maxPathLength = context.Unit.CombatState.ActionPointsBlue;
 		AILogger.Instance.Log(AILogNode.Start(this));
-		context.AbilityValueCache = new AbilityValueCache(new AbilityValueCalculator(context));
+		context.AbilityValueCache = new AbilityValueCache(m_valueCalculator);
+		PrepareChainScoring(context);
 		context.IsLastActionBrokePlan = false;
 		context.BestTrajectoryScore = 0f;
 		Stopwatch sw = new Stopwatch();
@@ -141,36 +166,90 @@ public class TaskNodeFindBestTrajectory : TaskNode
 	private float CalculateTrajectoryScore(SpaceCombatDecisionContext context, HashSet<ShipPath.DirectionalPathNode> reachableTiles, ShipPath.DirectionalPathNode targetNode)
 	{
 		float num = CalculateDestinationScore(context, targetNode.node.Vector3Position);
-		if (!(context.Unit.Brain.Blueprint is BlueprintStarshipBrain blueprintStarshipBrain))
+		if (!(context.Unit.Brain.Blueprint is BlueprintStarshipBrain brain))
 		{
 			return 0f;
 		}
-		m_abilityValues.Clear();
-		for (ShipPath.DirectionalPathNode directionalPathNode = targetNode; directionalPathNode != null; directionalPathNode = directionalPathNode.parent)
+		int chainMaxOffset = GetChainMaxOffset(context, targetNode);
+		if (chainMaxOffset == -1)
 		{
-			if (!directionalPathNode.canStand)
+			return 0f;
+		}
+		int num2 = 0;
+		for (int i = 0; i < m_scoredBlueprintCount; i++)
+		{
+			num2 += m_chainMaxValues[chainMaxOffset + i];
+		}
+		float num3 = CalculateDestinationThreat(targetNode.node, brain);
+		return num + (float)num2 - num3;
+	}
+
+	private void PrepareChainScoring(SpaceCombatDecisionContext context)
+	{
+		m_chainMaxOffsets.Clear();
+		m_chainMaxValues.Clear();
+		m_scoredAbilities.Clear();
+		m_scoredBlueprintCount = 0;
+		if (!(context.Unit.Brain.Blueprint is BlueprintStarshipBrain blueprintStarshipBrain))
+		{
+			return;
+		}
+		foreach (Ability rawFact in context.Unit.Abilities.RawFacts)
+		{
+			if (blueprintStarshipBrain.ExtraMeasures.Contains(rawFact.Blueprint))
 			{
-				return 0f;
+				continue;
 			}
-			foreach (Ability rawFact in context.Unit.Abilities.RawFacts)
+			int num = -1;
+			foreach (var scoredAbility in m_scoredAbilities)
 			{
-				if (!blueprintStarshipBrain.ExtraMeasures.Contains(rawFact.Blueprint))
+				if (scoredAbility.Ability.Blueprint == rawFact.Blueprint)
 				{
-					int value = context.AbilityValueCache.GetValue(directionalPathNode, rawFact);
-					if (!m_abilityValues.TryGetValue(rawFact.Blueprint, out var value2) || value2 < value)
+					num = scoredAbility.BlueprintIndex;
+					break;
+				}
+			}
+			m_scoredAbilities.Add((rawFact, (num >= 0) ? num : m_scoredBlueprintCount++));
+		}
+	}
+
+	private int GetChainMaxOffset(SpaceCombatDecisionContext context, ShipPath.DirectionalPathNode targetNode)
+	{
+		m_chainToFill.Clear();
+		ShipPath.DirectionalPathNode directionalPathNode = targetNode;
+		int value = -2;
+		while (directionalPathNode != null && !m_chainMaxOffsets.TryGetValue(directionalPathNode, out value))
+		{
+			m_chainToFill.Add(directionalPathNode);
+			directionalPathNode = directionalPathNode.parent;
+		}
+		int num = ((directionalPathNode != null) ? value : (-2));
+		for (int num2 = m_chainToFill.Count - 1; num2 >= 0; num2--)
+		{
+			ShipPath.DirectionalPathNode directionalPathNode2 = m_chainToFill[num2];
+			int num3 = -1;
+			if (num != -1 && directionalPathNode2.canStand)
+			{
+				num3 = m_chainMaxValues.Count;
+				for (int i = 0; i < m_scoredBlueprintCount; i++)
+				{
+					m_chainMaxValues.Add((num != -2) ? m_chainMaxValues[num + i] : 0);
+				}
+				foreach (var scoredAbility in m_scoredAbilities)
+				{
+					Ability item = scoredAbility.Ability;
+					int item2 = scoredAbility.BlueprintIndex;
+					int value2 = context.AbilityValueCache.GetValue(directionalPathNode2, item);
+					if (m_chainMaxValues[num3 + item2] < value2)
 					{
-						m_abilityValues[rawFact.Blueprint] = value;
+						m_chainMaxValues[num3 + item2] = value2;
 					}
 				}
 			}
+			m_chainMaxOffsets.Add(directionalPathNode2, num3);
+			num = num3;
 		}
-		int num2 = 0;
-		foreach (KeyValuePair<BlueprintAbility, int> abilityValue in m_abilityValues)
-		{
-			num2 += abilityValue.Value;
-		}
-		float num3 = CalculateDestinationThreat(targetNode.node, blueprintStarshipBrain);
-		return num + (float)num2 - num3;
+		return num;
 	}
 
 	private float CalculateDestinationScore(DecisionContext context, Vector3 destination)

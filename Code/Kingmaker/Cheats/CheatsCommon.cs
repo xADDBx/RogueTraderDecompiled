@@ -5,6 +5,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Components;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.VM.MessageBox;
+using Kingmaker.Controllers.Dialog;
 using Kingmaker.Designers;
 using Kingmaker.DialogSystem.Blueprints;
 using Kingmaker.EntitySystem.Entities;
@@ -87,14 +88,14 @@ public class CheatsCommon
 
 	private static readonly System.Random s_Rnd = new System.Random(42);
 
-	[Cheat(Name = "random_enc", Description = "When false, random encounters on global map are disabled")]
+	[Cheat(Name = "random_enc", Description = "When false, random encounters on the global map are disabled.", Category = "GlobalMap")]
 	public static bool RandomEncounters { get; set; } = true;
 
 
-	[Cheat(Name = "send_unity_events", Description = "When true, send unity analytic events as normal game does")]
+	[Cheat(Name = "send_unity_events", Description = "When true, sends Unity analytics events as the shipping game does.", Category = "System")]
 	public static bool SendAnalyticEvents { get; set; }
 
-	[Cheat(Name = "ignore_encumbrance", Description = "When true, encumbrance is always Light")]
+	[Cheat(Name = "ignore_encumbrance", Description = "When true, party encumbrance is always treated as Light.", Category = "Items")]
 	public static bool IgnoreEncumbrance { get; set; }
 
 	public static void RegisterCheats(KeyboardAccess keyboard)
@@ -108,6 +109,7 @@ public class CheatsCommon
 		CheatsItems.RegisterCommands(keyboard);
 		CheatsCombat.RegisterCommands(keyboard);
 		CheatsSaves.RegisterCommands(keyboard);
+		DialogRewind.RegisterCommands(keyboard);
 		CheatsRomance.RegisterCheats();
 		if (BuildModeUtility.CheatsEnabled)
 		{
@@ -139,26 +141,31 @@ public class CheatsCommon
 			{
 				CheatsHelper.Run("emperor_open_my_eyes");
 			});
-			SmartConsole.RegisterCommand("produce_exception", CheatsDebug.ProduceException);
-			SmartConsole.RegisterCommand("gain_xp", GainExperience);
-			SmartConsole.RegisterCommand("remove_untyped_ac", RemoveUntypedAC);
-			SmartConsole.RegisterCommand("set_locale", SetLocale);
-			SmartConsole.RegisterCommand("dumpmem", delegate
+			keyboard.Bind("DisableQaAndStacktrace", delegate
+			{
+				CheatsHelper.Run("qa_mode 0");
+				CheatsHelper.Run("spam_stacktrace_detection 0 1 10000000");
+			});
+			SmartConsole.RegisterCommand("produce_exception", "Throws a test exception (to exercise exception handling).", CheatsDebug.ProduceException);
+			SmartConsole.RegisterCommand("gain_xp", "Grants the party the given amount of experience.", GainExperience);
+			SmartConsole.RegisterCommand("remove_untyped_ac", "Not implemented (stub): logs a message only.", RemoveUntypedAC);
+			SmartConsole.RegisterCommand("set_locale", "Switches the current localization locale (e.g. enGB, ruRU).", SetLocale);
+			SmartConsole.RegisterCommand("dumpmem", "Dumps the managed heap (UnityHeapEx) to a file.", delegate
 			{
 				HeapDump.DoStuff();
 			});
-			SmartConsole.RegisterCommand("shuffle_party", ShuffleParty);
-			SmartConsole.RegisterCommand("reload_area", delegate
+			SmartConsole.RegisterCommand("shuffle_party", "Randomly shuffles the party member order (fixed seed).", ShuffleParty);
+			SmartConsole.RegisterCommand("reload_area", "Reloads the current area.", delegate
 			{
 				Game.Instance.ReloadArea();
 			});
-			SmartConsole.RegisterCommand("force_weather", ForceWeather);
-			SmartConsole.RegisterCommand("change_weather", ChangeWeather);
-			SmartConsole.RegisterCommand("ui_toggle", ToggleHUD);
-			SmartConsole.RegisterCommand("item_dialog", ItemDialog);
-			SmartConsole.RegisterCommand("hardware_detect", TestHardwareDetect);
-			SmartConsole.RegisterCommand("show_titles", ShowTitles);
-			SmartConsole.RegisterCommand("show_net", ShowNet);
+			SmartConsole.RegisterCommand("force_weather", "Forces a specific weather inclemency type; no argument refreshes the weather system.", ForceWeather);
+			SmartConsole.RegisterCommand("change_weather", "Triggers the next scheduled weather change immediately.", ChangeWeather);
+			SmartConsole.RegisterCommand("ui_toggle", "Toggles all HUD canvases on/off.", ToggleHUD);
+			SmartConsole.RegisterCommand("item_dialog", "Starts the ItemDialog of the first main-character inventory item that has one.", ItemDialog);
+			SmartConsole.RegisterCommand("hardware_detect", "Logs the detected hardware config level (Low/Medium/High).", TestHardwareDetect);
+			SmartConsole.RegisterCommand("show_titles", "Shows the end-game titles/credits sequence.", ShowTitles);
+			SmartConsole.RegisterCommand("show_net", "Raises the net lobby request (opens the multiplayer lobby).", ShowNet);
 		}
 	}
 
@@ -220,7 +227,7 @@ public class CheatsCommon
 		}
 	}
 
-	[Cheat(Name = "action", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "action", Description = "Runs the cheat TestAction, scoped to the picked target entity when one is given.", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ExecuteAction(MechanicEntity target)
 	{
 		if (target != null)
@@ -234,7 +241,7 @@ public class CheatsCommon
 		BlueprintRoot.Instance.Cheats.TestAction.Run();
 	}
 
-	[Cheat(Name = "random_encounter_status_switch", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "random_encounter_status_switch", Description = "Toggles global-map random encounters on/off.", Category = "GlobalMap", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RandomEncounterStatusSwitch()
 	{
 		RandomEncounters = !RandomEncounters;
@@ -243,21 +250,21 @@ public class CheatsCommon
 		UIUtility.SendWarning(text);
 	}
 
-	[Cheat(Name = "checks_fail", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "checks_fail", Description = "Steps the cheated player dice one grade toward guaranteed failure (-999).", Category = "Dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChecksFail()
 	{
 		s_Grade = Math.Max(0, s_Grade - 1);
 		SetPlayerDice(Grades[s_Grade]);
 	}
 
-	[Cheat(Name = "checks_success", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "checks_success", Description = "Steps the cheated player dice one grade toward guaranteed success (+999).", Category = "Dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChecksSuccess()
 	{
 		s_Grade = Math.Min(Grades.Length - 1, s_Grade + 1);
 		SetPlayerDice(Grades[s_Grade]);
 	}
 
-	[Cheat(Name = "set_dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_dice", Description = "Overrides player-faction dice rolls with the given additive value (min 1); subscribes the cheated-dice handler.", Category = "Dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetPlayerDice(int value)
 	{
 		CheatedDice.Singletone.Subscribe();
@@ -265,7 +272,7 @@ public class CheatsCommon
 		PFLog.Default.Log("Dice was cheated with " + CheatedDice.Singletone.Additive);
 	}
 
-	[Cheat(Name = "release_dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "release_dice", Description = "Stops overriding dice rolls (unsubscribes the cheated-dice handler).", Category = "Dice", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ReleasePlayerDice()
 	{
 		CheatedDice.Singletone.Unsubscribe();
@@ -325,7 +332,7 @@ public class CheatsCommon
 		return value;
 	}
 
-	[Cheat(Name = "show_soul_marks", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "show_soul_marks", Description = "Logs the current Faith, Hope and Corruption soul-mark ranks.", Category = "Progression", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static string ShowSoulMarks()
 	{
 		SoulMark soulMark = SoulMarkShiftExtension.GetSoulMark(SoulMarkDirection.Faith);
@@ -334,7 +341,7 @@ public class CheatsCommon
 		return "Faith: " + (soulMark?.Rank.ToString() ?? "not available") + ", Hope: " + (soulMark2?.Rank.ToString() ?? "not available") + ", Corruption " + (soulMark3?.Rank.ToString() ?? "not available");
 	}
 
-	[Cheat(Name = "shift_soul_mark", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "shift_soul_mark", Description = "Shifts a soul mark (faith|hope|corruption) by the given value via a dialog answer shift.", Category = "Progression", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ShiftSoulMark(string soulMark, int value)
 	{
 		SoulMarkDirection? soulMarkDirection = ParseSoulMark(soulMark);
@@ -352,7 +359,7 @@ public class CheatsCommon
 		}
 	}
 
-	[Cheat(Name = "change_localization", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "change_localization", Description = "Switches the game locale and reloads the UI to apply it (saves settings first).", Category = "System", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChangeLocalization(Locale locale)
 	{
 		if (locale == LocalizationManager.Instance.CurrentLocale)
@@ -373,7 +380,7 @@ public class CheatsCommon
 		});
 	}
 
-	[Cheat(Name = "emperor_open_my_eyes", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "emperor_open_my_eyes", Description = "Toggles the on-screen debug blueprint-info bubble for objects.", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ShowDebugBubble()
 	{
 		Game.Instance.RootUiContext.IsDebugBlueprintsInformationShow = !Game.Instance.RootUiContext.IsDebugBlueprintsInformationShow;
@@ -393,7 +400,7 @@ public class CheatsCommon
 		}
 	}
 
-	[Cheat(Name = "show_message_box", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "show_message_box", Description = "Opens a debug message box (dialog type).", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ShowDebugMessageBox()
 	{
 		UIUtility.ShowMessageBox("this is debug message box. Hallo!", DialogMessageBoxBase.BoxType.Dialog, null);
@@ -413,7 +420,7 @@ public class CheatsCommon
 		}
 	}
 
-	[Cheat(Name = "stat_coercion", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "stat_coercion", Description = "Sets the main character's Coercion skill to 40.", Category = "Stats", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void StatCoercion()
 	{
 		GameHelper.GetPlayerCharacter().Skills.SkillCoercion.BaseValue = 40;
@@ -447,7 +454,7 @@ public class CheatsCommon
 		});
 	}
 
-	[Cheat(Name = "clean_space", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "clean_space", Description = "Destroys all finally-dead units and dropped loot, and clears all FX/particles.", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CleanSpace()
 	{
 		foreach (Entity entity2 in Game.Instance.State.Entities)
@@ -465,7 +472,7 @@ public class CheatsCommon
 		MonoSingleton<ParticleSystemCustomSubEmitterDelegate>.Instance.ClearAllParticles();
 	}
 
-	[Cheat(Name = "block_service_windows", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "block_service_windows", Description = "Blocks or unblocks access to service windows (inventory, character, etc.).", Category = "System", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ServiceWindowsBlock(bool block)
 	{
 		if (block)

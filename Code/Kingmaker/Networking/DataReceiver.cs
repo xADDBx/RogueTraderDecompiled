@@ -17,6 +17,8 @@ public abstract class DataReceiver
 
 	private readonly IProgress<DataTransferProgressInfo> m_Progress;
 
+	private readonly bool m_LogPacketProgress;
+
 	private CancellationTokenRegistration m_CancellationTokenRegistration;
 
 	private byte[] m_DownloadSaveBytes;
@@ -29,15 +31,16 @@ public abstract class DataReceiver
 
 	protected abstract int SenderUniqueNumber { get; }
 
-	protected DataReceiver(PhotonActorNumber playerSource, [NotNull] PhotonManager sender, IProgress<DataTransferProgressInfo> progress = null, CancellationToken cancellationToken = default(CancellationToken))
+	protected DataReceiver(PhotonActorNumber playerSource, [NotNull] PhotonManager sender, IProgress<DataTransferProgressInfo> progress = null, CancellationToken cancellationToken = default(CancellationToken), bool logPacketProgress = true)
 	{
 		m_PlayerSource = playerSource;
 		m_Sender = sender;
 		m_Progress = progress;
+		m_LogPacketProgress = logPacketProgress;
 		m_CancellationTokenRegistration = cancellationToken.Register(OnCancel);
 	}
 
-	public void Dispose()
+	public virtual void Dispose()
 	{
 		m_CancellationTokenRegistration.Dispose();
 	}
@@ -81,7 +84,10 @@ public abstract class DataReceiver
 		bytes.CopyTo(m_DownloadSaveBytes.AsSpan(m_CurrentOffset));
 		m_CurrentOffset += bytes.Length;
 		Report(bytes.Length, m_CurrentOffset, MainPartLength);
-		PFLog.Net.Log($"[DataReceiver.OnDataReceived] Bytes {m_CurrentOffset}/{MainPartLength} received, {m_PlayerSource}, N={SenderUniqueNumber}");
+		if (m_LogPacketProgress)
+		{
+			PFLog.Net.Log($"[DataReceiver.OnDataReceived] Bytes {m_CurrentOffset}/{MainPartLength} received, {m_PlayerSource}, N={SenderUniqueNumber}");
+		}
 		if (m_CurrentOffset == MainPartLength)
 		{
 			OnMainPartReceiveCompleted(m_PlayerSource, m_DownloadSaveBytes);

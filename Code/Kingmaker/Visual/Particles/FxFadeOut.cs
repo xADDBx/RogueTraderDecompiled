@@ -141,6 +141,7 @@ public class FxFadeOut : UpdateableBehaviour
 
 	public void StartFadeOut()
 	{
+		StartFadeIn = false;
 		if (m_IsAnimationPlaying && m_IsFadingIn)
 		{
 			float num = ResolveOpacity();

@@ -1,13 +1,16 @@
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Controllers.Units;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
-using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Pathfinding;
 using UnityEngine;
@@ -17,6 +20,8 @@ namespace Kingmaker.Mechanics.Actions;
 [TypeId("8cfda13e37ea4234a6015ed326d9ceb3")]
 public class ContextActionMoveOutsideZone : ContextAction
 {
+	private const int ESCAPE_RADIUS = 10;
+
 	[SerializeField]
 	[SerializeReference]
 	private PositionEvaluator m_TargetPoint;
@@ -37,65 +42,111 @@ public class ContextActionMoveOutsideZone : ContextAction
 
 	protected override void RunAction()
 	{
-		CustomGridNodeBase startPoint = base.TargetEntity.Position.GetNearestNodeXZ();
-		CustomGridNodeBase nearestNodeXZ = m_TargetPoint.GetValue().GetNearestNodeXZ();
-		int num = int.MaxValue;
-		CustomGridNodeBase randomCell = null;
-		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)AstarPath.active.GetNearest(base.TargetEntity.Position).node;
-		if (base.TargetEntity.MaybeMovementAgent != null && base.TargetEntity is BaseUnitEntity baseUnitEntity)
+		MechanicEntity target = base.TargetEntity;
+		MechanicsContext context = base.Context;
+		Vector3 targetPoint = m_TargetPoint.GetValue();
+		CustomGridNodeBase directionPoint = targetPoint.GetNearestNodeXZ();
+		CustomGridNodeBase unitCell = (CustomGridNodeBase)AstarPath.active.GetNearest(target.Position).node;
+		if (target.MaybeMovementAgent == null)
 		{
-			Dictionary<GraphNode, WarhammerPathPlayerCell> dictionary = PathfindingService.Instance.FindAllReachableTiles_Blocking(base.TargetEntity.MaybeMovementAgent, base.TargetEntity.Position, 10f, ignoreThreateningAreaCost: true);
-			if (dictionary.Count == 0)
-			{
-				return;
-			}
-			IOrderedEnumerable<KeyValuePair<GraphNode, WarhammerPathPlayerCell>> orderedEnumerable = dictionary.OrderBy((KeyValuePair<GraphNode, WarhammerPathPlayerCell> x) => x.Value.Length);
-			List<GraphNode> list = new List<GraphNode>();
-			foreach (var (graphNode2, warhammerPathPlayerCell2) in orderedEnumerable)
-			{
-				if (graphNode2 != null && graphNode2 != customGridNodeBase && warhammerPathPlayerCell2.IsCanStand && (!(graphNode2 is CustomGridNodeBase node) || nearestNodeXZ == null || !m_Zone.GetOriented(base.Context.MainTarget.NearestNode, nearestNodeXZ.Vector3Position - base.TargetEntity.Position).Contains(node)))
-				{
-					if ((int)warhammerPathPlayerCell2.Length > num)
-					{
-						break;
-					}
-					num = (int)warhammerPathPlayerCell2.Length;
-					list.Add(graphNode2);
-				}
-			}
-			if (list.Count == 0)
-			{
-				return;
-			}
-			randomCell = (CustomGridNodeBase)list[baseUnitEntity.Random.Range(0, list.Count)];
+			return;
 		}
+		BaseUnitEntity unit = target as BaseUnitEntity;
+		if (unit != null)
+		{
+			TurnBasedPathfindingService.Instance.FindAllReachableTiles_Delayed(unit.View.MovementAgent, target.Position, 10f, delegate(Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+			{
+				OnReachableCalculated(context, unit, target, targetPoint, directionPoint, unitCell, reachable);
+			}, ignoreThreateningAreaCost: true);
+		}
+	}
+
+	private void OnReachableCalculated(MechanicsContext context, BaseUnitEntity unit, MechanicEntity target, Vector3 targetPoint, CustomGridNodeBase directionPoint, CustomGridNodeBase unitCell, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		if (reachable != null && reachable.Count != 0)
+		{
+			CustomGridNodeBase customGridNodeBase = FindEscapeCell(context, unit, target, directionPoint, unitCell, reachable);
+			if (customGridNodeBase != null)
+			{
+				MoveToEscapeCell(context, target, targetPoint, customGridNodeBase);
+			}
+		}
+	}
+
+	[CanBeNull]
+	private CustomGridNodeBase FindEscapeCell(MechanicsContext context, BaseUnitEntity unit, MechanicEntity target, CustomGridNodeBase directionPoint, CustomGridNodeBase unitCell, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		IOrderedEnumerable<KeyValuePair<GraphNode, WarhammerPathPlayerCell>> orderedEnumerable = reachable.OrderBy((KeyValuePair<GraphNode, WarhammerPathPlayerCell> x) => x.Value.Length);
+		int num = int.MaxValue;
+		OrientedPatternData zone = ((directionPoint != null) ? m_Zone.GetOriented(context.MainTarget.NearestNode, directionPoint.Vector3Position - target.Position) : OrientedPatternData.Empty);
+		List<GraphNode> list = new List<GraphNode>();
+		foreach (var (graphNode2, cellData) in orderedEnumerable)
+		{
+			if (IsValidEscapeCell(target, unitCell, in zone, graphNode2, cellData))
+			{
+				if ((int)cellData.Length > num)
+				{
+					break;
+				}
+				num = (int)cellData.Length;
+				list.Add(graphNode2);
+			}
+		}
+		if (list.Count == 0)
+		{
+			return null;
+		}
+		return (CustomGridNodeBase)list[unit.Random.Range(0, list.Count)];
+	}
+
+	private static bool IsValidEscapeCell(MechanicEntity target, CustomGridNodeBase unitCell, in OrientedPatternData zone, GraphNode cell, WarhammerPathPlayerCell cellData)
+	{
+		if (cell == null || cell == unitCell || !cellData.IsCanStand)
+		{
+			return false;
+		}
+		if (cell is CustomGridNodeBase node && zone.Contains(node))
+		{
+			return false;
+		}
+		return target.CanStandHere(cell);
+	}
+
+	private void MoveToEscapeCell(MechanicsContext context, MechanicEntity target, Vector3 targetPoint, CustomGridNodeBase escapeCell)
+	{
+		int distance = target.Position.GetNearestNodeXZ().CellDistanceTo(escapeCell);
 		if (m_UseForceMove)
 		{
-			EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
-			{
-				h.HandleUnitResultPush(startPoint.CellDistanceTo(randomCell), m_TargetPoint.GetValue(), base.Target.Entity, base.Caster);
-			});
-			return;
+			ForceEscape(context, target, targetPoint, distance);
 		}
-		UnitEntity targetEntity = base.Target?.Entity as UnitEntity;
-		if (targetEntity == null || !(targetEntity.View != null) || randomCell == null || !targetEntity.CanMove)
+		else
+		{
+			PathMoveToEscapeCell(context, target, escapeCell, distance);
+		}
+	}
+
+	private static void ForceEscape(MechanicsContext context, MechanicEntity target, Vector3 targetPoint, int distance)
+	{
+		EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
+		{
+			h.HandleUnitResultPush(distance, targetPoint, target, context.MaybeCaster);
+		});
+	}
+
+	private void PathMoveToEscapeCell(MechanicsContext context, MechanicEntity target, CustomGridNodeBase escapeCell, int distance)
+	{
+		UnitEntity targetEntity = target as UnitEntity;
+		if (targetEntity == null || targetEntity.View == null || !targetEntity.CanMove)
 		{
 			return;
 		}
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(targetEntity.View.MovementAgent, randomCell.Vector3Position, limitRangeByActionPoints: false);
-		using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, this))
+		ForcedMoveParams parameters = new ForcedMoveParams(m_ProvokeAttackOfOpportunity, ignoreThreateningArea: false, passThroughUnits: false);
+		UnitForcedMoveService.Instance.TryMoveToNode(targetEntity, escapeCell, parameters, (WarhammerPathPlayer path) => ForcedPath.Construct(path), delegate
 		{
-			UnitMoveToProperParams unitMoveToProperParams = new UnitMoveToProperParams(ForcedPath.Construct(warhammerPathPlayer), 0f);
-			if (m_ProvokeAttackOfOpportunity)
-			{
-				unitMoveToProperParams.DisableAttackOfOpportunity.Release();
-			}
-			base.AbilityContext?.TemporarilyBlockLastPathNode(warhammerPathPlayer, targetEntity);
-			targetEntity?.Commands.Run(unitMoveToProperParams);
 			EventBus.RaiseEvent(delegate(IUnitAbilityNonPushForceMoveHandler h)
 			{
-				h.HandleUnitNonPushForceMove(startPoint.CellDistanceTo(randomCell), base.Context, targetEntity);
+				h.HandleUnitNonPushForceMove(distance, context, targetEntity);
 			});
-		}
+		});
 	}
 }

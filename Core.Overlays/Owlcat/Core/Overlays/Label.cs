@@ -25,6 +25,8 @@ public class Label : OverlayElement
 
 	public bool AddSeparator;
 
+	private Color errorColor = new Color(255f, 115f, 44f, 255f);
+
 	public float Draw(float top)
 	{
 		string text = GetText?.Invoke() ?? GetCounterText();
@@ -40,7 +42,7 @@ public class Label : OverlayElement
 		}
 		if (IsError())
 		{
-			GUI.color = Color.red;
+			GUI.color = errorColor;
 		}
 		else if (IsWarning())
 		{

@@ -5,7 +5,9 @@ using Kingmaker.AreaLogic.Cutscenes;
 using Kingmaker.Blueprints;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
 using Kingmaker.Controllers;
+using Kingmaker.Controllers.Clicks;
 using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.Controllers.MapObjects;
 using Kingmaker.Controllers.Optimization;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
@@ -36,7 +38,7 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.View.Surface.InputLayers;
 
-public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSelectionUIHandler, ISubscriber
+public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSelectionUIHandler, ISubscriber, IGameModeHandler
 {
 	private IDisposable m_FrameUpdate;
 
@@ -62,7 +64,23 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 
 	private GameObject m_OverrideClosestInteractableObject;
 
+	private MapObjectView m_CursorHighlightedTransition;
+
+	private const float CursorTransitionHighlightRadius = 2.5f;
+
 	public static SurfaceMainInputLayer Instance { get; private set; }
+
+	private static bool InputBlockedForModalMode
+	{
+		get
+		{
+			if (!CutsceneLock.Active)
+			{
+				return Game.Instance.CurrentMode == GameModeType.Dialog;
+			}
+			return true;
+		}
+	}
 
 	public SurfaceMainInputLayer()
 	{
@@ -78,6 +96,13 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 		EventBus.Subscribe(this);
 		AddAxis2D(OnMoveLeftStick, 0, 1, repeat: false);
 		AddAxis2D(OnMoveRightStick, 2, 3, repeat: false);
+		if (ApplicationHelper.IsRunningOnSwitch2 && (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse)
+		{
+			AddButton(OnHighlightOn, 12);
+			AddButton(OnHighlightOff, 12, InputActionEventType.ButtonJustReleased);
+			AddButton(OnHighlightOff, 12, InputActionEventType.ButtonLongPressJustReleased);
+			AddButton(OnPauseTriggered, 14);
+		}
 		OnUnbind = StopMovement;
 		OnBind = ResetStopMovementFlag;
 	}
@@ -102,9 +127,42 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 		}
 	}
 
+	private static void OnHighlightOn(InputActionEventData eventData)
+	{
+		if (!InputBlockedForModalMode)
+		{
+			InteractionHighlightController.Instance.Highlight(on: true);
+		}
+	}
+
+	private static void OnHighlightOff(InputActionEventData eventData)
+	{
+		InteractionHighlightController.Instance.Highlight(on: false);
+	}
+
+	private static void OnPauseTriggered(InputActionEventData eventData)
+	{
+		if (!InputBlockedForModalMode)
+		{
+			Game.Instance.IsPaused = !Game.Instance.IsPaused;
+		}
+	}
+
+	public void OnGameModeStart(GameModeType gameMode)
+	{
+		if (ApplicationHelper.IsRunningOnSwitch2 && (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse && (gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap || gameMode == GameModeType.Dialog))
+		{
+			InteractionHighlightController.Instance?.Highlight(on: false);
+		}
+	}
+
+	public void OnGameModeStop(GameModeType gameMode)
+	{
+	}
+
 	private void OnUpdate()
 	{
-		if (!Game.Instance.IsControllerMouse && LayerBinded.Value)
+		if ((!Game.Instance.IsControllerMouse || GamePad.Instance.Switch2MouseModeActive) && LayerBinded.Value)
 		{
 			UpdateLeftStickMovement();
 			if (m_RightStickVector != Vector2.zero)
@@ -130,6 +188,11 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 
 	protected virtual void UpdateLeftStickMovement()
 	{
+		if (GamePad.Instance.Switch2MouseModeActive)
+		{
+			CameraRig.Instance.ScrollBy2D(m_LeftStickVector);
+			return;
+		}
 		ConsoleCursor consoleCursor = ObjectExtensions.Or(ConsoleCursor.Instance, null);
 		if ((object)consoleCursor != null && consoleCursor.IsActive && (Game.Instance.CurrentMode == GameModeType.Default || Game.Instance.CurrentMode == GameModeType.Pause))
 		{
@@ -183,14 +246,17 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 
 	protected virtual void UpdateRightStickMovement()
 	{
-		MoveRotateCamera(m_RightStickVector);
+		if (!GamePad.Instance.Switch2MouseModeActive || !PointerController.InGui)
+		{
+			MoveRotateCamera(m_RightStickVector);
+		}
 	}
 
 	public static void MoveRotateCamera(Vector2 vector)
 	{
 		CameraRig instance = CameraRig.Instance;
 		bool flag = ObjectExtensions.Or(ConsoleCursor.Instance, null)?.IsActive ?? false;
-		if (!Game.Instance.Player.IsCameraRotateMode && !flag)
+		if (!Game.Instance.Player.IsCameraRotateMode && !flag && !GamePad.Instance.Switch2MouseModeActive)
 		{
 			Game.Instance.CameraController.Follower.Release();
 			instance.ScrollBy2D(vector);
@@ -233,16 +299,74 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 
 	protected void UpdateInteractions()
 	{
-		if (!Game.Instance.Player.IsInCombat)
+		if (Game.Instance.Player.IsInCombat)
 		{
-			if (!base.CursorEnabled && (Game.Instance.CurrentMode == GameModeType.Default || Game.Instance.CurrentMode == GameModeType.Pause))
+			return;
+		}
+		bool flag = Game.Instance.CurrentMode == GameModeType.Default || Game.Instance.CurrentMode == GameModeType.Pause;
+		if (!base.CursorEnabled && flag)
+		{
+			UpdateInteractableSet();
+			ClearCursorTransitionHighlight();
+			return;
+		}
+		m_ChoosenInteractableObject = null;
+		if (base.CursorEnabled && flag)
+		{
+			UpdateCursorTransitionHighlight();
+		}
+		else
+		{
+			ClearCursorTransitionHighlight();
+		}
+	}
+
+	private void UpdateCursorTransitionHighlight()
+	{
+		PointerController clickEventsController = Game.Instance.ClickEventsController;
+		MapObjectView mapObjectView = null;
+		if (clickEventsController != null)
+		{
+			Vector3 worldPosition = clickEventsController.WorldPosition;
+			float num = 6.25f;
+			foreach (Entity item in EntityBoundsHelper.FindEntitiesInRange(worldPosition, 2.5f))
 			{
-				UpdateInteractableSet();
+				if (!(item is MapObjectEntity mapObjectEntity) || mapObjectEntity.GetOptional<AreaTransitionPart>() == null || !mapObjectEntity.IsRevealed || !mapObjectEntity.IsInGame)
+				{
+					continue;
+				}
+				MapObjectView view = mapObjectEntity.View;
+				if ((object)view != null)
+				{
+					float sqrMagnitude = (mapObjectEntity.Position - worldPosition).sqrMagnitude;
+					if (sqrMagnitude <= num)
+					{
+						num = sqrMagnitude;
+						mapObjectView = view;
+					}
+				}
 			}
-			else
+		}
+		if (!(mapObjectView == m_CursorHighlightedTransition))
+		{
+			if (m_CursorHighlightedTransition != null)
 			{
-				m_ChoosenInteractableObject = null;
+				m_CursorHighlightedTransition.Highlighted = false;
 			}
+			m_CursorHighlightedTransition = mapObjectView;
+			if (m_CursorHighlightedTransition != null)
+			{
+				m_CursorHighlightedTransition.Highlighted = true;
+			}
+		}
+	}
+
+	private void ClearCursorTransitionHighlight()
+	{
+		if (!(m_CursorHighlightedTransition == null))
+		{
+			m_CursorHighlightedTransition.Highlighted = false;
+			m_CursorHighlightedTransition = null;
 		}
 	}
 
@@ -331,7 +455,7 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 		for (int i = 0; i < m_PotentialInteractables.Count; i++)
 		{
 			Entity entity = m_PotentialInteractables[i];
-			if (!(EntityViewBase)entity.View || entity?.View?.GO == null || !entity.View.GO.activeInHierarchy || entity == value)
+			if (!entity.IsInCameraFrustum || !(EntityViewBase)entity.View || entity?.View?.GO == null || !entity.View.GO.activeInHierarchy || entity == value)
 			{
 				continue;
 			}

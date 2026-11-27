@@ -36,6 +36,21 @@ public class BlueprintAttackPattern : BlueprintScriptableObject
 	[RangeWithStep(30, 180, 30)]
 	private int m_Angle;
 
+	[ShowIf("HasAngle")]
+	[SerializeField]
+	[InfoBox("Width in cells of the row next to the caster's body the cone starts from (0 and 1 both mean the usual single cell). Works only with 'Directional' spreading; cuts the caster's own cells out.")]
+	private int m_ConeBaseWidth;
+
+	[ShowIf("IsWideRay")]
+	[SerializeField]
+	[InfoBox("Ray width in cells (0 and 1 both mean a one cell wide ray). Even widths are asymmetric.")]
+	private int m_WideRayWidth;
+
+	[ShowIf("IsWideRay")]
+	[SerializeField]
+	[InfoBox("Make only the line the ray is aimed at (center) count as a main pattern, the lines beside it become side pattern.")]
+	private bool m_OnlyAimedLineIsMainPattern;
+
 	[ShowIf("CanBeDirectional")]
 	[InfoBox("'Directional' spreading works only with Sector, Cone and Ray patterns")]
 	[SerializeField]
@@ -69,14 +84,22 @@ public class BlueprintAttackPattern : BlueprintScriptableObject
 		}
 	}
 
+	private bool IsWideRay => Type == PatternType.WideRay;
+
 	public bool CanBeDirectional
 	{
 		get
 		{
 			PatternType type = Type;
-			return type == PatternType.Ray || type == PatternType.Cone || type == PatternType.Sector;
+			return type == PatternType.Ray || type == PatternType.WideRay || type == PatternType.Cone || type == PatternType.Sector;
 		}
 	}
+
+	public int WideRayWidth => Math.Max(1, m_WideRayWidth);
+
+	public int ConeBaseWidth => Math.Max(1, m_ConeBaseWidth);
+
+	public bool OnlyAimedLineIsMainPattern => m_OnlyAimedLineIsMainPattern;
 
 	public int Radius
 	{
@@ -95,6 +118,7 @@ public class BlueprintAttackPattern : BlueprintScriptableObject
 		PatternType.Cone => m_Angle, 
 		PatternType.Sector => m_Angle, 
 		PatternType.Ray => 0, 
+		PatternType.WideRay => 0, 
 		PatternType.Circle => 360, 
 		PatternType.Custom => 360, 
 		_ => 360, 
@@ -131,11 +155,15 @@ public class BlueprintAttackPattern : BlueprintScriptableObject
 		{
 			throw new ArgumentException("Need nonzero vector", "direction");
 		}
-		if (Type != PatternType.Custom)
+		if (Type == PatternType.Custom)
+		{
+			return GetCustomData(direction);
+		}
+		if (Type != PatternType.WideRay)
 		{
 			return GridPatterns.ConstructPattern(Type, m_Radius, m_Angle, direction, entitySizeRect);
 		}
-		return GetCustomData(direction);
+		return GridPatterns.ConstructWideRayPattern(m_Radius, direction, WideRayWidth);
 	}
 
 	private PatternGridData GetCustomData(Vector2 direction)

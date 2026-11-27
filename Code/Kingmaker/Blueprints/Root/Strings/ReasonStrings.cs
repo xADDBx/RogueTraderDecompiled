@@ -30,6 +30,8 @@ public class ReasonStrings : StringsContainer
 
 	public LocalizedString MeleeWeaponRequired;
 
+	public LocalizedString RangedWeaponRequired;
+
 	public LocalizedString TargetsAroundRequired;
 
 	public LocalizedString TwoHandedWeaponRequired;
@@ -54,22 +56,22 @@ public class ReasonStrings : StringsContainer
 	public LocalizedString NeedNoSpendAP;
 
 	[Header("Target restrictions")]
-	[InfoBox("Target has no required unit condition: {text}")]
+	[InfoBox("Target is under a forbidden unit condition: {text}")]
 	public LocalizedString TargetHasCondition;
 
-	[InfoBox("Target has forbidden unit condition: {text}")]
+	[InfoBox("Target lacks a required unit condition: {text}")]
 	public LocalizedString TargetHasNoCondition;
 
-	[InfoBox("Target has no required condition or buffs: {text}")]
+	[InfoBox("Target is under a forbidden condition or buff: {text}")]
 	public LocalizedString TargetHasConditionOrBuff;
 
-	[InfoBox("Target has forbidden condition and/or buffs: {text}")]
+	[InfoBox("Target lacks a required condition or buff: {text}")]
 	public LocalizedString TargetHasNoConditionAndBuff;
 
-	[InfoBox("Target has no any of required facts: {text}")]
+	[InfoBox("Target is under a forbidden fact: {text}")]
 	public LocalizedString TargetHasFact;
 
-	[InfoBox("Target has any of forbidden facts: {text}")]
+	[InfoBox("Target lacks any of the required facts: {text}")]
 	public LocalizedString TargetHasNoFact;
 
 	public LocalizedString TargetHasMeleeWeaponInPrimaryHand;
@@ -165,6 +167,12 @@ public class ReasonStrings : StringsContainer
 	public LocalizedString CannotUseInThreatenedArea;
 
 	public LocalizedString NotEnoughAmmo;
+
+	[InfoBox("A belt-fed weapon (grenade launcher) is fired while no grenade is left on the belt")]
+	public LocalizedString NoGrenadesOnBelt;
+
+	[InfoBox("Grenade launcher reload: the belt has a free slot, but no grenade in the inventory can go there")]
+	public LocalizedString NoGrenadesInInventory;
 
 	public LocalizedString AlreadyFullAmmo;
 

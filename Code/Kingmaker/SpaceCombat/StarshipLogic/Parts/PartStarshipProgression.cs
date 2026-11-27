@@ -84,7 +84,7 @@ public class PartStarshipProgression : StarshipPart, IHashable
 		return list;
 	}
 
-	[Cheat(Name = "try_to_fix_ship_progression")]
+	[Cheat(Name = "try_to_fix_ship_progression", Description = "Attempts to repair starship progression data for all player starships.", Category = "Progression")]
 	public static string TryToFixShipProgression()
 	{
 		using PooledStringBuilder pooledStringBuilder = ContextData<PooledStringBuilder>.Request();

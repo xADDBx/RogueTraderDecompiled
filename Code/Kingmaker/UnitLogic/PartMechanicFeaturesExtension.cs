@@ -45,6 +45,7 @@ public static class PartMechanicFeaturesExtension
 			MechanicsFeatureType.CanShootInMelee => features.CanShootInMelee, 
 			MechanicsFeatureType.Vanguard => features.Vanguard, 
 			MechanicsFeatureType.CanPassThroughUnits => features.CanPassThroughUnits, 
+			MechanicsFeatureType.CanPassThroughDestructibleCovers => features.CanPassThroughDestructibleCovers, 
 			MechanicsFeatureType.CannotBeCriticallyHit => features.CannotBeCriticallyHit, 
 			MechanicsFeatureType.HealCanCrit => features.HealCanCrit, 
 			MechanicsFeatureType.IgnoreWeaponForceMove => features.IgnoreWeaponForceMove, 
@@ -93,6 +94,9 @@ public static class PartMechanicFeaturesExtension
 			MechanicsFeatureType.CantHaveTHP => features.CantHaveTHP, 
 			MechanicsFeatureType.CanAffectMomentumIfOutsideOfParty => features.CanAffectMomentumIfOutsideOfParty, 
 			MechanicsFeatureType.CanBlockWithoutShield => features.CanBlockWithoutShield, 
+			MechanicsFeatureType.DoNotTriggerOverwatch => features.DoNotTriggerOverwatch, 
+			MechanicsFeatureType.WeaponSetChangeForbidden => features.WeaponSetChangeForbidden, 
+			MechanicsFeatureType.AnimatedMovementRequired => features.AnimatedMovementRequired, 
 			_ => throw new ArgumentOutOfRangeException("type", type, null), 
 		};
 	}

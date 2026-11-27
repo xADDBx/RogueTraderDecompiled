@@ -20,6 +20,8 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UI.Common;
 using Kingmaker.UI.Common.Animations;
 using Kingmaker.UI.Models.UnitSettings;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.ConsoleTools;
@@ -155,6 +157,13 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 		{
 			AddDisposable(base.ViewModel.AbilitySelectorWindowVM.Subscribe(m_AbilitySelectorWindowConsoleView.Bind));
 		}
+		if ((bool)m_MomentumConsoleView)
+		{
+			AddDisposable(ObservableExtensions.Subscribe(m_MomentumConsoleView.EntriesDrawn, delegate
+			{
+				OnMomentumEntriesDrawn();
+			}));
+		}
 		AddDisposable(base.ViewModel.AbilitySelectorWindowVM.Subscribe(delegate(AbilitySelectorWindowVM value)
 		{
 			if (value == null && (bool)m_LastAbilitySlot)
@@ -221,7 +230,6 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 
 	private void DrawSlots()
 	{
-		int num = m_NavigationBehaviour.Entities.IndexOf(m_NavigationBehaviour.Focus.Value);
 		MechanicActionBarSlot overdriveAbility;
 		List<ActionBarSlotVM> gridSlots = GetGridSlots(out overdriveAbility);
 		if (m_OverdriveAbilityContainer != null)
@@ -229,9 +237,9 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 			m_OverdriveAbilityContainer.gameObject.SetActive(value: false);
 		}
 		List<ActionBarSlotVM> list = new List<ActionBarSlotVM>();
-		int num2 = base.ViewModel.RowIndex * base.SlotsInRow;
-		int num3 = Mathf.Min(num2 + base.SlotsInRow, gridSlots.Count);
-		for (int i = num2; i < num3; i++)
+		int num = base.ViewModel.RowIndex * base.SlotsInRow;
+		int num2 = Mathf.Min(num + base.SlotsInRow, gridSlots.Count);
+		for (int i = num; i < num2; i++)
 		{
 			list.Add(gridSlots[i]);
 		}
@@ -242,26 +250,56 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 			AddDisposable(m_OverdriveAbilityWidgetList.DrawEntries(vmCollection, m_SlotView, strictMatching: true));
 		}
 		m_Row.DrawEntries(list, m_SlotView);
+		RebuildNavigation();
+	}
+
+	private void OnMomentumEntriesDrawn()
+	{
+		IConsoleEntity value = m_NavigationBehaviour.Focus.Value;
+		int num = m_NavigationBehaviour.Entities.IndexOf(value);
+		BlueprintAbility focusedAbility = ((value == null || value != m_CurrentAbilitySlot) ? null : (m_CurrentMechanicSlot?.GetContentData() as AbilityData)?.Blueprint);
+		RebuildNavigation();
+		if (!base.ViewModel.IsActive.Value || num == -1)
+		{
+			return;
+		}
+		List<IConsoleEntity> list = m_NavigationBehaviour.Entities.ToList();
+		object obj = ((focusedAbility != null) ? list.FirstOrDefault((IConsoleEntity e) => GetSlotAbility(e) == focusedAbility) : null);
+		if (obj == null)
+		{
+			if (num >= list.Count)
+			{
+				IConsoleEntity firstValidEntity = m_Row.GetFirstValidEntity();
+				obj = firstValidEntity;
+			}
+			else
+			{
+				obj = list[num];
+			}
+		}
+		IConsoleEntity entity = (IConsoleEntity)obj;
+		m_NavigationBehaviour.FocusOnEntityManual(entity);
+	}
+
+	private static BlueprintAbility GetSlotAbility(IConsoleEntity entity)
+	{
+		if (!((entity as SurfaceActionBarSlotAbilityConsoleView)?.GetViewModel() is ActionBarSlotVM actionBarSlotVM))
+		{
+			return null;
+		}
+		return (actionBarSlotVM.MechanicActionBarSlot?.GetContentData() as AbilityData)?.Blueprint;
+	}
+
+	private void RebuildNavigation()
+	{
+		int num = m_NavigationBehaviour.Entities.IndexOf(m_NavigationBehaviour.Focus.Value);
 		m_NavigationBehaviour.Clear();
 		if ((bool)m_MomentumConsoleView)
 		{
-			List<IConsoleNavigationEntity> desperateMeasureSlots = m_MomentumConsoleView.GetDesperateMeasureSlots();
-			List<IConsoleNavigationEntity> heroicActSlots = m_MomentumConsoleView.GetHeroicActSlots();
-			List<IConsoleNavigationEntity> list2 = new List<IConsoleNavigationEntity>();
-			List<IConsoleNavigationEntity> list3 = new List<IConsoleNavigationEntity>();
-			for (int j = 0; j < desperateMeasureSlots.Count; j++)
+			foreach (List<IConsoleNavigationEntity> item in m_MomentumConsoleView.GetSlotRowsTopToBottom())
 			{
-				((j <= 1) ? list2 : list3).Add(desperateMeasureSlots[j]);
+				m_NavigationBehaviour.AddRow(item);
 			}
-			for (int k = 0; k < heroicActSlots.Count; k++)
-			{
-				((k <= 1) ? list2 : list3).Add(heroicActSlots[k]);
-			}
-			if (!list3.Empty())
-			{
-				m_NavigationBehaviour.AddRow(list3);
-			}
-			m_NavigationBehaviour.AddRow(list2);
 			m_NavigationBehaviour.AddRow(new IConsoleNavigationEntity[2] { m_VeilThicknessConsoleView, m_MomentumConsoleView });
 		}
 		List<IConsoleNavigationEntity> consoleEntities = m_Row.GetConsoleEntities();
@@ -283,7 +321,7 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 			m_NavigationBehaviour.AddRow(navigationEntities);
 			if (num != -1)
 			{
-				m_NavigationBehaviour.FocusOnEntityManual(m_NavigationBehaviour.Entities.ElementAt(num));
+				m_NavigationBehaviour.FocusOnEntityManual(m_NavigationBehaviour.Entities.ElementAtOrDefault(num) ?? m_Row.GetFirstValidEntity());
 			}
 			else if (base.ViewModel.IsActive.Value)
 			{
@@ -494,8 +532,7 @@ public class SurfaceActionBarPartAbilitiesConsoleView : SurfaceActionBarPartAbil
 	{
 		if (!active)
 		{
-			(from s in m_Row.GetSlots()
-				select s as SurfaceActionBarSlotAbilityConsoleView).ForEach(delegate(SurfaceActionBarSlotAbilityConsoleView slot)
+			m_Row.GetSlots()?.Select((IWidgetView s) => s as SurfaceActionBarSlotAbilityConsoleView).ForEach(delegate(SurfaceActionBarSlotAbilityConsoleView slot)
 			{
 				slot.SetSelectionActiveState(isActive: false);
 			});

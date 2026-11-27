@@ -8,7 +8,7 @@ namespace Kingmaker.UnitLogic.Groups;
 
 internal static class UnitGroupAttackFactionsValidator
 {
-	[Cheat(Name = "validate_unit_groups")]
+	[Cheat(Name = "validate_unit_groups", Description = "Validates and logs all unit groups for consistency.", Category = "Debug")]
 	public static void Validate()
 	{
 		foreach (UnitGroup unitGroup in Game.Instance.UnitGroups)

@@ -54,6 +54,16 @@ public static class NodeLinksExtensions
 		return false;
 	}
 
+	public static bool AreConnectedOnlyByLink(Vector3 from, Vector2 to, out GraphNode fromNode, out GraphNode toNode, out INodeLink link)
+	{
+		if (!AreConnected(from, to, out fromNode, out toNode, out link) || link == null)
+		{
+			return false;
+		}
+		int direction = CustomGraphHelper.GuessDirection(toNode.Vector3Position - fromNode.Vector3Position);
+		return ((CustomGridNodeBase)fromNode).GetNeighbourAlongDirection(direction) != toNode;
+	}
+
 	public static bool IsNodeLinked(this GraphNode node)
 	{
 		if (node is CustomGridNodeBase { connections: var connections })

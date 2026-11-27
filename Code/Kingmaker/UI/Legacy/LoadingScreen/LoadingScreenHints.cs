@@ -7,6 +7,7 @@ using Kingmaker.Localization;
 using Kingmaker.Networking;
 using Kingmaker.Settings;
 using Kingmaker.Stores;
+using Kingmaker.Utility;
 using Kingmaker.Utility.StatefulRandom;
 using UnityEngine;
 
@@ -159,6 +160,11 @@ public class LoadingScreenHints : StringsContainer
 		{
 			hint.AddRange(HintsCoop.FilledGlobalHints);
 			hint.AddRange(Game.Instance.IsControllerMouse ? HintsCoop.FilledPCHints : HintsCoop.FilledConsoleHints);
+		}
+		if (ApplicationHelper.IsRunningOnAnySwitch)
+		{
+			hint.Remove(hint.Find((LocalizedString h) => h.Text.Contains("ALT+B")));
+			hint.AddRange(Hints.ConsoleHints);
 		}
 		m_Index = random.Range(0, hint.Count);
 		m_FinalHint = hint[m_Index];

@@ -1,8 +1,8 @@
 using System;
 using Kingmaker.Code.UI.MVVM.VM.MessageBox;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.Globalmap.Blueprints.Exploration;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.UI.Common;
 using StateHasher.Core;
 using UnityEngine;
@@ -24,7 +24,7 @@ public class PointOfInterestColonyTrait : BasePointOfInterest, IHashable
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		base.Interact(entity);
 		UIUtility.ShowMessageBox(Blueprint.Name + " \n\n " + Blueprint.Description, DialogMessageBoxBase.BoxType.Message, delegate

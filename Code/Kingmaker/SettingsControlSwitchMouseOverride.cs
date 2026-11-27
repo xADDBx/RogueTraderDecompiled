@@ -19,4 +19,10 @@ public class SettingsControlSwitchMouseOverride : MonoBehaviour
 
 	[SerializeField]
 	public ConsoleHint RightStickButtonHint;
+
+	[SerializeField]
+	public ConsoleHint DeclineSkipCutseneHint;
+
+	[SerializeField]
+	public ConsoleHint LeftStickHint;
 }

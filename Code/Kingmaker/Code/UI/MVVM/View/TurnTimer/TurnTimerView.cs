@@ -54,6 +54,7 @@ public class TurnTimerView : ViewBase<TurnTimerVM>
 				OnHide();
 			}
 		}));
+		AddDisposable(base.ViewModel.SecondChanged.Subscribe(OnSecondChanged));
 	}
 
 	protected override void DestroyViewImplementation()
@@ -62,12 +63,17 @@ public class TurnTimerView : ViewBase<TurnTimerVM>
 
 	protected virtual void OnShow()
 	{
-		UISounds.Instance.Sounds.EtudeCounterSound.EtudeCounterShow.Play();
+		UISounds.Instance.PlayTurnTimerShow();
 	}
 
 	protected virtual void OnHide()
 	{
-		UISounds.Instance.Sounds.EtudeCounterSound.EtudeCounterHide.Play();
+		UISounds.Instance.PlayTurnTimerHide();
+	}
+
+	protected virtual void OnSecondChanged(int secondsLeft)
+	{
+		UISounds.Instance.PlayTurnTimerTick(secondsLeft);
 	}
 
 	protected void TweenTimeoutReset()

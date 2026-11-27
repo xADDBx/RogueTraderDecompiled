@@ -1,12 +1,14 @@
 using System;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Designers;
+using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic.Mechanics.Blueprints;
 using Kingmaker.UnitLogic.Parts;
+using UnityEngine;
 
 namespace Kingmaker.UnitLogic.Mechanics.Actions;
 
@@ -14,6 +16,9 @@ namespace Kingmaker.UnitLogic.Mechanics.Actions;
 public class ContextActionKill : ContextAction
 {
 	public UnitDismemberType Dismember;
+
+	[Tooltip("Combat camera does not pan to this death.")]
+	public bool DisableCameraFollow;
 
 	protected override void RunAction()
 	{
@@ -34,6 +39,10 @@ public class ContextActionKill : ContextAction
 			}, isCheckRuntime: true);
 			partLifeState.MarkedForDeath = true;
 			partLifeState.ForceDismember = Dismember;
+			if (DisableCameraFollow)
+			{
+				partLifeState.Owner.GetOrCreate<Kill.DisableCameraFollowUnitPart>();
+			}
 		}
 	}
 

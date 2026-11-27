@@ -158,7 +158,7 @@ public class DestructionPart : ViewBasedPart<DestructionSettings>, IHashable
 		{
 			if (units.Count <= 1 || !unit.IsPet)
 			{
-				int num2 = unit.Stats.GetStat(StatType.SkillAthletics);
+				int num2 = unit.Stats.GetStatRaw(StatType.SkillAthletics);
 				if (unit.State.CanAct && unit.State.CanMove && (baseUnitEntity == null || num2 > num))
 				{
 					baseUnitEntity = unit;

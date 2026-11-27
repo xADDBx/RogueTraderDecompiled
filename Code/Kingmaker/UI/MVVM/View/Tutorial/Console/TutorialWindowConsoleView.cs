@@ -11,6 +11,7 @@ using Owlcat.Runtime.UI.ConsoleTools.HintTool;
 using Owlcat.Runtime.UI.ConsoleTools.NavigationTool;
 using Owlcat.Runtime.UI.ConsoleTools.NavigationTool.TMPLinkNavigation;
 using Owlcat.Runtime.UI.Controls.Button;
+using Owlcat.Runtime.UI.Tooltips;
 using Owlcat.Runtime.UniRx;
 using Rewired;
 using UniRx;
@@ -69,6 +70,11 @@ public abstract class TutorialWindowConsoleView<TViewModel> : TutorialWindowBase
 
 	protected abstract void Focus();
 
+	protected TooltipBaseTemplate GetLinkTooltipTemplate(string key)
+	{
+		return TooltipHelper.GetLinkTooltipTemplate(key, base.ViewModel?.FormulaUnit, previewFormulas: true);
+	}
+
 	protected virtual void GoToEncyclopedia()
 	{
 		CloseGlossary();
@@ -97,10 +103,10 @@ public abstract class TutorialWindowConsoleView<TViewModel> : TutorialWindowBase
 		NavigationBehaviour.Clear();
 		List<IFloatConsoleNavigationEntity> list = new List<IFloatConsoleNavigationEntity>();
 		List<IFloatConsoleNavigationEntity> list2 = new List<IFloatConsoleNavigationEntity>();
-		list = TMPLinkNavigationGenerator.GenerateEntityList(m_TutorialText, m_FirstGlossaryFocus, m_SecondGlossaryFocus, null, OnFocusLink, TooltipHelper.GetLinkTooltipTemplate);
+		list = TMPLinkNavigationGenerator.GenerateEntityList(m_TutorialText, m_FirstGlossaryFocus, m_SecondGlossaryFocus, null, OnFocusLink, GetLinkTooltipTemplate);
 		if (m_SolutionText.text != null)
 		{
-			list2 = TMPLinkNavigationGenerator.GenerateEntityList(m_SolutionText, m_FirstGlossaryFocus, m_SecondGlossaryFocus, null, OnFocusLink, TooltipHelper.GetLinkTooltipTemplate);
+			list2 = TMPLinkNavigationGenerator.GenerateEntityList(m_SolutionText, m_FirstGlossaryFocus, m_SecondGlossaryFocus, null, OnFocusLink, GetLinkTooltipTemplate);
 		}
 		m_FirstEnt = list.FirstOrDefault();
 		foreach (IFloatConsoleNavigationEntity item in list)

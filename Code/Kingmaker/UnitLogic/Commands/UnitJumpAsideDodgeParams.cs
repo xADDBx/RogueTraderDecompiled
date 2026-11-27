@@ -35,7 +35,7 @@ public sealed class UnitJumpAsideDodgeParams : UnitCommandParams<UnitJumpAsideDo
 		}
 	}
 
-	[Cheat(Name = "Jump_Aside_Dodge_Speed")]
+	[Cheat(Name = "Jump_Aside_Dodge_Speed", Description = "Speed of the jump-aside dodge movement (default 2).", Category = "Debug")]
 	[MemoryPackIgnore]
 	public static float Speed { get; set; }
 

@@ -9,6 +9,7 @@ using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
 using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Levelup.Selections;
 using Owlcat.Runtime.Core.Utility;
+using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Selectable;
 using Owlcat.Runtime.UI.Tooltips;
 using TMPro;
@@ -84,6 +85,30 @@ public class TooltipBrickIconPatternView : TooltipBaseBrickView<TooltipBrickIcon
 	[SerializeField]
 	private GameObject m_AbilityValuesBlock;
 
+	[Header("Psyker Schools")]
+	[SerializeField]
+	private GameObject m_PsykerSchoolBlock;
+
+	[SerializeField]
+	private Image m_PsykerSchoolIcon;
+
+	[SerializeField]
+	private TextMeshProUGUI m_PsykerSchoolText;
+
+	[SerializeField]
+	protected OwlcatMultiButton m_PsykerBlockSelectableTooltipTarget;
+
+	[Header("Insanity")]
+	[SerializeField]
+	private GameObject m_InsanityBlock;
+
+	[SerializeField]
+	private TextMeshProUGUI m_InsanityText;
+
+	[Tooltip("Wraps the psyker school and insanity blocks; hidden when both of them are hidden")]
+	[SerializeField]
+	private GameObject m_AdditionalInfoBlock;
+
 	private readonly Dictionary<TextMeshProUGUI, TextFieldParams> m_DefaultParams = new Dictionary<TextMeshProUGUI, TextFieldParams>();
 
 	private Color32? m_DefaultFrameColor;
@@ -117,6 +142,32 @@ public class TooltipBrickIconPatternView : TooltipBaseBrickView<TooltipBrickIcon
 			AddDisposable(m_SkillIcon.SetTooltip(base.ViewModel.Tooltip));
 		}
 		SetTextSize();
+		bool flag2 = false;
+		bool flag3 = false;
+		if (m_PsykerSchoolBlock != null && m_PsykerSchoolIcon != null && m_PsykerSchoolText != null)
+		{
+			flag2 = base.ViewModel.PsykerSchoolIcon != null || !base.ViewModel.PsykerSchoolText.IsNullOrEmpty();
+			m_PsykerSchoolBlock.SetActive(flag2);
+			m_PsykerSchoolIcon.sprite = base.ViewModel.PsykerSchoolIcon;
+			m_PsykerSchoolText.text = base.ViewModel.PsykerSchoolText;
+			if (base.ViewModel.PsykerSchoolFeature != null)
+			{
+				AddDisposable(m_PsykerBlockSelectableTooltipTarget.SetTooltip(new TooltipTemplateFeature(base.ViewModel.PsykerSchoolFeature)));
+			}
+		}
+		if (m_InsanityBlock != null)
+		{
+			flag3 = !base.ViewModel.InsanityText.IsNullOrEmpty();
+			m_InsanityBlock.SetActive(flag3);
+			if (m_InsanityText != null)
+			{
+				m_InsanityText.text = base.ViewModel.InsanityText;
+			}
+		}
+		if (m_AdditionalInfoBlock != null)
+		{
+			m_AdditionalInfoBlock.SetActive(flag2 || flag3);
+		}
 		if (!(m_AbilityValuesBlock == null) && !(m_AbilityPropertyNameText == null) && !(m_AbilityValueText == null))
 		{
 			m_AbilityValuesBlock.SetActive(!base.ViewModel.AbilityPropertyName.IsNullOrEmpty());

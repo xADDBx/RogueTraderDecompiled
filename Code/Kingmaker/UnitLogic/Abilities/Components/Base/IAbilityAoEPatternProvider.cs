@@ -20,6 +20,14 @@ public interface IAbilityAoEPatternProvider
 
 	bool ExcludeUnwalkable { get; }
 
+	bool IsIgnorePreviewLos => false;
+
+	bool ClipToAbilityRange => false;
+
+	bool ExcludeCaster => false;
+
+	bool IncludesDestructiblesInPattern => true;
+
 	TargetType Targets { get; }
 
 	[CanBeNull]

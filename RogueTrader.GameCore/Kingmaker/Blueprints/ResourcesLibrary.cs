@@ -393,6 +393,22 @@ public static class ResourcesLibrary
 		}
 	}
 
+	public static bool TryUnloadUnrequestedResource(string assetId)
+	{
+		if (s_Preloading || string.IsNullOrEmpty(assetId))
+		{
+			return false;
+		}
+		LoadedResource loadedResource = s_LoadedResources.Get(assetId);
+		if (loadedResource == null || loadedResource.RequestCounter > 0 || loadedResource.HandleCounter > 0 || IsPooledResource(loadedResource.Resource))
+		{
+			return false;
+		}
+		loadedResource.Unload();
+		s_LoadedResources.Remove(assetId);
+		return true;
+	}
+
 	public static void CleanupLoadedCache(CleanupMode mode = CleanupMode.UnloadAndCleanRequests)
 	{
 		if (s_Preloading)

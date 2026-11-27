@@ -1,7 +1,9 @@
 using System;
+using JetBrains.Annotations;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.SpaceCombat.StarshipLogic.Parts;
+using Kingmaker.UnitLogic.Parts;
 using Pathfinding;
 using UnityEngine;
 
@@ -17,6 +19,8 @@ public class WarhammerSingleNodeBlocker
 	private Vector3 m_LastDirection;
 
 	public AbstractUnitEntity OwnerUnit => m_Owner as AbstractUnitEntity;
+
+	public GraphNode AnchorNode => m_LastBlocked;
 
 	public NodeList BlockedNodes
 	{
@@ -100,5 +104,10 @@ public class WarhammerSingleNodeBlocker
 	public bool IsSameUnit(WarhammerSingleNodeBlocker blocker)
 	{
 		return blocker.OwnerUnit == OwnerUnit;
+	}
+
+	public bool CanBePassedBy([CanBeNull] WarhammerSingleNodeBlocker moving)
+	{
+		return moving?.OwnerUnit.CanPassThroughUnit(OwnerUnit) ?? false;
 	}
 }

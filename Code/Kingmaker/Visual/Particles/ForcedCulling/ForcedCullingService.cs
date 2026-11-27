@@ -75,7 +75,7 @@ public class ForcedCullingService : RegisteredObjectBase, IService, IUpdatable, 
 
 	public ServiceLifetimeType Lifetime => ServiceLifetimeType.Game;
 
-	[Cheat(Name = "forced_culling_disabled")]
+	[Cheat(Name = "forced_culling_disabled", Description = "Toggles disabling the forced-culling service.", Category = "Debug")]
 	public static bool CheatDisabled
 	{
 		get

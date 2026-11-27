@@ -34,6 +34,8 @@ public class PartMovable : EntityPart, IHashable
 		public bool HasRotation;
 
 		public bool HasMotion;
+
+		public Vector3 Shift;
 	}
 
 	private readonly PerFrameVar<float> m_MemoizedSpeed = new PerFrameVar<float>();
@@ -56,7 +58,9 @@ public class PartMovable : EntityPart, IHashable
 
 	public ModifiableValueSpeed Speed => StatsContainer.GetStat<ModifiableValueSpeed>(StatType.Speed);
 
-	public bool HasMotionThisSimulationTick => (base.Owner.Position - PreviousPosition).sqrMagnitude > 1E-05f;
+	public bool HasMotionThisSimulationTick => ShiftThisSimulationTick.sqrMagnitude > 1E-05f;
+
+	public Vector3 ShiftThisSimulationTick => base.Owner.Position - PreviousPosition;
 
 	public PreviousSimulationTickInfo PreviousSimulationTick { get; set; }
 
@@ -98,6 +102,12 @@ public class PartMovable : EntityPart, IHashable
 
 	public float SlowMoSpeedMod { get; set; } = 1f;
 
+
+	public bool TryGetLastShift(out Vector3 shift)
+	{
+		shift = (HasMotionThisSimulationTick ? ShiftThisSimulationTick : PreviousSimulationTick.Shift);
+		return shift.sqrMagnitude > 1E-05f;
+	}
 
 	protected override void OnAttach()
 	{

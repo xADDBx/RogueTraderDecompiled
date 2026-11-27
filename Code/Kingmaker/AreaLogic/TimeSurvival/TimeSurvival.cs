@@ -94,6 +94,8 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 
 	private bool m_OutOfCombat;
 
+	private int m_LastEmptyRoundsAdvanceGameRound = -1;
+
 	public BlueprintBuff StartingBuff => m_StartingBuff?.Get();
 
 	public int RoundsLeft { get; private set; }
@@ -136,6 +138,7 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 		m_FirstUnitTurnInterrupted = false;
 		m_UnitsSpawnedThisRound.Clear();
 		m_LastUnitSpawnedIndex = 0;
+		m_SpawningStage = false;
 		SavableData savableData = RequestSavableData<SavableData>();
 		if (!savableData.IsEnded)
 		{
@@ -144,11 +147,69 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 			{
 				FinishCombat(savableData);
 			}
-			if (!CheckEnemiesAlive() && CurrentRound > m_FinalWaveRound)
+			else
 			{
-				FinishCombat(savableData);
+				AdvanceThroughEmptyRounds(savableData);
 			}
 		}
+	}
+
+	private void AdvanceThroughEmptyRounds(SavableData data)
+	{
+		if (CheckEnemiesAlive())
+		{
+			return;
+		}
+		if (!UnlimitedTime)
+		{
+			int gameRound = Game.Instance.TurnController.GameRound;
+			if (m_LastEmptyRoundsAdvanceGameRound != gameRound)
+			{
+				m_LastEmptyRoundsAdvanceGameRound = gameRound;
+				WindThroughGapRounds(data);
+			}
+		}
+		if (IsScheduleSpent())
+		{
+			FinishCombat(data);
+		}
+	}
+
+	private void WindThroughGapRounds(SavableData data)
+	{
+		while (RoundsLeft > 0 && CurrentRound <= m_FinalWaveRound && !HasScheduledWave(CurrentRound))
+		{
+			IncrementRound(data);
+		}
+	}
+
+	private bool IsScheduleSpent()
+	{
+		if (RoundsLeft > 0)
+		{
+			return CurrentRound > m_FinalWaveRound;
+		}
+		return true;
+	}
+
+	private static bool IsScheduledFor(SpawnData data, int round)
+	{
+		if (data.RoundFrom <= round)
+		{
+			return round <= data.RoundTo;
+		}
+		return false;
+	}
+
+	private bool HasScheduledWave(int round)
+	{
+		int num = round - 1;
+		int num2 = Math.Max(1, RoundsPerSpawn);
+		if (num != 0 && num % num2 == 0)
+		{
+			return spawnData.Any((SpawnData x) => IsScheduledFor(x, round));
+		}
+		return false;
 	}
 
 	private void IncrementRound(SavableData data)
@@ -174,36 +235,50 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 			return;
 		}
 		m_FirstUnitTurnInterrupted = true;
-		SavableData data = RequestSavableData<SavableData>();
-		if (data.IsEnded)
+		SavableData savableData = null;
+		int count = m_UnitsSpawnedThisRound.Count;
+		try
 		{
-			return;
-		}
-		if (!CheckEnemiesAlive())
-		{
-			while (!CanSpawnThisRound())
+			savableData = RequestSavableData<SavableData>();
+			if (savableData.IsEnded)
 			{
-				IncrementRound(data);
+				return;
 			}
-		}
-		if (CanSpawnThisRound())
-		{
-			Vector3 spawnShift = (SpawnersShouldFollow ? ((PlayerPosition - data.PreviousPlayerPosition) * 0.75f) : Vector3.zero);
-			SpawnUnits(spawnShift);
-			InterruptTurnWithNewEnemy();
-		}
-		if (SpawnersShouldFollow && data.RoundsSurvived > 0)
-		{
-			MoveSpawners(PlayerPosition, data.PreviousPlayerPosition);
-		}
-		data.PreviousPlayerPosition = PlayerPosition;
-		bool CanSpawnThisRound()
-		{
-			if (data.RoundsSurvived != 0)
+			AdvanceThroughEmptyRounds(savableData);
+			if (savableData.IsEnded)
 			{
-				return data.RoundsSurvived % RoundsPerSpawn == 0;
+				return;
 			}
-			return false;
+			if (HasScheduledWave(CurrentRound))
+			{
+				Vector3 spawnShift = (SpawnersShouldFollow ? ((PlayerPosition - savableData.PreviousPlayerPosition) * 0.75f) : Vector3.zero);
+				if (SpawnUnits(spawnShift) > 0)
+				{
+					InterruptTurnWithNewEnemy();
+				}
+				else if (!UnlimitedTime && !CheckEnemiesAlive())
+				{
+					IncrementRound(savableData);
+					WindThroughGapRounds(savableData);
+					if (IsScheduleSpent())
+					{
+						FinishCombat(savableData);
+						return;
+					}
+				}
+			}
+			if (SpawnersShouldFollow && savableData.RoundsSurvived > 0)
+			{
+				MoveSpawners(PlayerPosition, savableData.PreviousPlayerPosition);
+			}
+			savableData.PreviousPlayerPosition = PlayerPosition;
+		}
+		finally
+		{
+			if (!isTurnBased && !UnlimitedTime && (savableData == null || !savableData.IsEnded) && m_UnitsSpawnedThisRound.Count == count && !CheckEnemiesAlive())
+			{
+				m_FirstUnitTurnInterrupted = false;
+			}
 		}
 	}
 
@@ -264,18 +339,20 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 
 	private List<SpawnData> ActiveSpawnData(IEnumerable<SpawnData> data, int currentRound)
 	{
-		return data.Where((SpawnData x) => x.RoundFrom <= currentRound && currentRound <= x.RoundTo).ToList();
+		return data.Where((SpawnData x) => IsScheduledFor(x, currentRound)).ToList();
 	}
 
-	private void SpawnUnits(Vector3 spawnShift)
+	private int SpawnUnits(Vector3 spawnShift)
 	{
 		m_SpawningStage = true;
-		foreach (SpawnData item in ActiveSpawnData(spawnData, CurrentRound))
+		List<SpawnData> list = ActiveSpawnData(spawnData, CurrentRound);
+		int num = 0;
+		foreach (SpawnData item in list)
 		{
 			List<BlueprintUnit> unitsList = item.UnitsList;
 			if (item.SpawnersList == null || item.SpawnersList.SpawnersPool.Count <= 0 || unitsList == null || unitsList.Count <= 0)
 			{
-				break;
+				continue;
 			}
 			HashSet<GraphNode> hashSet = new HashSet<GraphNode>();
 			using (PathDisposable<ShipPath> pathDisposable = Game.Instance.Player.PlayerShip?.Navigation.FindReachableTiles_Blocking(true))
@@ -284,33 +361,34 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 				hashSet.AddRange(path.Result.Keys);
 			}
 			NavGraph graph = hashSet.First().Graph;
-			List<EntityViewBase> list = new List<EntityViewBase>();
+			List<EntityViewBase> list2 = new List<EntityViewBase>();
 			foreach (EntityReference item2 in item.SpawnersList.SpawnersPool)
 			{
 				IEntityViewBase entityViewBase = item2.FindView();
 				if (entityViewBase != null)
 				{
-					list.Add((EntityViewBase)entityViewBase);
+					list2.Add((EntityViewBase)entityViewBase);
 				}
 			}
-			int num = 0;
-			int count = list.Count;
+			int num2 = 0;
+			int count = list2.Count;
 			for (int i = 0; i < count; i++)
 			{
-				if (num >= item.SpawnAttempts)
+				if (num2 >= item.SpawnAttempts)
 				{
 					break;
 				}
-				int index = PFStatefulRandom.SpaceCombat.Range(0, list.Count);
+				int index = PFStatefulRandom.SpaceCombat.Range(0, list2.Count);
 				int index2 = PFStatefulRandom.SpaceCombat.Range(0, unitsList.Count);
 				BlueprintUnit blueprintUnit = unitsList[index2];
-				Transform viewTransform = list[index].ViewTransform;
+				Transform viewTransform = list2[index].ViewTransform;
 				Vector3 position = viewTransform.position + spawnShift;
 				GraphNode node = graph.GetNearest(position).node;
-				list.RemoveAt(index);
+				list2.RemoveAt(index);
 				if (CanStandHere(node, SizePathfindingHelper.GetRectForSize(blueprintUnit.Size)))
 				{
 					BaseUnitEntity baseUnitEntity = Game.Instance.EntitySpawner.SpawnUnit(blueprintUnit, viewTransform.position + spawnShift, viewTransform.rotation, Game.Instance.State.LoadedAreaState.MainState);
+					num2++;
 					num++;
 					m_UnitsSpawnedThisRound.Add(baseUnitEntity);
 					if (StartingBuff != null)
@@ -321,6 +399,7 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 				}
 			}
 		}
+		return num;
 	}
 
 	private bool CanStandHere(GraphNode centerNode, IntRect sizeRect)
@@ -329,7 +408,7 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 		bool result = true;
 		foreach (CustomGridNodeBase item in nodes)
 		{
-			if (item == null || !item.Walkable || WarhammerBlockManager.Instance.NodeContainsAny(item) || !UnitHelper.IsNodeConnected(item, nodes))
+			if (item == null || !item.Walkable || WarhammerBlockManager.Instance.NodeContainsAny(item) || !UnitHelper.IsNodeConnected(item, in nodes))
 			{
 				result = false;
 				break;
@@ -385,6 +464,12 @@ public class TimeSurvival : EntityFactComponentDelegate, IRoundStartHandler, ISu
 		SavableData savableData = RequestSavableData<SavableData>();
 		RoundsLeft = RoundsToSurvive - savableData.RoundsSurvived;
 		CurrentRound = savableData.RoundsSurvived + 1;
+		m_FirstUnitTurnInterrupted = false;
+		m_OutOfCombat = false;
+		m_LastEmptyRoundsAdvanceGameRound = -1;
+		m_SpawningStage = false;
+		m_UnitsSpawnedThisRound.Clear();
+		m_LastUnitSpawnedIndex = 0;
 		m_FinalWaveRound = -1;
 		foreach (SpawnData spawnDatum in spawnData)
 		{

@@ -23,13 +23,13 @@ public class GameOverController : IControllerTick, IController
 		Player.GameOverReasonType? gameOverReasonType = null;
 		int num;
 		int num2;
-		if (!(Game.Instance.CurrentMode == GameModeType.SpaceCombat) && !(Game.Instance.CurrentMode == GameModeType.StarSystem))
+		if (!(Game.Instance.CurrentMode == GameModeType.SpaceCombat) && !(Game.Instance.CurrentMode == GameModeType.StarSystem) && !(Game.Instance.CurrentMode == GameModeType.GlobalMap))
 		{
-			num = ((Game.Instance.CurrentMode == GameModeType.GlobalMap) ? 1 : 0);
+			num = ((Game.Instance.CurrentMode == GameModeType.ProcessionalMap) ? 1 : 0);
 			if (num == 0)
 			{
 				num2 = (Game.Instance.Player.Party.All((BaseUnitEntity u) => !u.LifeState.IsConscious) ? 1 : 0);
-				goto IL_008c;
+				goto IL_00a2;
 			}
 		}
 		else
@@ -37,8 +37,8 @@ public class GameOverController : IControllerTick, IController
 			num = 1;
 		}
 		num2 = 0;
-		goto IL_008c;
-		IL_008c:
+		goto IL_00a2;
+		IL_00a2:
 		bool flag = (byte)num2 != 0;
 		bool flag2 = num != 0 && Game.Instance.Player.AllStarships.Where(delegate(BaseUnitEntity x)
 		{

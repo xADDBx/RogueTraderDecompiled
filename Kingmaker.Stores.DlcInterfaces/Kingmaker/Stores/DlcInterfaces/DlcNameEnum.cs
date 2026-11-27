@@ -5,5 +5,6 @@ public enum DlcNameEnum
 	None,
 	DLC1VoidShadows,
 	DLC2LexImperialis,
-	DLC3TheInfiniteMuseion
+	DLC3TheInfiniteMuseion,
+	DLC4
 }

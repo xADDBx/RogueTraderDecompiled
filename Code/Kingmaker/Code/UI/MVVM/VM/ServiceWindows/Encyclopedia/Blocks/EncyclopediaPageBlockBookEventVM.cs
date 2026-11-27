@@ -31,6 +31,6 @@ public class EncyclopediaPageBlockBookEventVM : EncyclopediaPageBlockVM
 			}
 			return string.Empty;
 		}
-		return blueprintCue.Text;
+		return blueprintCue.DisplayText;
 	}
 }

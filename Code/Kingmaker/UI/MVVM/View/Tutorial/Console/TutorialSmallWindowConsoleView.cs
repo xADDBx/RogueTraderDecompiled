@@ -184,7 +184,7 @@ public class TutorialSmallWindowConsoleView : TutorialWindowConsoleView<Tutorial
 	{
 		if (IsGlossaryMode.Value)
 		{
-			m_FirstGlossaryFocus.ShowTooltip(TooltipHelper.GetLinkTooltipTemplate(LinkKey), new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: false, isEncyclopedia: false, m_TooltipPlace), null, NavigationBehaviour);
+			m_FirstGlossaryFocus.ShowTooltip(GetLinkTooltipTemplate(LinkKey), new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: false, isEncyclopedia: false, m_TooltipPlace), null, NavigationBehaviour);
 		}
 	}
 

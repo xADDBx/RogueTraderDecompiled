@@ -1,7 +1,6 @@
 using System;
 using DG.Tweening;
 using Kingmaker.UI.Common.Animations;
-using Kingmaker.UI.Sound;
 using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UniRx;
 using Rewired;
@@ -79,7 +78,6 @@ public class TurnTimerConsoleView : TurnTimerView
 			m_FiveSecsFadeContainer.alpha = 1f;
 			base.gameObject.SetActive(value: true);
 			m_FadeAnimator.AppearAnimation();
-			UISounds.Instance.Sounds.GreenMessageLine.GreenMessageLineShow.Play();
 		}
 		TweenTimeoutReset();
 	}
@@ -100,7 +98,6 @@ public class TurnTimerConsoleView : TurnTimerView
 					m_FadeAnimator.gameObject.SetActive(value: false);
 				}
 			}, m_FadeAnimator.DisappearAnimationTime + 0.1f);
-			UISounds.Instance.Sounds.GreenMessageLine.GreenMessageLineHide.Play();
 		}
 		TweenTimeoutReset();
 	}

@@ -41,7 +41,7 @@ public class BuffAbilityRollsBonus : UnitFactComponentDelegate, IInitiatorRulebo
 	public void OnEventAboutToTrigger(RulePerformSkillCheck evt)
 	{
 		int value = Multiplier.Calculate(base.Context) * Value;
-		if (!(base.Owner.Stats.GetStat(evt.StatType) is ModifiableValueAttributeStat modifiableValueAttributeStat))
+		if (!(base.Owner.Stats.GetStatRaw(evt.StatType) is ModifiableValueAttributeStat modifiableValueAttributeStat))
 		{
 			return;
 		}

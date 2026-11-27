@@ -2,6 +2,7 @@ using System;
 using Kingmaker.Localization;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.Utility.GameConst;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 
 namespace Kingmaker.Blueprints.Root.Strings;
 
@@ -32,6 +33,9 @@ public class UICombatTexts
 
 	public LocalizedString Cover;
 
+	[InfoBox("Floating combat text over a character who has just redirected an incoming attack into somebody else. A short word that has to read at a glance.")]
+	public LocalizedString Redirected;
+
 	public LocalizedString HPUninjured;
 
 	public LocalizedString HPBarelyInjured;
@@ -54,6 +58,7 @@ public class UICombatTexts
 			AttackResult.Dodge => Dodge, 
 			AttackResult.CoverHit => Cover, 
 			AttackResult.Miss => Miss, 
+			AttackResult.Redirected => Redirected, 
 			_ => Avoid, 
 		};
 	}

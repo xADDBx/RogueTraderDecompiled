@@ -17,6 +17,8 @@ namespace Kingmaker.Code.UI.MVVM.View.Overtips.Unit.UnitOvertipParts;
 
 public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 {
+	private const string HiddenHealthText = "???";
+
 	[SerializeField]
 	private RectTransform m_RectTransform;
 
@@ -84,7 +86,7 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 			{
 				return true;
 			}
-			if (!base.ViewModel.UnitState.IsTBM.Value)
+			if (!base.ViewModel.UnitState.IsInCombat.Value)
 			{
 				return false;
 			}
@@ -92,7 +94,11 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 			{
 				return true;
 			}
-			return base.ViewModel.UnitState.IsMouseOverUnit.Value;
+			if (!base.ViewModel.UnitState.IsMouseOverUnit.Value && !base.ViewModel.UnitState.ForceHotKeyPressed.Value)
+			{
+				return base.ViewModel.UnitState.IsAoETarget.Value;
+			}
+			return true;
 		}
 	}
 
@@ -147,9 +153,9 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 		{
 			m_MaxDamageSlider.SetRange(base.ViewModel.HitPointTotalLeft.Value - value, base.ViewModel.HitPointTotalLeft.Value, blink: true);
 		}));
-		AddDisposable(base.ViewModel.HitPointTotalLeft.Subscribe(delegate(int value)
+		AddDisposable(base.ViewModel.HitPointTotalLeft.CombineLatest(base.ViewModel.IsHealthHidden, (int leftHp, bool isHidden) => (!isHidden) ? leftHp.ToString() : "???").Subscribe(delegate(string text)
 		{
-			m_HealthLabel.text = (base.ViewModel.HideRealHealthInUI ? "???" : value.ToString());
+			m_HealthLabel.text = text;
 		}));
 		AddDisposable(base.ViewModel.CanDie.Subscribe(delegate(bool value)
 		{
@@ -160,7 +166,11 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 		{
 			DoVisibility();
 		}));
-		AddDisposable(base.ViewModel.HitPointTemporary.CombineLatest(base.ViewModel.HitPointTotalLeft, base.ViewModel.HitPointTotalMax, (int _, int _, int _) => true).ObserveLastValueOnLateUpdate().Subscribe(delegate
+		AddDisposable(base.ViewModel.UnitState.IsAoETarget.Subscribe(delegate
+		{
+			DoVisibility();
+		}));
+		AddDisposable(base.ViewModel.HitPointTemporary.CombineLatest(base.ViewModel.HitPointTotalLeft, base.ViewModel.HitPointTotalMax, base.ViewModel.IsHealthHidden, (int _, int _, int _, bool _) => true).ObserveLastValueOnLateUpdate().Subscribe(delegate
 		{
 			m_HPMaxHint.Value = GetHPMaxHint();
 			m_HPLeftHint.Value = GetHPLeftHint();
@@ -200,7 +210,7 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 
 	private string GetHPLeftHint()
 	{
-		if (base.ViewModel.HideRealHealthInUI)
+		if (base.ViewModel.IsHealthHidden.Value)
 		{
 			return "???";
 		}
@@ -213,7 +223,7 @@ public class OvertipUnitHealthBlockView : ViewBase<OvertipHealthBlockVM>
 
 	private string GetHPMaxHint()
 	{
-		if (base.ViewModel.HideRealHealthInUI)
+		if (base.ViewModel.IsHealthHidden.Value)
 		{
 			return "???";
 		}

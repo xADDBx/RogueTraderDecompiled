@@ -69,7 +69,7 @@ public class UnitFollowUnitController : BaseUnitController
 				}
 			}
 		}
-		if (!unit.IsInCombat && ShouldAct(unit, position))
+		if (!unit.IsInCombat && !unit.Commands.IsTraversingLink && ShouldAct(unit, position))
 		{
 			RunAction(unit, action, alwaysRun);
 		}
@@ -146,11 +146,11 @@ public class UnitFollowUnitController : BaseUnitController
 
 	private static void Move(AbstractUnitEntity unit, Vector3 targetPoint, float? orientation, bool canRun, Action<UnitCommandHandle> commandCallback = null)
 	{
-		PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, targetPoint, 0.1f, 1, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, targetPoint, 0.1f, 1, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{
-				PFLog.Pathfinding.Error($"An error path was returned. Ignoring. Unit {unit} will teleport to target point {targetPoint}");
+				PFLog.Pathfinding.Warning($"An error path was returned. Unit {unit} will teleport to target point {targetPoint}");
 				Teleport(unit, targetPoint, orientation);
 			}
 			else

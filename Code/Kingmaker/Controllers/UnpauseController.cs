@@ -1,9 +1,12 @@
 using Kingmaker.Controllers.Interfaces;
+using Kingmaker.Networking;
 
 namespace Kingmaker.Controllers;
 
 public class UnpauseController : IControllerEnable, IController, IControllerDisable, IControllerTick
 {
+	private const float InvertPauseTimeScale = 0.6f;
+
 	private bool m_WasPressed;
 
 	public TickType GetTickType()
@@ -18,7 +21,8 @@ public class UnpauseController : IControllerEnable, IController, IControllerDisa
 			m_WasPressed = Game.Instance.InvertPauseButtonPressed;
 			Game.Instance.IsPaused = !Game.Instance.InvertPauseButtonPressed;
 		}
-		Game.Instance.TimeController.PlayerTimeScale = (Game.Instance.InvertPauseButtonPressed ? 0.6f : 1f);
+		bool flag = Game.Instance.InvertPauseButtonPressed && !NetworkingManager.IsMultiplayer;
+		Game.Instance.TimeController.PlayerTimeScale = (flag ? 0.6f : 1f);
 	}
 
 	public void OnEnable()

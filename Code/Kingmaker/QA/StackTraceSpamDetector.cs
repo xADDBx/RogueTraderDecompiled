@@ -125,7 +125,7 @@ public static class StackTraceSpamDetector
 
 	private static readonly CountInTimeDetectionStrategy ExtremelyFastSpam = new CountInTimeDetectionStrategy("Extremely fast spam!", ReportingUtils.Severity.Critical, ReportingUtils.FixVersions.Current, 10, TimeSpan.FromMilliseconds(100.0));
 
-	private static readonly LongTermSpamDetectionStrategy LongTermFastSpam = new LongTermSpamDetectionStrategy("Fast long term spam!", ReportingUtils.Severity.Critical, ReportingUtils.FixVersions.Current, 40, TimeSpan.FromSeconds(1.0), 2);
+	private static readonly LongTermSpamDetectionStrategy LongTermFastSpam = new LongTermSpamDetectionStrategy("Fast long term spam!", ReportingUtils.Severity.Major, ReportingUtils.FixVersions.Current, 40, TimeSpan.FromSeconds(1.0), 2);
 
 	private static readonly LongTermSpamDetectionStrategy LongTermNormalSpam = new LongTermSpamDetectionStrategy("Long term spam! Put a bug on this, because there will be lags on consolas!", ReportingUtils.Severity.Normal, ReportingUtils.FixVersions.Current, 1, TimeSpan.FromSeconds(1.0), 3);
 
@@ -160,7 +160,7 @@ public static class StackTraceSpamDetector
 		s_SuppressStackTraceDetection = CommandLineArguments.Parse().Contains("-suppressStackTraceSpamDetection");
 	}
 
-	[Cheat(Name = "spam_stacktrace_detection")]
+	[Cheat(Name = "spam_stacktrace_detection", Description = "Sets the stack-trace spam-detector cooldown, in ms (frameSize/count args are validated but unused).", Category = "Debug")]
 	public static void StackTraceSpamDetectionEnable(int frameSize, int count = 5, int cooldown = 30000)
 	{
 		if (frameSize < 0)
@@ -182,7 +182,7 @@ public static class StackTraceSpamDetector
 		s_CooldownTime = TimeSpan.FromMilliseconds(cooldown);
 	}
 
-	[Cheat(Name = "debug_spam_cooldown")]
+	[Cheat(Name = "debug_spam_cooldown", Description = "Sets the spam-detector cooldown in ms; a value <=0 disables detection (infinite cooldown).", Category = "Debug")]
 	public static void StackTraceSpamDetectionEnable(int cooldownMs = 30000)
 	{
 		if (cooldownMs <= 0)
@@ -194,7 +194,7 @@ public static class StackTraceSpamDetector
 		s_CooldownTimer = s_CooldownTimer - s_CooldownTime + TimeSpan.FromMilliseconds(cooldownMs);
 	}
 
-	[Cheat(Name = "debug_spam_detection_fast")]
+	[Cheat(Name = "debug_spam_detection_fast", Description = "Tunes the 'extremely fast spam' detector (count within intervalMs).", Category = "Debug")]
 	public static void SpamDetectionConfigFast(int count, int intervalMs)
 	{
 		if (count <= 0)
@@ -208,7 +208,7 @@ public static class StackTraceSpamDetector
 		ExtremelyFastSpam.Set(count, intervalMs);
 	}
 
-	[Cheat(Name = "debug_spam_detection_longterm_fast")]
+	[Cheat(Name = "debug_spam_detection_longterm_fast", Description = "Tunes the 'long-term fast spam' detector (count per intervalMs over N repeats).", Category = "Debug")]
 	public static void SpamDetectionConfigLongTermFast(int count, int intervalMs, int times)
 	{
 		if (count <= 0)
@@ -226,7 +226,7 @@ public static class StackTraceSpamDetector
 		LongTermFastSpam.Set(count, intervalMs, times);
 	}
 
-	[Cheat(Name = "debug_spam_detection_longterm_normal")]
+	[Cheat(Name = "debug_spam_detection_longterm_normal", Description = "Tunes the 'long-term normal spam' detector (count per intervalMs over N repeats).", Category = "Debug")]
 	public static void SpamDetectionConfigLongTermNormal(int count, int intervalMs, int times)
 	{
 		if (count <= 0)
@@ -244,7 +244,7 @@ public static class StackTraceSpamDetector
 		LongTermNormalSpam.Set(count, intervalMs, times);
 	}
 
-	[Cheat(Name = "debug_spam_detection_normal")]
+	[Cheat(Name = "debug_spam_detection_normal", Description = "Tunes the 'normal spam' detector (count within intervalMs).", Category = "Debug")]
 	public static void SpamDetectionConfigLongTermNormal(int count, int intervalMs)
 	{
 		if (count <= 0)

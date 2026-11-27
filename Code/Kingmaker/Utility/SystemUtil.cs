@@ -8,6 +8,10 @@ namespace Kingmaker.Utility;
 
 public static class SystemUtil
 {
+	private const int SW_MINIMIZE = 6;
+
+	private const uint ASFW_ANY = uint.MaxValue;
+
 	public const int WM_LBUTTONDOWN = 513;
 
 	public const int WM_LBUTTONUP = 514;
@@ -67,6 +71,24 @@ public static class SystemUtil
 
 	[DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
 	public static extern IntPtr SendMessage(IntPtr hWnd, int Msg, uint wParam, uint lParam);
+
+	[DllImport("user32.dll")]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+	[DllImport("user32.dll")]
+	[return: MarshalAs(UnmanagedType.Bool)]
+	private static extern bool AllowSetForegroundWindow(uint dwProcessId);
+
+	public static void MinimizeGameWindow()
+	{
+		ShowWindow(GetActiveWindow(), 6);
+	}
+
+	public static void AllowExternalWindowToTakeForeground()
+	{
+		AllowSetForegroundWindow(uint.MaxValue);
+	}
 
 	public static void ApplicationQuit()
 	{

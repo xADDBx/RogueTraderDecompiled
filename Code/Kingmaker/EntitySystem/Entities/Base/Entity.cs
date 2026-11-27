@@ -138,6 +138,12 @@ public abstract class Entity : IEntity, IDisposable, IHashable
 	public bool IsInCameraFrustum { get; set; } = true;
 
 
+	public bool IsInCameraFrustumCloser { get; set; } = true;
+
+
+	public bool IsInCameraFrustumDeterministic { get; set; } = true;
+
+
 	public virtual bool NeedsView => true;
 
 	public virtual bool ForbidFactsAndPartsModifications => false;
@@ -585,6 +591,16 @@ public abstract class Entity : IEntity, IDisposable, IHashable
 			View.Or(null)?.DetachFromData();
 			View = null;
 		}
+	}
+
+	public void ReplaceView([NotNull] IEntityViewBase newView)
+	{
+		bool isInFogOfWar = IsInFogOfWar;
+		IEntityViewBase view = View;
+		DetachView();
+		view?.DestroyViewObject();
+		AttachView(newView);
+		IsInFogOfWar = isInFogOfWar;
 	}
 
 	public void HandleDestroy()

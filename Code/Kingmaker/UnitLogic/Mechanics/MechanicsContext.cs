@@ -224,6 +224,9 @@ public class MechanicsContext : IUIDataProvider, IHashable
 		}
 	}
 
+	[CanBeNull]
+	public BlueprintAbility ExplicitSourceAbility => m_SourceAbility;
+
 	public string Name => SelectUIData(UIDataType.Name)?.Name ?? "";
 
 	public string Description => SelectUIData(UIDataType.Description)?.Description ?? "";

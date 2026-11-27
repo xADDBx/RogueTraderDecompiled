@@ -173,6 +173,9 @@ public class DialogNotificationsPCView : ViewBase<DialogNotificationsVM>, ISetti
 		base.gameObject.SetActive(show);
 		if (!show)
 		{
+			m_Disposable?.Dispose();
+			m_Disposable = null;
+			Clear();
 			return;
 		}
 		UISounds.Instance.Sounds.Journal.NewInformation.Play();

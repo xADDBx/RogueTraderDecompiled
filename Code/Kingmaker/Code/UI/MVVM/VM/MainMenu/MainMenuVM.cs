@@ -75,6 +75,8 @@ public class MainMenuVM : VMBase, IUIMainMenu
 
 	public IObservable<Unit> PlayFirstLaunchFXCommand => m_PlayFirstLaunchFXCommand;
 
+	private static bool IsDarkHeresyPopUpAllowed => !ApplicationHelper.IsRunningOnSwitch2;
+
 	public MainMenuVM()
 	{
 		MainMenuUI.Instance = this;
@@ -86,7 +88,7 @@ public class MainMenuVM : VMBase, IUIMainMenu
 		{
 			AddDisposable(FirstLaunchSettings.Value = new FirstLaunchSettingsVM(OnCloseFirstLaunchSettingsVM));
 		}
-		else if (IsVersionUpdated())
+		else if (IsVersionUpdated() && IsDarkHeresyPopUpAllowed)
 		{
 			AddDisposable(DarkHeresyPopUpVM.Value = new DarkHeresyPopUpVM());
 		}
@@ -106,8 +108,11 @@ public class MainMenuVM : VMBase, IUIMainMenu
 		FirstLaunchSettings.Value = null;
 		ShowLicense(delegate
 		{
-			DarkHeresyPopUpVM disposable = (DarkHeresyPopUpVM.Value = new DarkHeresyPopUpVM());
-			AddDisposable(disposable);
+			if (IsDarkHeresyPopUpAllowed)
+			{
+				DarkHeresyPopUpVM disposable = (DarkHeresyPopUpVM.Value = new DarkHeresyPopUpVM());
+				AddDisposable(disposable);
+			}
 			PhotonManager.Invite.CheckAvailableInvite();
 		});
 	}

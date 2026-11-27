@@ -83,9 +83,9 @@ public class ReplaceStatForPrerequisites : UnitFactComponentDelegate, IHashable
 		case StatReplacementPolicy.NewStat:
 			if (!fullValue)
 			{
-				return Math.Max(oldStat, unit.Stats.GetStat(c.NewStat));
+				return Math.Max(oldStat, unit.Stats.GetStatRaw(c.NewStat));
 			}
-			return Math.Max(oldStat, unit.Stats.GetStat(c.NewStat).PermanentValue);
+			return Math.Max(oldStat, unit.Stats.GetStatRaw(c.NewStat).PermanentValue);
 		case StatReplacementPolicy.ClassLevel:
 			return Math.Max(oldStat, unit.Progression.GetClassLevel(c.CharacterClass));
 		case StatReplacementPolicy.ClassLevelStacking:

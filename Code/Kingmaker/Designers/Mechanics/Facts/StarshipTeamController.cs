@@ -80,8 +80,8 @@ public class StarshipTeamController : UnitFactComponentDelegate, IUnitCombatHand
 		{
 			return 1;
 		}
-		ModifiableValue stat = unit.Stats.GetStat(StatType.MilitaryRating);
-		int num = HpPerUnit + stat.ModifiedValue - stat.BaseValue;
+		ModifiableValue statRaw = unit.Stats.GetStatRaw(StatType.MilitaryRating);
+		int num = HpPerUnit + statRaw.ModifiedValue - statRaw.BaseValue;
 		int num2 = partHealth.HitPointsLeft / num;
 		if (partHealth.HitPointsLeft % num != 0)
 		{

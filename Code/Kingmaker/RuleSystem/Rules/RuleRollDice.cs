@@ -59,7 +59,16 @@ public class RuleRollDice : RulebookEvent
 
 	public override void OnTrigger(RulebookEventContext context)
 	{
-		if (Result <= 0)
+		if (Result > 0)
+		{
+			if (RollHistory == null)
+			{
+				List<int> obj = new List<int> { Result };
+				List<int> list = obj;
+				RollHistory = obj;
+			}
+		}
+		else
 		{
 			Roll();
 		}

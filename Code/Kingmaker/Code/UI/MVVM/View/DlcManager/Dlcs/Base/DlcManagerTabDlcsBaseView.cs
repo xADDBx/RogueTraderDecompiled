@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.DlcManager.Dlcs;
 using Kingmaker.UI.Common;
+using Kingmaker.Utility;
 using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.ConsoleTools;
 using Owlcat.Runtime.UI.Controls.Button;
@@ -116,6 +117,7 @@ public class DlcManagerTabDlcsBaseView : ViewBase<DlcManagerTabDlcsVM>
 		CheckInstallState(base.ViewModel.DownloadingInProgress.Value, base.ViewModel.DlcIsBoughtAndNotInstalled.Value);
 		m_YouDontHaveThisDlc.text = UIStrings.Instance.DlcManager.GetAvailableForPurchaseLabel();
 		m_PurchaseLabel.text = UIStrings.Instance.DlcManager.GetPurchaseLabel();
+		m_PurchaseLabel.fontSize = (ApplicationHelper.IsRunningOnAnySwitch ? 20f : m_PurchaseLabel.fontSize);
 		m_PurchasedLabel.text = UIStrings.Instance.DlcManager.GetPurchasedLabel();
 		m_ComingSoonLabel.text = UIStrings.Instance.DlcManager.ComingSoon;
 		m_DownloadingInProgressText.text = UIStrings.Instance.DlcManager.DlcDownloading;
@@ -126,6 +128,23 @@ public class DlcManagerTabDlcsBaseView : ViewBase<DlcManagerTabDlcsVM>
 			base.ViewModel.InstallDlc();
 		}));
 		SetTextFontSize(base.ViewModel.FontMultiplier);
+		SetButtonFontsForSwitch();
+	}
+
+	private void SetButtonFontsForSwitch()
+	{
+		if (ApplicationHelper.IsRunningOnAnySwitch)
+		{
+			m_PurchaseLabel.fontStyle = FontStyles.Normal;
+			m_PurchasedLabel.fontStyle = FontStyles.Normal;
+			m_InstallButtonLabel.fontStyle = FontStyles.Normal;
+		}
+		else
+		{
+			m_PurchaseLabel.fontStyle = FontStyles.UpperCase;
+			m_PurchasedLabel.fontStyle = FontStyles.UpperCase;
+			m_InstallButtonLabel.fontStyle = FontStyles.UpperCase;
+		}
 	}
 
 	protected override void DestroyViewImplementation()

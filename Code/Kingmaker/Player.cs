@@ -34,6 +34,7 @@ using Kingmaker.Globalmap;
 using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.Globalmap.Colonization;
 using Kingmaker.Globalmap.CombatRandomEncounters;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.Globalmap.SectorMap;
 using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.Inspect;
@@ -320,7 +321,6 @@ public sealed class Player : Entity, IDisposable, IHashable
 	public Dictionary<BlueprintItemsStashReference, ItemsCollection> VirtualStashes = new Dictionary<BlueprintItemsStashReference, ItemsCollection>();
 
 	[JsonProperty]
-	[GameStateIgnore]
 	public readonly AchievementsManager Achievements = new AchievementsManager();
 
 	[JsonProperty]
@@ -493,6 +493,10 @@ public sealed class Player : Entity, IDisposable, IHashable
 
 	[JsonProperty]
 	public WarpTravelState WarpTravelState { get; private set; } = new WarpTravelState();
+
+
+	[JsonProperty]
+	public ProcessionalMapState ProcessionalMapState { get; private set; } = new ProcessionalMapState();
 
 
 	[JsonProperty]
@@ -1747,12 +1751,14 @@ public sealed class Player : Entity, IDisposable, IHashable
 		result.Append(ref val12);
 		Hash128 val13 = ClassHasher<WarpTravelState>.GetHash128(WarpTravelState);
 		result.Append(ref val13);
-		Hash128 val14 = ClassHasher<ColoniesState>.GetHash128(ColoniesState);
+		Hash128 val14 = ClassHasher<ProcessionalMapState>.GetHash128(ProcessionalMapState);
 		result.Append(ref val14);
-		Hash128 val15 = ClassHasher<GlobalMapRandomGenerationState>.GetHash128(GlobalMapRandomGenerationState);
+		Hash128 val15 = ClassHasher<ColoniesState>.GetHash128(ColoniesState);
 		result.Append(ref val15);
-		Hash128 val16 = ClassHasher<StarSystemsState>.GetHash128(StarSystemsState);
+		Hash128 val16 = ClassHasher<GlobalMapRandomGenerationState>.GetHash128(GlobalMapRandomGenerationState);
 		result.Append(ref val16);
+		Hash128 val17 = ClassHasher<StarSystemsState>.GetHash128(StarSystemsState);
+		result.Append(ref val17);
 		HashSet<BlueprintArea> visitedAreas = VisitedAreas;
 		if (visitedAreas != null)
 		{
@@ -1763,61 +1769,63 @@ public sealed class Player : Entity, IDisposable, IHashable
 			}
 			result.Append(num);
 		}
-		int val17 = ExperienceRatePercent;
-		result.Append(ref val17);
+		int val18 = ExperienceRatePercent;
+		result.Append(ref val18);
 		List<UnitReference> partyCharacters = PartyCharacters;
 		if (partyCharacters != null)
 		{
 			for (int i = 0; i < partyCharacters.Count; i++)
 			{
 				UnitReference obj2 = partyCharacters[i];
-				Hash128 val18 = UnitReferenceHasher.GetHash128(ref obj2);
-				result.Append(ref val18);
+				Hash128 val19 = UnitReferenceHasher.GetHash128(ref obj2);
+				result.Append(ref val19);
 			}
 		}
-		Hash128 val19 = ClassHasher<PlayerUISettings>.GetHash128(UISettings);
-		result.Append(ref val19);
-		long val20 = Money;
+		Hash128 val20 = ClassHasher<PlayerUISettings>.GetHash128(UISettings);
 		result.Append(ref val20);
-		Hash128 val21 = ClassHasher<Scrap>.GetHash128(Scrap);
+		long val21 = Money;
 		result.Append(ref val21);
-		Hash128 val22 = ClassHasher<ProfitFactor>.GetHash128(ProfitFactor);
+		Hash128 val22 = ClassHasher<Scrap>.GetHash128(Scrap);
 		result.Append(ref val22);
-		Hash128 val23 = ClassHasher<Combativity>.GetHash128(Combativity);
+		Hash128 val23 = ClassHasher<ProfitFactor>.GetHash128(ProfitFactor);
 		result.Append(ref val23);
-		Hash128 val24 = ClassHasher<MinDifficultyController>.GetHash128(MinDifficultyController);
+		Hash128 val24 = ClassHasher<Combativity>.GetHash128(Combativity);
 		result.Append(ref val24);
-		Hash128 val25 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(Stalker);
+		Hash128 val25 = ClassHasher<MinDifficultyController>.GetHash128(MinDifficultyController);
 		result.Append(ref val25);
-		result.Append(ref Chapter);
-		Hash128 val26 = ClassHasher<ItemsCollection>.GetHash128(SharedStash);
+		Hash128 val26 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(Stalker);
 		result.Append(ref val26);
-		Hash128 val27 = ClassHasher<SharedVendorTables>.GetHash128(SharedVendorTables);
+		result.Append(ref Chapter);
+		Hash128 val27 = ClassHasher<ItemsCollection>.GetHash128(SharedStash);
 		result.Append(ref val27);
+		Hash128 val28 = ClassHasher<SharedVendorTables>.GetHash128(SharedVendorTables);
+		result.Append(ref val28);
 		Dictionary<BlueprintItemsStashReference, ItemsCollection> virtualStashes = VirtualStashes;
 		if (virtualStashes != null)
 		{
-			int val28 = 0;
+			int val29 = 0;
 			foreach (KeyValuePair<BlueprintItemsStashReference, ItemsCollection> item2 in virtualStashes)
 			{
 				Hash128 hash = default(Hash128);
-				Hash128 val29 = Kingmaker.StateHasher.Hashers.BlueprintReferenceHasher.GetHash128(item2.Key);
-				hash.Append(ref val29);
-				Hash128 val30 = ClassHasher<ItemsCollection>.GetHash128(item2.Value);
+				Hash128 val30 = Kingmaker.StateHasher.Hashers.BlueprintReferenceHasher.GetHash128(item2.Key);
 				hash.Append(ref val30);
-				val28 ^= hash.GetHashCode();
+				Hash128 val31 = ClassHasher<ItemsCollection>.GetHash128(item2.Value);
+				hash.Append(ref val31);
+				val29 ^= hash.GetHashCode();
 			}
-			result.Append(ref val28);
+			result.Append(ref val29);
 		}
-		Hash128 val31 = ClassHasher<PSNObjectsManager>.GetHash128(PSNObjects);
-		result.Append(ref val31);
+		Hash128 val32 = ClassHasher<AchievementsManager>.GetHash128(Achievements);
+		result.Append(ref val32);
+		Hash128 val33 = ClassHasher<PSNObjectsManager>.GetHash128(PSNObjects);
+		result.Append(ref val33);
 		List<PlayerUpgradeAction> upgradeActions = UpgradeActions;
 		if (upgradeActions != null)
 		{
 			for (int j = 0; j < upgradeActions.Count; j++)
 			{
-				Hash128 val32 = ClassHasher<PlayerUpgradeAction>.GetHash128(upgradeActions[j]);
-				result.Append(ref val32);
+				Hash128 val34 = ClassHasher<PlayerUpgradeAction>.GetHash128(upgradeActions[j]);
+				result.Append(ref val34);
 			}
 		}
 		List<BlueprintPlayerUpgrader> appliedPlayerUpgraders = AppliedPlayerUpgraders;
@@ -1825,8 +1833,8 @@ public sealed class Player : Entity, IDisposable, IHashable
 		{
 			for (int k = 0; k < appliedPlayerUpgraders.Count; k++)
 			{
-				Hash128 val33 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(appliedPlayerUpgraders[k]);
-				result.Append(ref val33);
+				Hash128 val35 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(appliedPlayerUpgraders[k]);
+				result.Append(ref val35);
 			}
 		}
 		List<BlueprintPlayerUpgrader> ignoredAppliedPlayerUpgraders = IgnoredAppliedPlayerUpgraders;
@@ -1834,8 +1842,8 @@ public sealed class Player : Entity, IDisposable, IHashable
 		{
 			for (int l = 0; l < ignoredAppliedPlayerUpgraders.Count; l++)
 			{
-				Hash128 val34 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(ignoredAppliedPlayerUpgraders[l]);
-				result.Append(ref val34);
+				Hash128 val36 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(ignoredAppliedPlayerUpgraders[l]);
+				result.Append(ref val36);
 			}
 		}
 		List<BlueprintPlayerUpgrader> ignoredNotAppliedPlayerUpgraders = IgnoredNotAppliedPlayerUpgraders;
@@ -1843,41 +1851,41 @@ public sealed class Player : Entity, IDisposable, IHashable
 		{
 			for (int m = 0; m < ignoredNotAppliedPlayerUpgraders.Count; m++)
 			{
-				Hash128 val35 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(ignoredNotAppliedPlayerUpgraders[m]);
-				result.Append(ref val35);
+				Hash128 val37 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(ignoredNotAppliedPlayerUpgraders[m]);
+				result.Append(ref val37);
 			}
 		}
-		Hash128 val36 = ClassHasher<CombatRandomEncounterState>.GetHash128(CombatRandomEncounterState);
-		result.Append(ref val36);
-		UnitReference obj3 = MainCharacter;
-		Hash128 val37 = UnitReferenceHasher.GetHash128(ref obj3);
-		result.Append(ref val37);
-		UnitReference obj4 = MainCharacterOriginal;
-		Hash128 val38 = UnitReferenceHasher.GetHash128(ref obj4);
+		Hash128 val38 = ClassHasher<CombatRandomEncounterState>.GetHash128(CombatRandomEncounterState);
 		result.Append(ref val38);
+		UnitReference obj3 = MainCharacter;
+		Hash128 val39 = UnitReferenceHasher.GetHash128(ref obj3);
+		result.Append(ref val39);
+		UnitReference obj4 = MainCharacterOriginal;
+		Hash128 val40 = UnitReferenceHasher.GetHash128(ref obj4);
+		result.Append(ref val40);
 		Dictionary<EntityRef<MechanicEntity>, int> respecUsedByChar = RespecUsedByChar;
 		if (respecUsedByChar != null)
 		{
-			int val39 = 0;
+			int val41 = 0;
 			foreach (KeyValuePair<EntityRef<MechanicEntity>, int> item3 in respecUsedByChar)
 			{
 				Hash128 hash2 = default(Hash128);
 				EntityRef<MechanicEntity> obj5 = item3.Key;
-				Hash128 val40 = StructHasher<EntityRef<MechanicEntity>>.GetHash128(ref obj5);
-				hash2.Append(ref val40);
+				Hash128 val42 = StructHasher<EntityRef<MechanicEntity>>.GetHash128(ref obj5);
+				hash2.Append(ref val42);
 				int obj6 = item3.Value;
-				Hash128 val41 = UnmanagedHasher<int>.GetHash128(ref obj6);
-				hash2.Append(ref val41);
-				val39 ^= hash2.GetHashCode();
+				Hash128 val43 = UnmanagedHasher<int>.GetHash128(ref obj6);
+				hash2.Append(ref val43);
+				val41 ^= hash2.GetHashCode();
 			}
-			result.Append(ref val39);
+			result.Append(ref val41);
 		}
-		Hash128 val42 = ClassHasher<WeatherData>.GetHash128(Weather);
-		result.Append(ref val42);
-		Hash128 val43 = ClassHasher<WeatherData>.GetHash128(Wind);
-		result.Append(ref val43);
-		int val44 = MythicExperience;
+		Hash128 val44 = ClassHasher<WeatherData>.GetHash128(Weather);
 		result.Append(ref val44);
+		Hash128 val45 = ClassHasher<WeatherData>.GetHash128(Wind);
+		result.Append(ref val45);
+		int val46 = MythicExperience;
+		result.Append(ref val46);
 		HashSet<BlueprintBarkBanter> playedBanters = PlayedBanters;
 		if (playedBanters != null)
 		{
@@ -1888,62 +1896,62 @@ public sealed class Player : Entity, IDisposable, IHashable
 			}
 			result.Append(num2);
 		}
-		Hash128 val45 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(PreviousVisitedArea);
-		result.Append(ref val45);
+		Hash128 val47 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(PreviousVisitedArea);
+		result.Append(ref val47);
 		result.Append(ref IsForceOpenVoidshipUpgrade);
 		if (LastPositionOnPreviousVisitedArea.HasValue)
 		{
-			Vector3 val46 = LastPositionOnPreviousVisitedArea.Value;
-			result.Append(ref val46);
+			Vector3 val48 = LastPositionOnPreviousVisitedArea.Value;
+			result.Append(ref val48);
 		}
 		Dictionary<FactionType, int> fractionsReputation = FractionsReputation;
 		if (fractionsReputation != null)
 		{
-			int val47 = 0;
+			int val49 = 0;
 			foreach (KeyValuePair<FactionType, int> item5 in fractionsReputation)
 			{
 				Hash128 hash3 = default(Hash128);
 				FactionType obj7 = item5.Key;
-				Hash128 val48 = UnmanagedHasher<FactionType>.GetHash128(ref obj7);
-				hash3.Append(ref val48);
+				Hash128 val50 = UnmanagedHasher<FactionType>.GetHash128(ref obj7);
+				hash3.Append(ref val50);
 				int obj8 = item5.Value;
-				Hash128 val49 = UnmanagedHasher<int>.GetHash128(ref obj8);
-				hash3.Append(ref val49);
-				val47 ^= hash3.GetHashCode();
+				Hash128 val51 = UnmanagedHasher<int>.GetHash128(ref obj8);
+				hash3.Append(ref val51);
+				val49 ^= hash3.GetHashCode();
 			}
-			result.Append(ref val47);
+			result.Append(ref val49);
 		}
-		Hash128 val50 = ClassHasher<UnitDataStorage>.GetHash128(AiCollectedDataStorage);
-		result.Append(ref val50);
-		Hash128 val51 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(CurrentStarSystem);
-		result.Append(ref val51);
-		Hash128 val52 = ClassHasher<CargoState>.GetHash128(CargoState);
+		Hash128 val52 = ClassHasher<UnitDataStorage>.GetHash128(AiCollectedDataStorage);
 		result.Append(ref val52);
+		Hash128 val53 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(CurrentStarSystem);
+		result.Append(ref val53);
+		Hash128 val54 = ClassHasher<CargoState>.GetHash128(CargoState);
+		result.Append(ref val54);
 		List<EntityReference> activatedSpawners = ActivatedSpawners;
 		if (activatedSpawners != null)
 		{
 			for (int n = 0; n < activatedSpawners.Count; n++)
 			{
-				Hash128 val53 = ClassHasher<EntityReference>.GetHash128(activatedSpawners[n]);
-				result.Append(ref val53);
+				Hash128 val55 = ClassHasher<EntityReference>.GetHash128(activatedSpawners[n]);
+				result.Append(ref val55);
 			}
 		}
 		result.Append(ref IsShowConsoleTooltip);
-		Hash128 val54 = ClassHasher<VendorsData>.GetHash128(VendorsData);
-		result.Append(ref val54);
-		Hash128 val55 = ClassHasher<TraumasModification>.GetHash128(TraumasModification);
-		result.Append(ref val55);
-		result.Append(ref CanAccessStarshipInventory);
-		Hash128 val56 = ClassHasher<CountableFlag>.GetHash128(CannotAccessContracts);
+		Hash128 val56 = ClassHasher<VendorsData>.GetHash128(VendorsData);
 		result.Append(ref val56);
-		Hash128 val57 = ClassHasher<CountableFlag>.GetHash128(ServiceWindowsBlocked);
+		Hash128 val57 = ClassHasher<TraumasModification>.GetHash128(TraumasModification);
 		result.Append(ref val57);
-		Hash128 val58 = ClassHasher<CountableFlag>.GetHash128(InventoryWindowBlocked);
+		result.Append(ref CanAccessStarshipInventory);
+		Hash128 val58 = ClassHasher<CountableFlag>.GetHash128(CannotAccessContracts);
 		result.Append(ref val58);
-		Hash128 val59 = ClassHasher<CountableFlag>.GetHash128(CharacterInfoWindowBlocked);
+		Hash128 val59 = ClassHasher<CountableFlag>.GetHash128(ServiceWindowsBlocked);
 		result.Append(ref val59);
-		Hash128 val60 = ClassHasher<CountableFlag>.GetHash128(AugmentationsWindowBlocked);
+		Hash128 val60 = ClassHasher<CountableFlag>.GetHash128(InventoryWindowBlocked);
 		result.Append(ref val60);
+		Hash128 val61 = ClassHasher<CountableFlag>.GetHash128(CharacterInfoWindowBlocked);
+		result.Append(ref val61);
+		Hash128 val62 = ClassHasher<CountableFlag>.GetHash128(AugmentationsWindowBlocked);
+		result.Append(ref val62);
 		HashSet<BlueprintItem> itemsToCargo = ItemsToCargo;
 		if (itemsToCargo != null)
 		{
@@ -1957,26 +1965,26 @@ public sealed class Player : Entity, IDisposable, IHashable
 		Dictionary<BlueprintDlc, bool> startNewGameAdditionalContentDlcStatus = m_StartNewGameAdditionalContentDlcStatus;
 		if (startNewGameAdditionalContentDlcStatus != null)
 		{
-			int val61 = 0;
+			int val63 = 0;
 			foreach (KeyValuePair<BlueprintDlc, bool> item7 in startNewGameAdditionalContentDlcStatus)
 			{
 				Hash128 hash4 = default(Hash128);
-				Hash128 val62 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(item7.Key);
-				hash4.Append(ref val62);
+				Hash128 val64 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(item7.Key);
+				hash4.Append(ref val64);
 				bool obj9 = item7.Value;
-				Hash128 val63 = UnmanagedHasher<bool>.GetHash128(ref obj9);
-				hash4.Append(ref val63);
-				val61 ^= hash4.GetHashCode();
+				Hash128 val65 = UnmanagedHasher<bool>.GetHash128(ref obj9);
+				hash4.Append(ref val65);
+				val63 ^= hash4.GetHashCode();
 			}
-			result.Append(ref val61);
+			result.Append(ref val63);
 		}
 		List<BlueprintDlcReward> usedDlcRewards = UsedDlcRewards;
 		if (usedDlcRewards != null)
 		{
 			for (int num4 = 0; num4 < usedDlcRewards.Count; num4++)
 			{
-				Hash128 val64 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(usedDlcRewards[num4]);
-				result.Append(ref val64);
+				Hash128 val66 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(usedDlcRewards[num4]);
+				result.Append(ref val66);
 			}
 		}
 		List<BlueprintDlcReward> claimedDlcRewards = ClaimedDlcRewards;
@@ -1984,8 +1992,8 @@ public sealed class Player : Entity, IDisposable, IHashable
 		{
 			for (int num5 = 0; num5 < claimedDlcRewards.Count; num5++)
 			{
-				Hash128 val65 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(claimedDlcRewards[num5]);
-				result.Append(ref val65);
+				Hash128 val67 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(claimedDlcRewards[num5]);
+				result.Append(ref val67);
 			}
 		}
 		List<string> claimedTwitchDrops = ClaimedTwitchDrops;
@@ -1993,8 +2001,8 @@ public sealed class Player : Entity, IDisposable, IHashable
 		{
 			for (int num6 = 0; num6 < claimedTwitchDrops.Count; num6++)
 			{
-				Hash128 val66 = StringHasher.GetHash128(claimedTwitchDrops[num6]);
-				result.Append(ref val66);
+				Hash128 val68 = StringHasher.GetHash128(claimedTwitchDrops[num6]);
+				result.Append(ref val68);
 			}
 		}
 		HashSet<BlueprintCampaign> importedCampaigns = ImportedCampaigns;
@@ -2010,20 +2018,20 @@ public sealed class Player : Entity, IDisposable, IHashable
 		Dictionary<BlueprintCampaign, CampaignImportSettings> campaignsToOfferImport = CampaignsToOfferImport;
 		if (campaignsToOfferImport != null)
 		{
-			int val67 = 0;
+			int val69 = 0;
 			foreach (KeyValuePair<BlueprintCampaign, CampaignImportSettings> item9 in campaignsToOfferImport)
 			{
 				Hash128 hash5 = default(Hash128);
-				Hash128 val68 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(item9.Key);
-				hash5.Append(ref val68);
-				Hash128 val69 = ClassHasher<CampaignImportSettings>.GetHash128(item9.Value);
-				hash5.Append(ref val69);
-				val67 ^= hash5.GetHashCode();
+				Hash128 val70 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(item9.Key);
+				hash5.Append(ref val70);
+				Hash128 val71 = ClassHasher<CampaignImportSettings>.GetHash128(item9.Value);
+				hash5.Append(ref val71);
+				val69 ^= hash5.GetHashCode();
 			}
-			result.Append(ref val67);
+			result.Append(ref val69);
 		}
-		Hash128 val70 = ClassHasher<PlayerTimersManager>.GetHash128(Timers);
-		result.Append(ref val70);
+		Hash128 val72 = ClassHasher<PlayerTimersManager>.GetHash128(Timers);
+		result.Append(ref val72);
 		HashSet<string> claimedAchievementRewards = m_ClaimedAchievementRewards;
 		if (claimedAchievementRewards != null)
 		{
@@ -2034,15 +2042,15 @@ public sealed class Player : Entity, IDisposable, IHashable
 			}
 			result.Append(num8);
 		}
-		Hash128 val71 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(NextEnterPoint);
-		result.Append(ref val71);
+		Hash128 val73 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(NextEnterPoint);
+		result.Append(ref val73);
 		List<string> brokenEntities = BrokenEntities;
 		if (brokenEntities != null)
 		{
 			for (int num9 = 0; num9 < brokenEntities.Count; num9++)
 			{
-				Hash128 val72 = StringHasher.GetHash128(brokenEntities[num9]);
-				result.Append(ref val72);
+				Hash128 val74 = StringHasher.GetHash128(brokenEntities[num9]);
+				result.Append(ref val74);
 			}
 		}
 		return result;

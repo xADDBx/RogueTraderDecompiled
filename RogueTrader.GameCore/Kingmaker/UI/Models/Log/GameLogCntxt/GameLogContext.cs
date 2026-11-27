@@ -126,6 +126,8 @@ public static class GameLogContext
 
 	public static Property<int> BlockChance;
 
+	public static Property<int> RedirectChance;
+
 	public static Property<int> RfChance;
 
 	public static Property<int> CoverHitChance;

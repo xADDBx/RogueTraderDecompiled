@@ -14,6 +14,7 @@ using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UniRx;
 using UniRx;
+using Warhammer.SpaceCombat.Blueprints;
 
 namespace Kingmaker.Code.UI.MVVM.VM.ServiceWindows.Inventory;
 
@@ -46,7 +47,7 @@ public class InventoryStashVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 		Unit = unit;
 		if (canInsertItem == null)
 		{
-			AddDisposable(ItemSlotsGroup = new ItemSlotsGroupVM(ItemsCollection, inventory ? 6 : 9, inventory ? 120 : 81, sorter: Game.Instance.Player.UISettings.InventorySorter, filter: Game.Instance.Player.UISettings.InventoryFilter, showUnavailableItems: Game.Instance.Player.UISettings.ShowUnavailableItems, showSlotHoldItemsInSlots: false, type: ItemSlotsGroupType.Inventory));
+			AddDisposable(ItemSlotsGroup = new ItemSlotsGroupVM(ItemsCollection, inventory ? 6 : 9, inventory ? 120 : 81, sorter: Game.Instance.Player.UISettings.InventorySorter, filter: Game.Instance.Player.UISettings.InventoryFilter, showUnavailableItems: Game.Instance.Player.UISettings.ShowUnavailableItems, showSlotHoldItemsInSlots: false, type: ItemSlotsGroupType.Inventory, needMaximumLimit: false, maxSlots: 0, availabilityPredicate: null, showPredicate: (unit != null) ? new Func<ItemEntity, bool>(IsShownInCharacterInventory) : null));
 			AddDisposable(ItemsFilter = new ItemsFilterVM(ItemSlotsGroup));
 			if (Game.Instance.Player.UISettings.InventorySorter != 0)
 			{
@@ -100,6 +101,16 @@ public class InventoryStashVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 	public void ResetFilter()
 	{
 		ItemsFilter.ResetFilter();
+	}
+
+	private bool IsShownInCharacterInventory(ItemEntity item)
+	{
+		ItemsFilterType itemsFilterType = ItemSlotsGroup?.FilterType.Value ?? Game.Instance.Player.UISettings.InventoryFilter;
+		if (item.Blueprint is BlueprintStarshipItem)
+		{
+			return itemsFilterType == ItemsFilterType.ShipNoFilter;
+		}
+		return true;
 	}
 
 	private void UpdateValues()

@@ -3,7 +3,6 @@ using System.Globalization;
 using System.Linq;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Blueprints.Root.Strings.GameLog;
-using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
@@ -25,7 +24,7 @@ public class RulebookDealDamageLogThread : LogThreadBase, IGameLogRuleHandler<Ru
 {
 	public void HandleEvent(RuleDealDamage rule)
 	{
-		if ((rule.Result != 0 || !(rule.Target is DestructibleEntity)) && (!(rule.SourceAbility != null) || rule.SourceAbility.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade) && (!(rule.SourceAbility != null) || rule.SourceAbility.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade))
+		if ((!(rule.SourceAbility != null) || rule.SourceAbility.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade) && (!(rule.SourceAbility != null) || rule.SourceAbility.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade))
 		{
 			CombatLogMessage newMessage = CreateMessage(rule);
 			AddMessage(newMessage);

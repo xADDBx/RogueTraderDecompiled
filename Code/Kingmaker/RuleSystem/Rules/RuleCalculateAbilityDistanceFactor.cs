@@ -30,6 +30,11 @@ public class RuleCalculateAbilityDistanceFactor : RulebookTargetEvent
 
 	public override void OnTrigger(RulebookEventContext context)
 	{
+		if (Ability.IsDistanceFactorIgnored)
+		{
+			Result = 1f;
+			return;
+		}
 		RuleCalculateStatsWeapon weaponStats = Ability.GetWeaponStats();
 		int num = weaponStats.ResultMaxDistance + BonusEffectiveRange;
 		int num2 = weaponStats.ResultOptimalDistance + BonusEffectiveRange / 2;

@@ -5,6 +5,7 @@ using Kingmaker.Blueprints.Quests;
 using Kingmaker.Designers.EventConditionActionSystem.Conditions;
 using Kingmaker.ElementsSystem;
 using Kingmaker.Settings;
+using Kingmaker.UI.Common;
 using Owlcat.Runtime.UI.MVVM;
 using UnityEngine;
 
@@ -51,7 +52,7 @@ public class JournalQuestObjectiveAddendumVM : BaseDisposable, IViewModel, IBase
 			BlueprintQuestObjective blueprint = addendum2.Blueprint;
 			if (blueprint != null && blueprint.Areas != null && Addendum.Blueprint.Areas.Any())
 			{
-				text = string.Join(", ", from mapPoint in Addendum.Blueprint.Areas
+				text = UIUtilityTexts.JoinLocalized(from mapPoint in Addendum.Blueprint.Areas
 					where mapPoint != null
 					select mapPoint.Name);
 			}

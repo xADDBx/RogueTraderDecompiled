@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using JetBrains.Annotations;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.PubSubSystem.Core;
@@ -40,7 +41,7 @@ public class RuleCalculateBurstCount : RulebookEvent
 	public override void OnTrigger(RulebookEventContext context)
 	{
 		ItemEntityWeapon itemEntityWeapon = Ability?.Weapon;
-		int val = ((itemEntityWeapon != null && itemEntityWeapon.Blueprint.WarhammerMaxAmmo > 1) ? Math.Max(itemEntityWeapon.CurrentAmmo, 2) : int.MaxValue);
+		int val = ((itemEntityWeapon != null && itemEntityWeapon.Blueprint.WarhammerMaxAmmo > 1 && !ContextData<AbilityData.IgnoreAmmo>.Current) ? Math.Max(itemEntityWeapon.CurrentAmmo, 2) : int.MaxValue);
 		Result = Math.Min(BaseBurstCount + BonusCount, val);
 	}
 }

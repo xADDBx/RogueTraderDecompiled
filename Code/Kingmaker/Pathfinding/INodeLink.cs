@@ -21,6 +21,8 @@ public interface INodeLink
 
 	bool IsInTraverse(ILinkTraversalProvider warhammerNodeLinkTraverser);
 
+	bool IsOnlyTraverser(ILinkTraversalProvider traverser);
+
 	void StartTransition(ILinkTraversalProvider warhammerNodeLinkTraverser);
 
 	void CompleteTransition(ILinkTraversalProvider warhammerNodeLinkTraverser);

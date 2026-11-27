@@ -26,7 +26,7 @@ public class RecommendationStatMiminum : LevelUpRecommendationComponent
 		{
 			return RecommendationPriority.Same;
 		}
-		if (levelUpState.PreviewUnit.Stats.GetStat(Stat).PermanentValue >= MinimalValue)
+		if (levelUpState.PreviewUnit.Stats.GetStatRaw(Stat).PermanentValue >= MinimalValue)
 		{
 			if (!GoodIfHigher)
 			{

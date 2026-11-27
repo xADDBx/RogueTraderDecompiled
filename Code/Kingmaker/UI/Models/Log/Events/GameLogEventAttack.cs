@@ -115,22 +115,6 @@ public class GameLogEventAttack : GameLogRuleEvent<RulePerformAttack, GameLogEve
 
 	public int TargetDamageValue => m_TargetDamageList?.Sum((GameLogRuleEvent<RuleDealDamage> i) => i.Rule.Result) ?? 0;
 
-	public override bool IsEnabled
-	{
-		get
-		{
-			if (base.IsEnabled)
-			{
-				if (Target is DestructibleEntity)
-				{
-					return TargetDamageValue != 0;
-				}
-				return true;
-			}
-			return false;
-		}
-	}
-
 	public List<GameLogRuleEvent<RuleDealDamage>> TargetDamageList => m_TargetDamageList;
 
 	public bool IsOverpenetrationTrigger { get; private set; }

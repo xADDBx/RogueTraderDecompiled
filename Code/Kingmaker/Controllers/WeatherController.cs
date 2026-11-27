@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace Kingmaker.Controllers;
 
-public class WeatherController : IControllerTick, IController, IControllerStart, IControllerStop, IAreaPartHandler, ISubscriber, IGameTimeAdvancedHandler, IPsychicPhenomenaUIHandler, IPartyCombatHandler, IGlobalRulebookHandler<RuleCachedPerceptionCheck>, IRulebookHandler<RuleCachedPerceptionCheck>, IGlobalRulebookSubscriber
+public class WeatherController : IControllerTick, IController, IControllerStart, IControllerStop, IAreaPartHandler, ISubscriber, IGameTimeAdvancedHandler, IVeilThicknessChangedHandler, IPartyCombatHandler, IGlobalRulebookHandler<RuleCachedPerceptionCheck>, IRulebookHandler<RuleCachedPerceptionCheck>, IGlobalRulebookSubscriber
 {
 	private InclemencyController m_WeatherInclemencyController;
 

@@ -23,6 +23,8 @@ public class UnitPortraitPartVM : BaseDisposable, IViewModel, IBaseDisposable, I
 
 	private EntityRef<BaseUnitEntity> m_Unit;
 
+	private IDisposable m_Subscription;
+
 	public IEntity GetSubscribingEntity()
 	{
 		return m_Unit.Entity;
@@ -30,7 +32,6 @@ public class UnitPortraitPartVM : BaseDisposable, IViewModel, IBaseDisposable, I
 
 	public UnitPortraitPartVM()
 	{
-		AddDisposable(EventBus.Subscribe(this));
 		AddDisposable(MainThreadDispatcher.InfrequentUpdateAsObservable().Subscribe(delegate
 		{
 			UpdateFields();
@@ -39,6 +40,8 @@ public class UnitPortraitPartVM : BaseDisposable, IViewModel, IBaseDisposable, I
 
 	protected override void DisposeImplementation()
 	{
+		m_Subscription?.Dispose();
+		m_Subscription = null;
 	}
 
 	private void UpdateFields()
@@ -59,7 +62,13 @@ public class UnitPortraitPartVM : BaseDisposable, IViewModel, IBaseDisposable, I
 
 	public void SetUnitData(BaseUnitEntity unit)
 	{
+		m_Subscription?.Dispose();
+		m_Subscription = null;
 		m_Unit = unit;
+		if (unit != null)
+		{
+			m_Subscription = EventBus.Subscribe(this);
+		}
 		UpdatePortrait();
 		UpdateFields();
 	}

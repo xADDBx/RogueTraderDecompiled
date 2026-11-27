@@ -24,7 +24,7 @@ namespace Kingmaker.UnitLogic.Buffs.Blueprints;
 public class BlueprintBuff : BlueprintUnitFact, IResourcesHolder, IResourceIdsHolder, IBlueprintScanner, IBlueprintFactWithRanks
 {
 	[Flags]
-	private enum Flags
+	public enum Flags
 	{
 		HiddenInUi = 1,
 		ShowInLogOnlyOnYourself = 2,
@@ -122,6 +122,8 @@ public class BlueprintBuff : BlueprintUnitFact, IResourcesHolder, IResourceIdsHo
 
 	[CanBeNull]
 	public BlueprintAbilityFXSettings FXSettings => m_FXSettings;
+
+	public Flags FlagsMask => m_Flags;
 
 	public bool IsHiddenInUI => HasFlag(Flags.HiddenInUi);
 

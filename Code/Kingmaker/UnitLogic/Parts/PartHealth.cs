@@ -114,6 +114,11 @@ public class PartHealth : MechanicEntityPart, IInGameHandler<EntitySubscriber>, 
 		private set
 		{
 			m_MissingHpFraction = (float)value / (float)MaxHitPoints;
+			if (Damage < value)
+			{
+				int num = BitConverter.SingleToInt32Bits(m_MissingHpFraction);
+				m_MissingHpFraction = BitConverter.Int32BitsToSingle(num + 1);
+			}
 		}
 	}
 
@@ -623,7 +628,6 @@ public class PartHealth : MechanicEntityPart, IInGameHandler<EntitySubscriber>, 
 		unit.CombatState.HitInRoundCount = 0;
 		unit.CombatState.GotHitInRoundCount = 0;
 		unit.GetAbilityCooldownsOptional()?.Clear();
-		unit.GetTwoWeaponFightingOptional()?.ResetAttacks();
 		TryResetDebuffs(unit);
 		foreach (ModifiableValueAttributeStat attribute in unit.Attributes)
 		{

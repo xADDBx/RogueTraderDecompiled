@@ -80,7 +80,7 @@ public class PartySelectorConsoleView : ViewBase<PartyVM>, ISwitchPartyCharacter
 	{
 		get
 		{
-			if (!RootUIContext.Instance.IsSpace)
+			if (!RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap)
 			{
 				return Game.Instance.LoadedAreaState?.Settings.CapitalPartyMode ?? false;
 			}
@@ -134,7 +134,7 @@ public class PartySelectorConsoleView : ViewBase<PartyVM>, ISwitchPartyCharacter
 	{
 		base.ViewModel.UpdateConsoleGroup();
 		m_BoundGroup = new List<BaseUnitEntity>(Game.Instance.SelectionCharacter.ActualGroup);
-		List<PartyCharacterVM> list = base.ViewModel.CharactersVM.Where((PartyCharacterVM vm) => vm.UnitEntityData != null).ToList();
+		List<PartyCharacterVM> list = base.ViewModel.SelectorCharactersVM.Where((PartyCharacterVM vm) => vm.UnitEntityData != null).ToList();
 		for (int i = m_CreatedItems.Count; i < list.Count; i++)
 		{
 			PartySelectorItemConsoleView partySelectorItemConsoleView = Object.Instantiate(m_ItemPrefab, m_Content.transform, worldPositionStays: false);
@@ -285,7 +285,7 @@ public class PartySelectorConsoleView : ViewBase<PartyVM>, ISwitchPartyCharacter
 	{
 		string label = ((m_SelectedEntity.Value.Or(null)?.IsLinked?.Value).GetValueOrDefault() ? UIStrings.Instance.PartyTexts.Unlink : UIStrings.Instance.PartyTexts.Link);
 		m_LinkHint.SetLabel(label);
-		string label2 = (base.ViewModel.CharactersVM.Where((PartyCharacterVM c) => c.UnitEntityData != null).Any((PartyCharacterVM c) => c.IsLinked.Value) ? UIStrings.Instance.PartyTexts.UnlinkAll : UIStrings.Instance.PartyTexts.LinkAll);
+		string label2 = (base.ViewModel.SelectorCharactersVM.Where((PartyCharacterVM c) => c.UnitEntityData != null).Any((PartyCharacterVM c) => c.IsLinked.Value) ? UIStrings.Instance.PartyTexts.UnlinkAll : UIStrings.Instance.PartyTexts.LinkAll);
 		m_LinkAllHint.SetLabel(label2);
 		m_IsLevelUp.Value = m_SelectedEntity.Value.Or(null)?.IsLevelUp.Value ?? false;
 	}

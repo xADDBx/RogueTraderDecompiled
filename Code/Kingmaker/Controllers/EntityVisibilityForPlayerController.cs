@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Kingmaker.Controllers.Interfaces;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.View.MapObjects.Traps;
 
@@ -43,6 +44,10 @@ public class EntityVisibilityForPlayerController : IControllerTick, IController
 
 	private void Update(MechanicEntity entity, bool revealVisible)
 	{
+		if (entity is ProcessionalMapObjectEntity)
+		{
+			return;
+		}
 		BaseUnitEntity baseUnitEntity = entity as BaseUnitEntity;
 		if (!(entity.View == null) && (baseUnitEntity == null || !baseUnitEntity.IsSleeping || (baseUnitEntity.LifeState.IsFinallyDead && !baseUnitEntity.LifeState.IsDeathRevealed)))
 		{

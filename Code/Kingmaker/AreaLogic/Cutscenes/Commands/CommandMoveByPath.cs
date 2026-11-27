@@ -14,6 +14,7 @@ using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.QA.Validation;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using UnityEngine;
 
 namespace Kingmaker.AreaLogic.Cutscenes.Commands;
@@ -48,6 +49,10 @@ public class CommandMoveByPath : CommandBase
 	[ShowIf("OverrideSpeed")]
 	public float Speed = 5f;
 
+	[InfoBox("Releases full-body clips that are already playing when the move starts (clips with an avatar mask and clips started later on another track keep playing). A released clip's command on another track finishes early and that track moves on. Clips queued with WaitForCurrentAnimation and timeline-driven animation are not seen. The clip of a running jump is released too.")]
+	[Tooltip("Stop current clips on start")]
+	public bool InterruptCurrentAnimation = true;
+
 	public float PointsPerMeter = 20f;
 
 	protected override AbstractUnitEvaluator ControlledUnitEvaluator => Unit;
@@ -59,27 +64,32 @@ public class CommandMoveByPath : CommandBase
 		commandData.CommandHandle = null;
 		IEntityViewBase entityViewBase = Path.FindView();
 		VectorSpline vectorSpline = (entityViewBase.GO ? entityViewBase.GO.GetComponent<VectorSpline>() : null);
-		if (commandData.Unit != null && (bool)vectorSpline)
+		if (commandData.Unit == null || !vectorSpline)
 		{
-			List<Vector3> list = new List<Vector3>();
-			int num = Mathf.Max(Mathf.CeilToInt(vectorSpline.Length * PointsPerMeter), 2);
-			for (int i = 0; i < num; i++)
-			{
-				list.Add(vectorSpline.EvaluatePosition((float)i / (float)(num - 1)));
-			}
-			if (skipping)
-			{
-				commandData.Unit.Translocate(list.LastItem(), null);
-				return;
-			}
-			UnitMoveToParams cmdParams = new UnitMoveToParams(ForcedPath.Construct(list), new Vector3(0f, 0f, 0f))
-			{
-				MovementType = ((Animation == WalkSpeedType.Sprint) ? WalkSpeedType.Walk : Animation),
-				OverrideSpeed = (OverrideSpeed ? new float?(Speed) : null)
-			};
-			commandData.CommandHandle = commandData.Unit.Commands.Run(cmdParams);
-			commandData.Unit.View.MovementAgent.AvoidanceDisabled = true;
+			return;
 		}
+		List<Vector3> list = new List<Vector3>();
+		int num = Mathf.Max(Mathf.CeilToInt(vectorSpline.Length * PointsPerMeter), 2);
+		for (int i = 0; i < num; i++)
+		{
+			list.Add(vectorSpline.EvaluatePosition((float)i / (float)(num - 1)));
+		}
+		if (skipping)
+		{
+			commandData.Unit.Translocate(list.LastItem(), null);
+			return;
+		}
+		UnitMoveToParams cmdParams = new UnitMoveToParams(ForcedPath.Construct(list), new Vector3(0f, 0f, 0f))
+		{
+			MovementType = ((Animation == WalkSpeedType.Sprint) ? WalkSpeedType.Walk : Animation),
+			OverrideSpeed = (OverrideSpeed ? new float?(Speed) : null)
+		};
+		if (InterruptCurrentAnimation && commandData.Unit.MaybeAnimationManager != null && commandData.Unit.Commands.CanRun(cmdParams))
+		{
+			CutsceneClipInterrupter.ReleasePlayingClips(commandData.Unit);
+		}
+		commandData.CommandHandle = commandData.Unit.Commands.Run(cmdParams);
+		commandData.Unit.View.MovementAgent.AvoidanceDisabled = true;
 	}
 
 	public override bool IsFinished(CutscenePlayerData player)

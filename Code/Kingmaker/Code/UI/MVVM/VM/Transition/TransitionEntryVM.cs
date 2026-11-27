@@ -2,6 +2,10 @@ using System;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
+using Kingmaker.Designers.EventConditionActionSystem.ContextData;
+using Kingmaker.ElementsSystem;
+using Kingmaker.ElementsSystem.ContextData;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.GameCommands;
 using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.PubSubSystem;
@@ -25,6 +29,8 @@ public class TransitionEntryVM : BaseDisposable, IViewModel, IBaseDisposable, ID
 
 	public readonly BlueprintMultiEntranceEntry Entry;
 
+	private readonly ActionsReference m_OnGlobalMap;
+
 	public readonly Action CloseAction;
 
 	public readonly Action ClickAction;
@@ -41,6 +47,18 @@ public class TransitionEntryVM : BaseDisposable, IViewModel, IBaseDisposable, ID
 		IsVisible.Value = entry.IsVisible;
 		IsInteractable.Value = entry.IsInteractable;
 		IsCurrentlyLocation = entry.CheckCurrentlyEntryLocation();
+	}
+
+	public TransitionEntryVM(string name, ActionsReference onGlobalMap, bool isInteractable, Action closeAction)
+	{
+		CloseAction = closeAction;
+		ClickAction = Enter;
+		Entry = null;
+		m_OnGlobalMap = onGlobalMap;
+		Name.Value = name;
+		Attention.Value = false;
+		IsVisible.Value = true;
+		IsInteractable.Value = isInteractable;
 	}
 
 	protected override void DisposeImplementation()
@@ -79,6 +97,20 @@ public class TransitionEntryVM : BaseDisposable, IViewModel, IBaseDisposable, ID
 		if (Entry != null)
 		{
 			Game.Instance.GameCommandQueue.AreaTransition(Entry);
+			return;
+		}
+		ActionsHolder actionsHolder = m_OnGlobalMap?.Get();
+		if (actionsHolder == null || !actionsHolder.Actions.HasActions)
+		{
+			return;
+		}
+		BaseUnitEntity mainCharacterEntity = Game.Instance.Player.MainCharacterEntity;
+		using (ContextData<MechanicEntityData>.Request().Setup(mainCharacterEntity))
+		{
+			using (ContextData<InteractingUnitData>.Request().Setup(mainCharacterEntity))
+			{
+				actionsHolder.Actions.Run();
+			}
 		}
 	}
 

@@ -202,12 +202,12 @@ public static class FiringArcHelper
 		case RestrictedFiringArc.Port:
 		{
 			int direction2 = CustomGraphHelper.LeftNeighbourDirection[CustomGraphHelper.LeftNeighbourDirection[initialDirection]];
-			return startNode.GetNeighbourAlongDirection(direction2);
+			return startNode.GetNeighbourAlongDirection(direction2, checkConnectivity: false);
 		}
 		case RestrictedFiringArc.Starboard:
 		{
 			int direction = CustomGraphHelper.RightNeighbourDirection[CustomGraphHelper.RightNeighbourDirection[initialDirection]];
-			return startNode.GetNeighbourAlongDirection(direction);
+			return startNode.GetNeighbourAlongDirection(direction, checkConnectivity: false);
 		}
 		case RestrictedFiringArc.None:
 		case RestrictedFiringArc.Any:

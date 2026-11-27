@@ -219,21 +219,21 @@ public class CharInfoFeatureVM : SelectionGroupEntityVM, IHasTooltipTemplate, IU
 		{
 			return;
 		}
-		ModifiableValue stat = levelUpManager.PreviewUnit.Stats.GetStat(rankEntrySelectionStatVM.UnitStat.Type);
+		ModifiableValue statRaw = levelUpManager.PreviewUnit.Stats.GetStatRaw(rankEntrySelectionStatVM.UnitStat.Type);
 		StatTooltipData statTooltipData = default(StatTooltipData);
-		if (!(stat is ModifiableValueAttributeStat attribute))
+		if (!(statRaw is ModifiableValueAttributeStat attribute))
 		{
-			if (!(stat is ModifiableValueSkill skill))
+			if (!(statRaw is ModifiableValueSkill skill))
 			{
-				if (!(stat is ModifiableValueSavingThrow savingThrow))
+				if (!(statRaw is ModifiableValueSavingThrow savingThrow))
 				{
-					if (stat != null)
+					if (statRaw != null)
 					{
-						statTooltipData = new StatTooltipData(stat);
+						statTooltipData = new StatTooltipData(statRaw);
 					}
 					else
 					{
-						global::_003CPrivateImplementationDetails_003E.ThrowSwitchExpressionException(stat);
+						global::_003CPrivateImplementationDetails_003E.ThrowSwitchExpressionException(statRaw);
 					}
 				}
 				else

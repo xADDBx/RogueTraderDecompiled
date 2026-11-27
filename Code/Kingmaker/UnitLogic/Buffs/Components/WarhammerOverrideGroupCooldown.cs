@@ -13,6 +13,7 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Parts;
@@ -213,6 +214,10 @@ public class WarhammerOverrideGroupCooldown : UnitBuffComponentDelegate, IInitia
 		{
 			ActionsOnOverride.Run();
 		}
+	}
+
+	public void HandleAbilityCooldownRemoved(BlueprintAbility ability)
+	{
 	}
 
 	public void HandleGroupCooldownRemoved(BlueprintAbilityGroup group)

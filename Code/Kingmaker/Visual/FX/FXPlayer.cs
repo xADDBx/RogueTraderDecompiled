@@ -71,7 +71,7 @@ public static class FXPlayer
 	{
 		GameObject gameObject = fx.Prefab?.Load();
 		SoundFx component;
-		bool flag = ability?.FXSettings?.SoundFXSettings != null && gameObject != null && gameObject.TryGetComponent<SoundFx>(out component);
+		bool flag = ability?.SoundFXSettings != null && gameObject != null && gameObject.TryGetComponent<SoundFx>(out component);
 		bool num = ((settings.Target == FXTarget.TargetPoint && target != null) || (settings.Target == FXTarget.Target && (object)target != null && target.IsPoint)) && settings.OrientationFromCasterToTarget;
 		Quaternion value = Quaternion.identity;
 		if (num)

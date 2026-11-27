@@ -12,7 +12,7 @@ public static class CheatsContextData
 		}
 	}
 
-	[Cheat(Name = "break_context_data", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "break_context_data", Description = "Deliberately leaks a ContextData instance (to test leak detection).", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RandomEncounterStatusSwitch()
 	{
 		ContextData<TestContextData>.Request();

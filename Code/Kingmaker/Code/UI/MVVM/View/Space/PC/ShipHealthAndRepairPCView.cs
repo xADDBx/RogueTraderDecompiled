@@ -1,9 +1,13 @@
+using System;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.View.Space.Base;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
+using Kingmaker.GameModes;
 using Kingmaker.UI.Common.Animations;
+using Kingmaker.UI.Sound;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Other;
+using Owlcat.Runtime.UI.Controls.Selectable;
 using Owlcat.Runtime.UI.Tooltips;
 using TMPro;
 using UniRx;
@@ -21,8 +25,9 @@ public class ShipHealthAndRepairPCView : ShipHealthAndRepairBaseView
 	[SerializeField]
 	private Image m_VoidshipHealthTextTooltipObject;
 
+	[Tooltip("OwlcatButton or OwlcatMultiButton. A multi-button lets the same object also carry the HP bar's health-state layers (see Health State).")]
 	[SerializeField]
-	private OwlcatButton m_ButtonRepair;
+	private OwlcatSelectable m_ButtonRepair;
 
 	[Header("Dialog Box")]
 	[SerializeField]
@@ -54,7 +59,7 @@ public class ShipHealthAndRepairPCView : ShipHealthAndRepairBaseView
 		m_DialogBoxAbortLabel.text = UIStrings.Instance.CommonTexts.Cancel;
 		AddDisposable(m_HPBarTooltipObject.SetGlossaryTooltip("HullIntegritySpace", new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: true, isEncyclopedia: false, TooltipPlace)));
 		AddDisposable(m_VoidshipHealthTextTooltipObject.SetGlossaryTooltip("HullIntegritySpace", new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: true, isEncyclopedia: false, TooltipPlace)));
-		AddDisposable(m_ButtonRepair.OnLeftClickAsObservable().Subscribe(delegate
+		AddDisposable(RepairClickAsObservable().Subscribe(delegate
 		{
 			OpenRepairDialog();
 		}));
@@ -76,11 +81,29 @@ public class ShipHealthAndRepairPCView : ShipHealthAndRepairBaseView
 		}));
 	}
 
+	private IObservable<Unit> RepairClickAsObservable()
+	{
+		OwlcatSelectable buttonRepair = m_ButtonRepair;
+		if (!(buttonRepair is OwlcatMultiButton button))
+		{
+			if (buttonRepair is OwlcatButton button2)
+			{
+				return button2.OnLeftClickAsObservable();
+			}
+			return Observable.Empty<Unit>();
+		}
+		return button.OnLeftClickAsObservable();
+	}
+
 	private void OpenRepairDialog()
 	{
 		if (base.ViewModel.CanRepair.Value && base.ViewModel.CurrentShipHealth.Value != base.ViewModel.MaxShipHealth.Value && base.ViewModel.ScrapWeHave.Value != 0)
 		{
 			m_DialogBoxAnimator.AppearAnimation();
+			if (Game.Instance.IsModeActive(GameModeType.ProcessionalMap))
+			{
+				UISounds.Instance.Sounds.ProcessionalMap.RepairDialogShow.Play();
+			}
 			int num = ((base.ViewModel.ScrapWeHave.Value < Game.Instance.Player.Scrap.ScrapNeededForFullRepair) ? base.ViewModel.ScrapWeHave.Value : (base.ViewModel.MaxShipHealth.Value - base.ViewModel.CurrentShipHealth.Value));
 			num = ((num > 0) ? num : 0);
 			m_DialogBoxDescription.text = string.Format(UIStrings.Instance.SystemMap.RepairHullDescription, num, (base.ViewModel.ScrapWeHave.Value < Game.Instance.Player.Scrap.ScrapNeededForFullRepair) ? base.ViewModel.ScrapWeHave.Value : base.ViewModel.ScrapNeedForRepair.Value);

@@ -62,4 +62,11 @@ public class SceneLightConfig : ScriptableObject
 	[Header("AR Combat Grid Visual Overrides")]
 	[Tooltip("Оверрайд материалы для комбатной сетки. Нужно, чтобы чинить ситуации когда сетку не видно из за особенностей арта конкретной зоны")]
 	public Material[] ArCombatGridOverrideMaterials;
+
+	[Space(10f)]
+	[Header("Flashlight")]
+	[Tooltip("Override the default servo-skull flashlight lights on this scene. While off, the flashlight keeps the values authored in its prefab")]
+	public bool FlashlightOverride;
+
+	public UnitFlashlight.UnitFlashlightConfig FlashlightConfig = new UnitFlashlight.UnitFlashlightConfig();
 }

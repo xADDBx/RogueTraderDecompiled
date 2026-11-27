@@ -3,13 +3,18 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Base;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Controllers;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.ResourceLinks;
+using Kingmaker.UnitLogic.Progression.Features;
 using Kingmaker.View;
+using Kingmaker.View.Mechanics.Entities;
 using Kingmaker.View.Spawners;
+using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Owlcat.Runtime.Core.Logging;
 using UnityEngine;
@@ -75,6 +80,9 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 
 		public UnitSpawnerBase DefaultSpawner;
 
+		[Tooltip("Position track drives only XZ and facing; the unit view stands on the ground under the locator")]
+		public bool SnapToGround;
+
 		private Animator m_UnitAnimator;
 
 		private GameObject m_LocatorAnimator;
@@ -82,6 +90,12 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 		private EntityRef<AbstractUnitEntity> m_Unit;
 
 		private DynamicData m_DynamicData;
+
+		[CanBeNull]
+		private UnitAnimationManager m_SuspendedAnimationManager;
+
+		[CanBeNull]
+		private IKController m_SuspendedIk;
 
 		public Animator UnitAnimator
 		{
@@ -141,11 +155,71 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 		public void BindUnitFromContext(IEnumerable<CommandPlayTimeline.UnitBindingData> units)
 		{
 			CommandPlayTimeline.UnitBindingData unitBindingData = units.FirstOrDefault((CommandPlayTimeline.UnitBindingData u) => u.Name == Name);
-			AbstractUnitEntity abstractUnitEntity = ((unitBindingData == null) ? null : ElementExtendAsObject.Or(unitBindingData.Unit, null)?.GetValue());
-			if (abstractUnitEntity != null)
+			if (unitBindingData != null)
 			{
-				m_Unit = abstractUnitEntity;
-				m_UnitAnimator = abstractUnitEntity.View.Animator;
+				AbstractUnitEvaluator abstractUnitEvaluator = ElementExtendAsObject.Or(unitBindingData.Unit, null);
+				if (abstractUnitEvaluator != null && abstractUnitEvaluator.TryGetValue(out var value) && value != null && value.View != null)
+				{
+					m_Unit = value;
+					m_UnitAnimator = value.View.Animator;
+				}
+				else
+				{
+					m_Unit = default(EntityRef<AbstractUnitEntity>);
+					m_UnitAnimator = null;
+				}
+			}
+		}
+
+		public void SuspendUnitAnimationManager()
+		{
+			UnitAnimationManager animationManager = AnimationManager;
+			if (animationManager == null || animationManager == m_SuspendedAnimationManager)
+			{
+				return;
+			}
+			RestoreUnitAnimationManager();
+			PlayableGraph playableGraph = animationManager.PlayableGraph;
+			if (playableGraph.IsValid())
+			{
+				playableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+			}
+			animationManager.Disabled = true;
+			m_SuspendedAnimationManager = animationManager;
+			IKController iKController = ((BoundUnit?.View != null) ? BoundUnit.View.GetComponent<IKController>() : null);
+			if (iKController != null && iKController.enabled)
+			{
+				iKController.enabled = false;
+				if ((bool)iKController.BipedIk)
+				{
+					iKController.BipedIk.enabled = false;
+				}
+				if ((bool)iKController.GrounderIk)
+				{
+					iKController.GrounderIk.enabled = false;
+				}
+				m_SuspendedIk = iKController;
+			}
+		}
+
+		public void RestoreUnitAnimationManager()
+		{
+			if (m_SuspendedIk != null)
+			{
+				m_SuspendedIk.enabled = true;
+			}
+			m_SuspendedIk = null;
+			UnitAnimationManager suspendedAnimationManager = m_SuspendedAnimationManager;
+			m_SuspendedAnimationManager = null;
+			if (!(suspendedAnimationManager == null))
+			{
+				suspendedAnimationManager.Disabled = false;
+				PlayableGraph playableGraph = suspendedAnimationManager.PlayableGraph;
+				if (playableGraph.IsValid())
+				{
+					playableGraph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+					playableGraph.Play();
+				}
 			}
 		}
 
@@ -155,7 +229,9 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 			{
 				Vector3 position = LocatorAnimator.transform.position;
 				Quaternion rotation = LocatorAnimator.transform.rotation;
-				m_DynamicData.SetPosition(position);
+				AbstractUnitEntityView view = BoundUnit.View;
+				Vector3 position2 = ((SnapToGround && view != null) ? view.GetViewPositionOnGround(position) : position);
+				m_DynamicData.SetPosition(position2);
 				m_DynamicData.SetRotation(Quaternion.Euler(rotation.eulerAngles));
 				m_DynamicData.IsDataInitialized = true;
 				BoundUnit.Position = position;
@@ -193,6 +269,41 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 		public string UnitName;
 
 		public BoundTrackType Type;
+
+		[Tooltip("Tracks of one unit with the same non-empty group are alternatives: only the best matching one is played, the rest are unbound. A track without filters is the default of its group.")]
+		public string VariantGroup;
+
+		[Tooltip("Played only for units of this animation race. Empty = any race (humans have no race).")]
+		public BlueprintRaceReference Race;
+
+		public bool CheckGender;
+
+		public Gender Gender;
+
+		public bool IsVariant => !string.IsNullOrEmpty(VariantGroup);
+
+		public int GetMatchScore([CanBeNull] AbstractUnitEntity unit)
+		{
+			int num = 0;
+			BlueprintRace blueprintRace = Race?.Get();
+			if (blueprintRace != null)
+			{
+				if (unit?.AnimationManager?.AnimationRace != blueprintRace)
+				{
+					return -1;
+				}
+				num++;
+			}
+			if (CheckGender)
+			{
+				if (unit == null || unit.Gender != Gender)
+				{
+					return -1;
+				}
+				num++;
+			}
+			return num;
+		}
 	}
 
 	private class TickLogic
@@ -303,23 +414,26 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 			{
 				continue;
 			}
-			if (unitBinding.AnimationManager != null)
-			{
-				unitBinding.AnimationManager.PlayableGraph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
-			}
 			if (units != null)
 			{
 				unitBinding.BindUnitFromContext(units);
 			}
-			if (unitBinding.UnitAnimator == null)
-			{
-				LogChannel.Default.Warning(this, "In director " + base.name + " in " + base.gameObject.scene.name + ": no unit found for binding " + unitBinding.Name);
-				continue;
-			}
+			unitBinding.SuspendUnitAnimationManager();
 			TrackAsset trackAsset = timelineAsset.GetOutputTracks().FirstOrDefault((TrackAsset t) => t.name == trackBinding.TrackName);
 			if (trackAsset == null)
 			{
 				LogChannel.Default.Warning(this, "In director " + base.name + " in " + base.gameObject.scene.name + ": no track found for binding " + trackBinding.TrackName);
+				continue;
+			}
+			if (unitBinding.UnitAnimator == null)
+			{
+				component.SetGenericBinding(trackAsset, null);
+				LogChannel.Default.Warning(this, "In director " + base.name + " in " + base.gameObject.scene.name + ": no unit found for binding " + unitBinding.Name);
+				continue;
+			}
+			if (!IsSelectedVariant(trackBinding, unitBinding.BoundUnit))
+			{
+				component.SetGenericBinding(trackAsset, null);
 				continue;
 			}
 			switch (trackBinding.Type)
@@ -341,6 +455,33 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 		{
 			CameraLink.Link();
 		}
+	}
+
+	private bool IsSelectedVariant(TrackBinding binding, [CanBeNull] AbstractUnitEntity unit)
+	{
+		if (!binding.IsVariant)
+		{
+			return true;
+		}
+		int matchScore = binding.GetMatchScore(unit);
+		if (matchScore < 0)
+		{
+			return false;
+		}
+		int num = Array.IndexOf(BoundTracks, binding);
+		for (int i = 0; i < BoundTracks.Length; i++)
+		{
+			TrackBinding trackBinding = BoundTracks[i];
+			if (i != num && !(trackBinding.UnitName != binding.UnitName) && !(trackBinding.VariantGroup != binding.VariantGroup))
+			{
+				int matchScore2 = trackBinding.GetMatchScore(unit);
+				if (matchScore2 > matchScore || (matchScore2 == matchScore && i < num))
+				{
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	public void FixupUnitPositions()
@@ -408,7 +549,8 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 		UnitBinding[] boundUnits = BoundUnits;
 		foreach (UnitBinding obj in boundUnits)
 		{
-			obj.BoundUnit.ControlledByDirector.Release();
+			obj.BoundUnit?.ControlledByDirector.Release();
+			obj.RestoreUnitAnimationManager();
 			obj.Reset();
 		}
 		if (CameraLink != null)

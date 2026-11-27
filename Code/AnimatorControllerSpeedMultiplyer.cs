@@ -32,7 +32,7 @@ public class AnimatorControllerSpeedMultiplyer : MonoBehaviour
 		_realtime = false;
 		if (RandomStart != 0f)
 		{
-			AnimatorDeelay = PFStatefulRandom.Visuals.Animation4.Range(0f, RandomStart);
+			AnimatorDeelay = PFStatefulRandom.Visuals.AnimationIdle.Range(0f, RandomStart);
 		}
 		if (AnimatorDeelay > 0f)
 		{

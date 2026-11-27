@@ -5,6 +5,7 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.QA;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using UnityEngine;
 
@@ -73,6 +74,8 @@ public class RulePerformAbility : RulebookEvent
 		{
 			using (ContextData<AbilityData.ForceFreeAction>.RequestIf(ForceFreeAction))
 			{
+				Context.IsBonusOrFreeCast = Spell.IsFreeAction || Spell.IsBonusUsage;
+				Spell.Caster.GetTwoWeaponFightingOptional()?.RecordHandCooldowns(Context);
 				Result = Spell.Cast(Context);
 			}
 		}

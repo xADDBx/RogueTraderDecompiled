@@ -15,6 +15,7 @@ using Kingmaker.Visual.Particles;
 using Newtonsoft.Json;
 using Owlcat.Runtime.Core.Logging;
 using Owlcat.Runtime.Core.Utility;
+using RootMotion.FinalIK;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -39,6 +40,25 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		Falling,
 		Lying,
 		Standing
+	}
+
+	private enum GameObjectActiveParam
+	{
+		Activate,
+		Deactivate,
+		LeaveAsIs
+	}
+
+	private enum RigidbodySleepParam
+	{
+		Sleep,
+		WakeUp
+	}
+
+	private enum ColliderEnabledParam
+	{
+		Enable,
+		Disable
 	}
 
 	[Serializable]
@@ -69,6 +89,14 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 			return result;
 		}
 	}
+
+	private const float DEFAULT_SETTLE_WINDOW_LENGTH_SECONDS = 0.4f;
+
+	private const float DEFAULT_SETTLED_MAX_BONE_SHIFT = 0.1f;
+
+	private const int SETTLED_WINDOWS_TO_STOP = 2;
+
+	private const float DEFAULT_KICK_UP_VALUE = 0.1f;
 
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("RigidbodyCreatureController");
 
@@ -103,13 +131,14 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 	[Tooltip("Time after ragdoll simulation will stop")]
 	public float RagdollTime = 3f;
 
-	public bool CheckForEarlyStopRagdoll;
+	[Tooltip("Should Ragdoll stop once its bones barely move over a time window. Defined by Min values below")]
+	public bool ShouldStopSlowRagdoll = true;
 
-	public float MinRootPosition;
-
+	[Tooltip("Ragdoll stops when no bones have moved farther than this value over the window. 0 = default (0.1)")]
 	public float MinAllPosition;
 
-	public float MinTimeToStop = 9f;
+	[Tooltip("Length of the time window checking bones movement in seconds. 0 = default (0.4s)")]
+	public float MinSecondsToStop;
 
 	[HideInInspector]
 	[Tooltip("Main bones which should be returned to source positions on creature stand up")]
@@ -117,9 +146,11 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 
 	public AbstractUnitEntityView EntityView;
 
-	private Vector3 m_PreviousRootPosition;
-
 	private Vector3 m_CurRootPosition;
+
+	private Vector3[] m_WindowStartBonePositions;
+
+	private int m_SettledWindowsInRow;
 
 	private readonly List<BoneData> m_BonesData = new List<BoneData>();
 
@@ -134,6 +165,12 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 	private RagdollState m_State;
 
 	private Vector3 m_DeathPoint;
+
+	private bool m_WasGameTimeZero;
+
+	private TimeSpan m_LastRealTime;
+
+	private TimeSpan m_InRealTimeAccumulated;
 
 	public float minRagdollValue = 1f;
 
@@ -174,6 +211,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 				{
 					component2.Disabled = !component.enabled;
 				}
+				SetFinalIkEnabled(value == RagdollState.Off);
 				if (value == RagdollState.Falling || value == RagdollState.Lying)
 				{
 					PrepareRenderersForRagdoll();
@@ -184,7 +222,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 
 	public TimeSpan StartTime { get; private set; }
 
-	public TimeSpan StartTimeToStop { get; private set; }
+	public TimeSpan SettleWindowStartTime { get; private set; }
 
 	public bool IsControllingRigidbody
 	{
@@ -204,12 +242,50 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 
 	public bool IsRagdollPositionsRestored { get; private set; }
 
+	private float SettleWindowLengthSeconds
+	{
+		get
+		{
+			if (!(MinSecondsToStop > 0f))
+			{
+				return 0.4f;
+			}
+			return MinSecondsToStop;
+		}
+	}
+
+	private float SettledMaxBoneShift
+	{
+		get
+		{
+			if (!(MinAllPosition > 0f))
+			{
+				return 0.1f;
+			}
+			return MinAllPosition;
+		}
+	}
+
+	private void SetFinalIkEnabled(bool value)
+	{
+		IK[] componentsInChildren = GetComponentsInChildren<IK>(includeInactive: true);
+		for (int i = 0; i < componentsInChildren.Length; i++)
+		{
+			componentsInChildren[i].enabled = value;
+		}
+		Grounder[] componentsInChildren2 = GetComponentsInChildren<Grounder>(includeInactive: true);
+		for (int j = 0; j < componentsInChildren2.Length; j++)
+		{
+			componentsInChildren2[j].enabled = value;
+		}
+	}
+
 	public void SaveBonesPosition(List<BoneData> targetData)
 	{
 		targetData.Clear();
 		foreach (Rigidbody rigidBone in RigidBones)
 		{
-			if ((bool)base.transform)
+			if (!(rigidBone == null))
 			{
 				BoneData item = new BoneData
 				{
@@ -237,6 +313,42 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		}
 	}
 
+	private void RestoreSolverIterations()
+	{
+		foreach (Rigidbody rigidBone in RigidBones)
+		{
+			rigidBone.solverIterations = Physics.defaultSolverIterations;
+			rigidBone.solverVelocityIterations = Physics.defaultSolverVelocityIterations;
+		}
+	}
+
+	private void SetupRigidbodies(GameObjectActiveParam gameObjectParam, RigidbodySleepParam rigidbodyParam, ColliderEnabledParam colliderParam)
+	{
+		bool active = gameObjectParam == GameObjectActiveParam.Activate;
+		bool flag = rigidbodyParam == RigidbodySleepParam.Sleep;
+		bool flag2 = colliderParam == ColliderEnabledParam.Enable;
+		foreach (Rigidbody rigidBone in RigidBones)
+		{
+			if (gameObjectParam != GameObjectActiveParam.LeaveAsIs)
+			{
+				rigidBone.gameObject.SetActive(active);
+			}
+			if (flag)
+			{
+				rigidBone.Sleep();
+			}
+			else
+			{
+				rigidBone.WakeUp();
+			}
+			Collider component = rigidBone.GetComponent<Collider>();
+			if (component != null)
+			{
+				component.enabled = flag2;
+			}
+		}
+	}
+
 	public void InitRigidbodyCreatureController()
 	{
 		EntityView = GetComponentInParent<AbstractUnitEntityView>();
@@ -252,7 +364,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		}
 		base.enabled = false;
 		State = RagdollState.Off;
-		if (!RootBone)
+		if (RootBone == null)
 		{
 			Logger.Error(this, "No root bone in RagdollCharacter {0}", this);
 			return;
@@ -280,7 +392,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 			rigidBone.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
 			rigidBone.isKinematic = true;
 		}
-		SwitchRigidbodiesSleep(enable: false);
+		SetupRigidbodies(GameObjectActiveParam.LeaveAsIs, RigidbodySleepParam.Sleep, ColliderEnabledParam.Disable);
 	}
 
 	public void CancelRagdoll()
@@ -295,41 +407,12 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		State = RagdollState.Standing;
 	}
 
-	private void SwitchRigidbodies(bool enable)
-	{
-		foreach (Rigidbody rigidBone in RigidBones)
-		{
-			rigidBone.gameObject.SetActive(enable);
-		}
-	}
-
-	private void SwitchRigidbodiesSleep(bool enable)
-	{
-		foreach (Rigidbody rigidBone in RigidBones)
-		{
-			if (!enable)
-			{
-				rigidBone.Sleep();
-			}
-			else
-			{
-				rigidBone.WakeUp();
-			}
-			Collider component = rigidBone.GetComponent<Collider>();
-			if ((bool)component)
-			{
-				component.enabled = enable;
-			}
-		}
-	}
-
 	public void StopRagdoll()
 	{
 		if (State == RagdollState.Falling)
 		{
 			SwitchKinematic(enable: true);
-			SwitchRigidbodies(enable: false);
-			SwitchRigidbodiesSleep(enable: false);
+			SetupRigidbodies(GameObjectActiveParam.Deactivate, RigidbodySleepParam.Sleep, ColliderEnabledParam.Disable);
 			SaveBonesPosition(RagdollCurrentPositions);
 			base.gameObject.GetComponent<HumanoidRagdollManager>()?.Enabled(flag: false);
 		}
@@ -344,7 +427,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 
 	public void StartRagdoll()
 	{
-		if (!RootBone || RigidBones.Count <= 0 || State == RagdollState.Falling)
+		if (RootBone == null || RigidBones.Count <= 0 || State == RagdollState.Falling)
 		{
 			return;
 		}
@@ -384,10 +467,14 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		State = RagdollState.Falling;
 		m_DeathPoint = base.transform.position;
 		SaveBonesPosition(m_BonesData);
-		SwitchRigidbodies(enable: true);
+		RestoreSolverIterations();
 		SwitchKinematic(enable: false);
-		SwitchRigidbodiesSleep(enable: true);
+		SetupRigidbodies(GameObjectActiveParam.Activate, RigidbodySleepParam.WakeUp, ColliderEnabledParam.Enable);
 		StartTime = Game.Instance.TimeController.GameTime;
+		StartSettleWindow(StartTime);
+		m_SettledWindowsInRow = 0;
+		m_WasGameTimeZero = false;
+		m_InRealTimeAccumulated = TimeSpan.Zero;
 		base.gameObject.GetComponent<HumanoidRagdollManager>()?.Enabled(flag: true);
 		if (m_LastImpulse != null && Game.Instance.TimeController.GameTime - m_LastImpulse.Time < 0.2f.Seconds())
 		{
@@ -476,6 +563,10 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		{
 			impulseDirection = new Vector3(impulseDirection.x, 0f, impulseDirection.z);
 		}
+		else if (Mathf.Approximately(impulseDirection.y + additionalDirection.y, 0f))
+		{
+			impulseDirection.y = 0.1f;
+		}
 		impulseDirection = new Vector3(impulseDirection.x, impulseDirection.y * multiplyVectorYAxis, impulseDirection.z);
 		impulseDirection += additionalDirection * impulseDirection.magnitude;
 		impulseTarget.AddForce(impulseDirection, ForceMode.Impulse);
@@ -487,7 +578,7 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		float num = impulseValueMultiplierToParents;
 		if (impulseValueMultiplierToParents > Mathf.Epsilon)
 		{
-			while ((bool)rigidbody)
+			while (rigidbody != null)
 			{
 				rigidbody = rigidbody.transform.parent.GetComponent<Rigidbody>();
 				if (rigidbody != null)
@@ -547,12 +638,18 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		if (State == RagdollState.Falling)
 		{
 			StartTime = savedStartTime;
-			StartTimeToStop = savedStartTimeToStop;
+			SettleWindowStartTime = savedStartTimeToStop;
+			m_WindowStartBonePositions = null;
+			m_SettledWindowsInRow = 0;
 			humanoidRagdollManager?.Enabled(flag: true);
+			SwitchKinematic(enable: false);
+			SetupRigidbodies(GameObjectActiveParam.Activate, RigidbodySleepParam.WakeUp, ColliderEnabledParam.Enable);
 		}
-		SwitchRigidbodies(enable: true);
-		SwitchRigidbodiesSleep(enable: true);
-		SwitchKinematic(enable: false);
+		else
+		{
+			SwitchKinematic(enable: true);
+			SetupRigidbodies(GameObjectActiveParam.Deactivate, RigidbodySleepParam.Sleep, ColliderEnabledParam.Disable);
+		}
 		IsRagdollPositionsRestored = true;
 	}
 
@@ -633,46 +730,74 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 
 	void IUpdatable.Tick(float delta)
 	{
-		if (!EntityView)
+		if (EntityView == null)
 		{
 			Logger.Error(this, "{0} EntityView link is empty. Abort!", this);
 			return;
 		}
+		TimeSpan timeSpan = CurrentRagdollTimer();
 		if (State == RagdollState.Standing && ReturnBonesToAnimatePosition())
 		{
 			State = RagdollState.Off;
 		}
-		if (Game.Instance.TimeController.GameTime > StartTime + RagdollTime.Seconds())
+		if (State == RagdollState.Falling)
 		{
-			MaybeSpawnLootAtDeathPoint();
-			StopRagdoll();
-		}
-		if (CheckForEarlyStopRagdoll)
-		{
-			bool num = CheckRagdollIsSlow();
-			m_PreviousRootPosition = RootBone.transform.position;
-			if (num)
+			if (timeSpan > StartTime + RagdollTime.Seconds())
 			{
-				if (Game.Instance.TimeController.GameTime > StartTimeToStop + MinTimeToStop.Seconds())
+				SpawnLootAndStopRagdoll();
+			}
+			else if (ShouldStopSlowRagdoll)
+			{
+				if (m_WindowStartBonePositions == null || m_WindowStartBonePositions.Length != RigidBones.Count)
 				{
-					MaybeSpawnLootAtDeathPoint();
-					StopRagdoll();
+					StartSettleWindow(timeSpan);
+					m_SettledWindowsInRow = 0;
+				}
+				else if (timeSpan >= SettleWindowStartTime + SettleWindowLengthSeconds.Seconds())
+				{
+					float maxBoneShiftInWindow = GetMaxBoneShiftInWindow();
+					m_SettledWindowsInRow = ((maxBoneShiftInWindow <= SettledMaxBoneShift) ? (m_SettledWindowsInRow + 1) : 0);
+					if (m_SettledWindowsInRow >= 2)
+					{
+						SpawnLootAndStopRagdoll();
+					}
+					else
+					{
+						StartSettleWindow(timeSpan);
+					}
 				}
 			}
-			else
-			{
-				StartTimeToStop = Game.Instance.TimeController.GameTime;
-			}
-		}
-		if (State == RagdollState.Lying)
-		{
-			MaybeSpawnLootAtDeathPoint();
 		}
 		AbstractUnitEntity entityData = EntityView.EntityData;
 		if (entityData != null && !entityData.State.IsAnimating)
 		{
 			StopRagdoll();
 		}
+	}
+
+	private void SpawnLootAndStopRagdoll()
+	{
+		MaybeSpawnLootAtDeathPoint();
+		StopRagdoll();
+	}
+
+	private TimeSpan CurrentRagdollTimer()
+	{
+		TimeController timeController = Game.Instance.TimeController;
+		if (timeController.IsGameDeltaTimeZero)
+		{
+			if (m_WasGameTimeZero)
+			{
+				m_InRealTimeAccumulated += timeController.RealTime - m_LastRealTime;
+			}
+			m_WasGameTimeZero = true;
+		}
+		else
+		{
+			m_WasGameTimeZero = false;
+		}
+		m_LastRealTime = timeController.RealTime;
+		return timeController.GameTime + m_InRealTimeAccumulated;
 	}
 
 	private void MaybeSpawnLootAtDeathPoint()
@@ -696,23 +821,35 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		}
 	}
 
-	private bool CheckRagdollIsSlow()
+	private void StartSettleWindow(TimeSpan ragdollTime)
 	{
-		Vector3 vector = RootBone.transform.position - m_PreviousRootPosition;
-		bool flag = Mathf.Max(Mathf.Max(Mathf.Abs(vector.x), Mathf.Abs(vector.y)), Mathf.Abs(vector.z)) <= MinRootPosition * (Game.Instance.TimeController.GameDeltaTime * 30f);
-		if (flag)
+		if (m_WindowStartBonePositions == null || m_WindowStartBonePositions.Length != RigidBones.Count)
 		{
-			float num = MinAllPosition * 30f * (MinAllPosition * 30f);
-			foreach (Rigidbody rigidBone in RigidBones)
+			m_WindowStartBonePositions = new Vector3[RigidBones.Count];
+		}
+		for (int i = 0; i < RigidBones.Count; i++)
+		{
+			Rigidbody rigidbody = RigidBones[i];
+			if (rigidbody != null)
 			{
-				if (rigidBone.linearVelocity.sqrMagnitude > num)
-				{
-					flag = false;
-					break;
-				}
+				m_WindowStartBonePositions[i] = rigidbody.position;
 			}
 		}
-		return flag;
+		SettleWindowStartTime = ragdollTime;
+	}
+
+	private float GetMaxBoneShiftInWindow()
+	{
+		float num = 0f;
+		for (int i = 0; i < RigidBones.Count; i++)
+		{
+			Rigidbody rigidbody = RigidBones[i];
+			if (!(rigidbody == null) && !WeaponRigidBones.Contains(rigidbody))
+			{
+				num = Mathf.Max(num, (rigidbody.position - m_WindowStartBonePositions[i]).sqrMagnitude);
+			}
+		}
+		return Mathf.Sqrt(num);
 	}
 
 	public void InitBakedCharactersBonesPosition()

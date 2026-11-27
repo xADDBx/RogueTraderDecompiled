@@ -5,7 +5,9 @@ using Kingmaker.EntitySystem.Properties;
 using Kingmaker.Localization;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.Utility.Attributes;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -13,7 +15,7 @@ namespace Kingmaker.AreaLogic.Etudes;
 
 [Serializable]
 [TypeId("15e731eb83be4db9a1840339fff7b8ea")]
-public class EtudeBracketShowCounterUI : EtudeBracketTrigger, IHashable
+public class EtudeBracketShowCounterUI : EtudeBracketTrigger, IEtudeCounterResyncHandler, ISubscriber, IHashable
 {
 	public LocalizedString Label;
 
@@ -21,6 +23,15 @@ public class EtudeBracketShowCounterUI : EtudeBracketTrigger, IHashable
 
 	[ShowIf("ShowSubLabel")]
 	public LocalizedString SubLabel;
+
+	public bool ShowAdditionalLabel;
+
+	[ShowIf("ShowAdditionalLabel")]
+	[InfoBox("Shown under Label; {0} is replaced with Additional Value")]
+	public LocalizedString AdditionalLabel;
+
+	[ShowIf("ShowAdditionalLabel")]
+	public PropertyCalculator AdditionalValue;
 
 	public PropertyCalculator Value;
 
@@ -43,6 +54,14 @@ public class EtudeBracketShowCounterUI : EtudeBracketTrigger, IHashable
 		Show();
 	}
 
+	public void HandleEtudeCounterResync()
+	{
+		if (EtudeBracketTrigger.IsEntered)
+		{
+			Show();
+		}
+	}
+
 	private string GetCounterId()
 	{
 		return base.Fact.Blueprint.AssetGuid + name;
@@ -61,8 +80,11 @@ public class EtudeBracketShowCounterUI : EtudeBracketTrigger, IHashable
 				Label = Label,
 				ShowSubLabel = ShowSubLabel,
 				SubLabel = SubLabel,
+				ShowAdditionalLabel = ShowAdditionalLabel,
+				AdditionalLabel = ((!ShowAdditionalLabel) ? null : AdditionalLabel?.Text),
 				ValueGetter = () => Value.GetValue(context),
-				TargetValueGetter = () => TargetValue.GetValue(context)
+				TargetValueGetter = () => TargetValue.GetValue(context),
+				AdditionalValueGetter = ((ShowAdditionalLabel && AdditionalValue != null) ? ((Func<int>)(() => AdditionalValue.GetValue(context))) : null)
 			});
 		});
 	}

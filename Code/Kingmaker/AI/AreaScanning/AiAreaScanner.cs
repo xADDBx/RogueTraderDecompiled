@@ -27,6 +27,17 @@ public class AiAreaScanner
 		}
 
 		public bool IsZero => cells == null;
+
+		public static PathData ConstructSingleCellPath(CustomGridNodeBase node, Dictionary<GraphNode, WarhammerPathAiCell> cellsStorage)
+		{
+			WarhammerPathAiCell value = new WarhammerPathAiCell(node.Vector3Position, 0, 0f, node, null, isCanStand: true, 0, 0, 0);
+			cellsStorage.Clear();
+			cellsStorage[node] = value;
+			PathData result = default(PathData);
+			result.cells = cellsStorage;
+			result.startCell = value;
+			return result;
+		}
 	}
 
 	public static async Task<PathData> FindAllReachableNodesAsync(BaseUnitEntity unit, Vector3 pos, float maxPathLen)
@@ -42,7 +53,7 @@ public class AiAreaScanner
 			return PathData.Zero;
 		}
 		Dictionary<GraphNode, AiBrainHelper.ThreatsInfo> threateningAreaCells = AiBrainHelper.GatherThreatsData(unit);
-		Dictionary<GraphNode, WarhammerPathAiCell> dictionary = await PathfindingService.Instance.FindAllReachableTiles_Delayed_Task(unit.View.MovementAgent, pos, (int)maxPathLen, threateningAreaCells);
+		Dictionary<GraphNode, WarhammerPathAiCell> dictionary = await TurnBasedPathfindingService.Instance.FindAllReachableTiles_Delayed_Task(unit.View.MovementAgent, pos, (int)maxPathLen, threateningAreaCells);
 		if (dictionary == null)
 		{
 			AILogger.Instance.Error(new AILogMessage($"WarhammerPath result is null for unit {unit}"));

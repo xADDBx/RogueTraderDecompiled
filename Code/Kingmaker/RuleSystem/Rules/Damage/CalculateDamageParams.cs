@@ -42,13 +42,15 @@ public struct CalculateDamageParams : IEquatable<CalculateDamageParams>
 
 	public readonly bool IgnoreDamageTypeArmorReduction;
 
+	public readonly int DamagePercent;
+
 	public bool FakeRule { get; set; }
 
 	public bool HasNoTarget { get; set; }
 
 	public RuleReason? Reason { get; set; }
 
-	public CalculateDamageParams([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] AbilityData ability, [CanBeNull] RulePerformAttackRoll performAttackRoll = null, [CanBeNull] DamageData baseDamageOverride = null, [CanBeNull] int? basePenetrationOverride = null, [CanBeNull] int? distance = null, [CanBeNull] OverpenetrationData? overpenetrationData = null, bool forceCrit = false, bool calculatedOverpenetration = false, bool doNotUseCrModifier = false, bool unmodifiable = false, bool ignoreDamageTypeArmorReduction = false)
+	public CalculateDamageParams([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] AbilityData ability, [CanBeNull] RulePerformAttackRoll performAttackRoll = null, [CanBeNull] DamageData baseDamageOverride = null, [CanBeNull] int? basePenetrationOverride = null, [CanBeNull] int? distance = null, [CanBeNull] OverpenetrationData? overpenetrationData = null, bool forceCrit = false, bool calculatedOverpenetration = false, bool doNotUseCrModifier = false, bool unmodifiable = false, bool ignoreDamageTypeArmorReduction = false, int damagePercent = 100)
 	{
 		Initiator = initiator;
 		Target = target;
@@ -66,13 +68,14 @@ public struct CalculateDamageParams : IEquatable<CalculateDamageParams>
 		Reason = null;
 		Unmodifiable = unmodifiable;
 		IgnoreDamageTypeArmorReduction = ignoreDamageTypeArmorReduction;
+		DamagePercent = damagePercent;
 	}
 
 	public bool Equals(CalculateDamageParams other)
 	{
-		if (Initiator.Equals(other.Initiator) && object.Equals(Target, other.Target) && object.Equals(Ability, other.Ability) && object.Equals(PerformAttackRoll, other.PerformAttackRoll) && object.Equals(BaseDamageOverride, other.BaseDamageOverride) && BasePenetrationOverride == other.BasePenetrationOverride && Distance == other.Distance && ForceCrit == other.ForceCrit && CalculatedOverpenetration == other.CalculatedOverpenetration && OverpenetrationData?.DamageRoll == other.OverpenetrationData?.DamageRoll && OverpenetrationData?.OverpenetrationPercent == other.OverpenetrationData?.OverpenetrationPercent && DoNotUseCrModifier == other.DoNotUseCrModifier)
+		if (Initiator.Equals(other.Initiator) && object.Equals(Target, other.Target) && object.Equals(Ability, other.Ability) && object.Equals(PerformAttackRoll, other.PerformAttackRoll) && object.Equals(BaseDamageOverride, other.BaseDamageOverride) && BasePenetrationOverride == other.BasePenetrationOverride && Distance == other.Distance && ForceCrit == other.ForceCrit && CalculatedOverpenetration == other.CalculatedOverpenetration && OverpenetrationData?.DamageRoll == other.OverpenetrationData?.DamageRoll && OverpenetrationData?.OverpenetrationPercent == other.OverpenetrationData?.OverpenetrationPercent && DoNotUseCrModifier == other.DoNotUseCrModifier && Unmodifiable == other.Unmodifiable)
 		{
-			return Unmodifiable == other.Unmodifiable;
+			return DamagePercent == other.DamagePercent;
 		}
 		return false;
 	}
@@ -100,6 +103,7 @@ public struct CalculateDamageParams : IEquatable<CalculateDamageParams>
 		hashCode.Add(CalculatedOverpenetration);
 		hashCode.Add(DoNotUseCrModifier);
 		hashCode.Add(Unmodifiable);
+		hashCode.Add(DamagePercent);
 		return hashCode.ToHashCode();
 	}
 

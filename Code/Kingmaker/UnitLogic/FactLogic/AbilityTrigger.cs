@@ -130,7 +130,7 @@ public abstract class AbilityTrigger : UnitFactComponentDelegate, IHashable
 		return false;
 	}
 
-	private bool CanRunActions(BlueprintAbility ability)
+	protected bool CanRunActions(BlueprintAbility ability)
 	{
 		if ((!ForOneAbility || ability == Ability) && (!ForMultipleAbilities || Abilities.HasItem((BlueprintAbilityReference r) => r.Is(ability))) && CheckAbilityGroup(ability))
 		{

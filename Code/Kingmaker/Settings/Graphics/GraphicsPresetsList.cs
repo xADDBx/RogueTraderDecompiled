@@ -79,6 +79,10 @@ public class GraphicsPresetsList : ScriptableObject
 	[InfoBox("If you change the 'Console User Controlled Values' value, then change the 'Settings Platform' value in the corresponding UISetting in 'Assets/Mechanics/Blueprints/Root/Settings/Settings/GraphicsSettings'")]
 	private UserControlledValues m_ConsoleUserControlledValues;
 
+	[SerializeField]
+	[InfoBox("If you change the 'Switch2 User Controlled Values' value, then change the 'Settings Platform' value in the corresponding UISetting in 'Assets/Mechanics/Blueprints/Root/Settings/Settings/GraphicsSettings'")]
+	private UserControlledValues m_Switch2UserControlledValues;
+
 	public IReadOnlyList<GraphicsPresetAsset> GraphicsPresets => m_GraphicsPresets;
 
 	public GraphicsPresetAsset ConsoleGraphicsPreset => m_ConsoleGraphicsPreset;
@@ -90,4 +94,6 @@ public class GraphicsPresetsList : ScriptableObject
 	public GraphicsPresetAsset Switch2DockedGraphicsPreset => m_Switch2DockedGraphicsPreset;
 
 	public UserControlledValues ConsoleUserControlledValues => m_ConsoleUserControlledValues;
+
+	public UserControlledValues Switch2UserControlledValues => m_Switch2UserControlledValues;
 }

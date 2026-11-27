@@ -85,11 +85,13 @@ public class CommandStartDialog : CommandBase, IDialogReference
 				return;
 			}
 			DialogData data = DialogController.SetupDialogWithUnit(blueprintDialog, unit);
+			DialogRewind.MarkCutsceneOwned(data);
 			Game.Instance.DialogController.StartDialog(data);
 		}
 		else
 		{
 			DialogData data2 = DialogController.SetupDialogWithoutTarget(blueprintDialog, SpeakerName);
+			DialogRewind.MarkCutsceneOwned(data2);
 			Game.Instance.DialogController.StartDialog(data2);
 		}
 		player.GetCommandData<Finisher>(this).Subscribe(blueprintDialog, player.Cutscene);

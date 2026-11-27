@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Loot;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.Items;
 using Newtonsoft.Json;
 using StateHasher.Core;
@@ -21,7 +20,7 @@ public class LootFromPointOfInterestHolder : ILootable, IHashable
 	private ItemsCollection m_Items;
 
 	[JsonProperty]
-	public StarSystemObjectEntity Owner;
+	public MechanicEntity Owner;
 
 	public string Name => Owner.Name;
 
@@ -39,7 +38,7 @@ public class LootFromPointOfInterestHolder : ILootable, IHashable
 	{
 	}
 
-	public LootFromPointOfInterestHolder(List<LootEntry> lootCollection, StarSystemObjectEntity entity, BasePointOfInterest pointOfInterest = null)
+	public LootFromPointOfInterestHolder(List<LootEntry> lootCollection, MechanicEntity entity, BasePointOfInterest pointOfInterest = null)
 	{
 		Point = pointOfInterest;
 		Owner = entity;
@@ -62,7 +61,7 @@ public class LootFromPointOfInterestHolder : ILootable, IHashable
 		result.Append(ref val);
 		Hash128 val2 = ClassHasher<ItemsCollection>.GetHash128(m_Items);
 		result.Append(ref val2);
-		Hash128 val3 = ClassHasher<StarSystemObjectEntity>.GetHash128(Owner);
+		Hash128 val3 = ClassHasher<MechanicEntity>.GetHash128(Owner);
 		result.Append(ref val3);
 		return result;
 	}

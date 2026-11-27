@@ -92,7 +92,7 @@ public class RulePerformPartySkillCheck : RulebookEvent
 		{
 			if (applicableUnit.State.CanAct)
 			{
-				int modifiedValue = applicableUnit.Stats.GetStat(m_StatType).ModifiedValue;
+				int modifiedValue = applicableUnit.Stats.GetStatRaw(m_StatType).ModifiedValue;
 				if (m_StatValue < modifiedValue)
 				{
 					m_StatValue = modifiedValue;

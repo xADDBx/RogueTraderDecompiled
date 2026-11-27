@@ -1,4 +1,5 @@
 using System;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
@@ -7,6 +8,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
+using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View.Mechadendrites;
 
 namespace Kingmaker.UnitLogic.Abilities.Components.CasterCheckers;
@@ -21,24 +23,54 @@ public class AbilityCasterMainWeaponHasAmmo : BlueprintComponent, IAbilityCaster
 
 	public bool IsCasterRestrictionPassed(MechanicEntity caster)
 	{
-		ItemEntityWeapon itemEntityWeapon = ((!SecondWeapon) ? caster.GetFirstWeapon() : caster.GetSecondaryHandWeapon());
-		if (itemEntityWeapon == null || (SecondWeapon && caster.GetSecondaryHandWeapon().Blueprint.IsTwoHanded && caster.Parts.GetOptional<UnitPartMechadendrites>() == null))
+		ItemEntityWeapon weapon = GetWeapon(caster);
+		if (weapon == null || (SecondWeapon && caster.GetSecondaryHandWeapon().Blueprint.IsTwoHanded && caster.Parts.GetOptional<UnitPartMechadendrites>() == null))
 		{
 			return false;
 		}
-		if (itemEntityWeapon.CurrentAmmo <= 0)
+		AbilityCasterHasGrenadeOnBelt beltAmmo = GetBeltAmmo(weapon);
+		if (beltAmmo != null)
 		{
-			return itemEntityWeapon.Blueprint.IsMelee;
+			return beltAmmo.IsCasterRestrictionPassed(caster);
+		}
+		if (weapon.CurrentAmmo <= 0)
+		{
+			return weapon.Blueprint.IsMelee;
 		}
 		return true;
 	}
 
 	public string GetAbilityCasterRestrictionUIText(MechanicEntity caster)
 	{
-		if (((!SecondWeapon) ? caster.GetFirstWeapon() : caster.GetSecondaryHandWeapon()) != null)
+		if (GetWeapon(caster) == null)
 		{
-			return LocalizedTexts.Instance.Reasons.NotEnoughAmmo;
+			return "";
 		}
-		return "";
+		return IsFedFromBelt(caster) ? LocalizedTexts.Instance.Reasons.NoGrenadesOnBelt : LocalizedTexts.Instance.Reasons.NotEnoughAmmo;
+	}
+
+	public bool IsFedFromBelt(MechanicEntity caster)
+	{
+		return GetBeltAmmo(GetWeapon(caster)) != null;
+	}
+
+	[CanBeNull]
+	private ItemEntityWeapon GetWeapon(MechanicEntity caster)
+	{
+		if (SecondWeapon)
+		{
+			return caster.GetSecondaryHandWeapon();
+		}
+		return caster.GetFirstWeapon();
+	}
+
+	[CanBeNull]
+	private static AbilityCasterHasGrenadeOnBelt GetBeltAmmo([CanBeNull] ItemEntityWeapon weapon)
+	{
+		if (weapon == null)
+		{
+			return null;
+		}
+		return (weapon.Shield?.Abilities.Get(0) ?? weapon.Abilities.Get(0))?.Blueprint.GetComponent<AbilityCasterHasGrenadeOnBelt>();
 	}
 }

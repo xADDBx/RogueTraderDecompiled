@@ -25,7 +25,7 @@ public class WarhammerAbilityTargetIsReachableByCaster : BlueprintComponent, IAb
 		{
 			return false;
 		}
-		ForcedPath forcedPath2 = PathfindingService.Instance.FindPathRT_Blocking(ability.Caster.MaybeMovementAgent, target.Point, 10000f);
+		ForcedPath forcedPath2 = RealTimePathfindingService.Instance.FindPathRT_Blocking(ability.Caster.MaybeMovementAgent, target.Point, 10000f);
 		bool result2 = !forcedPath2.error;
 		PathPool.Pool(forcedPath2);
 		return result2;

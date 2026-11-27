@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Code.UnitLogic.FactLogic;
 using JetBrains.Annotations;
+using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.PubSubSystem.Core;
@@ -231,7 +232,7 @@ public class RuleCalculateParryChance : RulebookOptionalTargetEvent<UnitEntity, 
 	{
 		if (unit.CanAct && unit.HasMechanicFeature(MechanicsFeatureType.RangedParry) && MaybeAttacker != null)
 		{
-			return MaybeAttacker.Facts.GetComponents((WarhammerDeflectionTarget c) => c.Caster == unit).Any();
+			return MaybeAttacker.Facts.HasComponent<WarhammerDeflectionTarget>((EntityFact f) => f.MaybeContext?.MaybeCaster == unit);
 		}
 		return false;
 	}

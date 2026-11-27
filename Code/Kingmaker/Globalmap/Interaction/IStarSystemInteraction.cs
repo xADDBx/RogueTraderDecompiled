@@ -1,4 +1,4 @@
-using Kingmaker.Globalmap.SystemMap;
+using Kingmaker.EntitySystem.Entities;
 
 namespace Kingmaker.Globalmap.Interaction;
 
@@ -8,5 +8,5 @@ public interface IStarSystemInteraction
 
 	bool IsInteractable();
 
-	void Interact(StarSystemObjectEntity entity);
+	void Interact(MechanicEntity entity);
 }

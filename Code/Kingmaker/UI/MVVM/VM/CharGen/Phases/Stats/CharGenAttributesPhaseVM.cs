@@ -209,10 +209,10 @@ public class CharGenAttributesPhaseVM : CharGenBackgroundBasePhaseVM<CharGenAttr
 		}
 		foreach (CharGenAttributesItemVM item in Items)
 		{
-			ModifiableValue stat = value.TargetUnit.Stats.GetStat(item.StatType);
-			ModifiableValue stat2 = value.PreviewUnit.Stats.GetStat(item.StatType);
-			item.StatValue.Value = stat2.ModifiedValue;
-			item.DiffValue.Value = stat2.ModifiedValue - stat.ModifiedValue;
+			ModifiableValue statRaw = value.TargetUnit.Stats.GetStatRaw(item.StatType);
+			ModifiableValue statRaw2 = value.PreviewUnit.Stats.GetStatRaw(item.StatType);
+			item.StatValue.Value = statRaw2.ModifiedValue;
+			item.DiffValue.Value = statRaw2.ModifiedValue - statRaw.ModifiedValue;
 			int num2 = m_StatRanks[item.StatType];
 			item.StatRanks.Value = num2;
 			item.CanAdvance.Value = num > 0 && num2 < 2;
@@ -228,7 +228,7 @@ public class CharGenAttributesPhaseVM : CharGenBackgroundBasePhaseVM<CharGenAttr
 				}
 				return false;
 			});
-			item.UpdateTooltip(stat2);
+			item.UpdateTooltip(statRaw2);
 		}
 		UpdatePreviewUnit();
 		UpdateIsCompleted();

@@ -54,9 +54,12 @@ public class CharInfoExperienceVM : CharInfoComponentVM, ILevelUpManagerUIHandle
 
 	private void UpdateData()
 	{
-		UpdateExp();
-		UpdateLevel();
-		UpdatePsyRating();
+		if (Unit.Value != null)
+		{
+			UpdateExp();
+			UpdateLevel();
+			UpdatePsyRating();
+		}
 	}
 
 	private void UpdateExp()

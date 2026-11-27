@@ -97,6 +97,11 @@ public abstract class CommandBase : ElementsScriptableObject, IEvaluationErrorHa
 		return null;
 	}
 
+	public virtual bool WaitForLoadingBeforeNextCommand(CutscenePlayerData player)
+	{
+		return false;
+	}
+
 	public virtual bool TrySkip(CutscenePlayerData player)
 	{
 		return !IsContinuous;

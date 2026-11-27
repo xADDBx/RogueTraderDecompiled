@@ -3,10 +3,12 @@ using System.Linq;
 using Code.GameCore.Mics;
 using Kingmaker.AreaLogic.Cutscenes;
 using Kingmaker.Blueprints.Area;
+using Kingmaker.Controllers;
 using Kingmaker.Controllers.Optimization;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Interfaces;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.Globalmap.SectorMap;
 using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.Mechanics.Entities;
@@ -51,6 +53,8 @@ public class PersistentState : IPersistentState, InterfaceService
 
 	public readonly EntityPool<SectorMapRumourEntity> SectorMapRumours = new EntityPool<SectorMapRumourEntity>();
 
+	public readonly EntityPool<ProcessionalMapObjectEntity> ProcessionalMapObjects = new EntityPool<ProcessionalMapObjectEntity>();
+
 	public readonly List<AbstractUnitEntity> AllAwakeUnits = new List<AbstractUnitEntity>();
 
 	public readonly List<BaseUnitEntity> AllBaseAwakeUnits = new List<BaseUnitEntity>();
@@ -60,6 +64,10 @@ public class PersistentState : IPersistentState, InterfaceService
 	public InGameSettings InGameSettings = new InGameSettings();
 
 	public CoopData CoopData = new CoopData();
+
+	public IEnumerable<AbstractUnitEntity> AllUnitsIncludingSpawning => AllUnits.Concat(UnitsAwaitingSpawn<AbstractUnitEntity>());
+
+	public IEnumerable<BaseUnitEntity> AllBaseUnitsIncludingSpawning => AllBaseUnits.Concat(UnitsAwaitingSpawn<BaseUnitEntity>());
 
 	public IEnumerable<BaseUnitEntity> AllBaseAwakeUnitsForSure => AllBaseAwakeUnits.Where((BaseUnitEntity x) => x.IsInGame);
 
@@ -97,6 +105,17 @@ public class PersistentState : IPersistentState, InterfaceService
 	private static bool NotFake(AbstractUnitEntity unit)
 	{
 		return !unit.Blueprint.IsFake;
+	}
+
+	public IEnumerable<T> UnitsAwaitingSpawn<T>() where T : AbstractUnitEntity
+	{
+		foreach (EntitySpawnController.SpawnEntry item in Game.Instance.EntitySpawner.CreationQueue)
+		{
+			if (item.Entity is T val && !val.IsInState && NotFake(val) && val.ShouldBeEnumeratedByEntityPoolEnumerator)
+			{
+				yield return val;
+			}
+		}
 	}
 
 	private static bool IsExtra(AbstractUnitEntity unit)

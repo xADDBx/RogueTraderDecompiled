@@ -36,7 +36,7 @@ public class UnitCommandController : BaseUnitController
 				}
 			}
 			unit.Commands.RemoveFinishedAndUpdateQueue();
-			bool flag = unit.Commands.Empty;
+			bool flag = unit.Commands.Empty && !unit.Commands.IsTraversingLink;
 			if (flag)
 			{
 				foreach (AbilityExecutionProcess ability in Game.Instance.AbilityExecutor.Abilities)
@@ -69,29 +69,19 @@ public class UnitCommandController : BaseUnitController
 		{
 			return;
 		}
-		AbstractUnitEntity targetUnit = command.TargetUnit;
-		if (command.ShouldBeInterrupted)
+		_ = command.TargetUnit;
+		if (command.ShouldBeInterrupted || IsTargetInvalid(command))
 		{
-			goto IL_005b;
+			command.Interrupt();
 		}
-		if (targetUnit != null)
-		{
-			TargetWrapper target = command.Target;
-			if ((object)target != null && !target.IsPoint && (!targetUnit.IsInState || AbstractUnitCommand.CommandTargetUntargetable(command.Executor, targetUnit)))
-			{
-				goto IL_005b;
-			}
-		}
-		goto IL_0061;
-		IL_005b:
-		command.Interrupt();
-		goto IL_0061;
-		IL_0061:
 		if (!command.IsStarted)
 		{
 			if (command.Params.InterruptAsSoonAsPossible)
 			{
-				command.Interrupt();
+				if (!command.Executor.Commands.IsTraversingLink)
+				{
+					command.Interrupt();
+				}
 			}
 			else if (!command.IsStartBlocked)
 			{
@@ -121,11 +111,33 @@ public class UnitCommandController : BaseUnitController
 			{
 				command.Executor.Commands.InterruptAllInterruptible();
 			}
-			else if (command.Params.InterruptAsSoonAsPossible && command.IsInterruptible)
+			else if (command.Params.InterruptAsSoonAsPossible && command.IsInterruptible && !command.Executor.Commands.IsTraversingLink)
 			{
 				command.Interrupt();
 			}
 		}
+	}
+
+	private static bool IsTargetInvalid(AbstractUnitCommand command)
+	{
+		TargetWrapper target = command.Target;
+		if ((object)target == null || target.IsPoint)
+		{
+			return false;
+		}
+		if (target.IsEntityUnresolved)
+		{
+			return !command.IsActed;
+		}
+		if (target.Entity is AbstractUnitEntity abstractUnitEntity)
+		{
+			if (abstractUnitEntity.IsInState)
+			{
+				return AbstractUnitCommand.CommandTargetUntargetable(command.Executor, abstractUnitEntity);
+			}
+			return true;
+		}
+		return false;
 	}
 
 	private static bool ShouldStartCommand(AbstractUnitCommand command)
@@ -149,7 +161,7 @@ public class UnitCommandController : BaseUnitController
 			return true;
 		}
 		PartUnitState stateOptional = executor.GetStateOptional();
-		if ((stateOptional != null && !stateOptional.CanAct) || (executor.View is UnitEntityView unitEntityView && Game.Instance.HandsEquipmentController.IsUpdateScheduledFor(unitEntityView.HandsEquipment)))
+		if ((stateOptional != null && !stateOptional.CanAct) || (executor.View is UnitEntityView unitEntityView && Game.Instance.HandsEquipmentController.IsUpdateShouldBeScheduledFor(unitEntityView.HandsEquipment)))
 		{
 			return false;
 		}
@@ -162,7 +174,7 @@ public class UnitCommandController : BaseUnitController
 		AbstractUnitEntity executor = command.Executor;
 		UnitEntityView unitEntityView = executor.View as UnitEntityView;
 		_ = unitEntityView != null;
-		bool flag = unitEntityView != null && Game.Instance.HandsEquipmentController.IsUpdateScheduledFor(unitEntityView.HandsEquipment);
+		bool flag = unitEntityView != null && Game.Instance.HandsEquipmentController.IsUpdateShouldBeScheduledFor(unitEntityView.HandsEquipment);
 		bool flag2 = executor.AnimationManager != null && executor.AnimationManager.IsPreventingMovement;
 		if (!((executor.AreHandsBusyWithAnimation && !command.DontWaitForHands) || flag))
 		{

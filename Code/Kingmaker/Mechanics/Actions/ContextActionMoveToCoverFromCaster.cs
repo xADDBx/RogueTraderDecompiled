@@ -1,12 +1,16 @@
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Controllers.Units;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
-using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.Utility;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View.Covers;
@@ -32,6 +36,9 @@ public class ContextActionMoveToCoverFromCaster : ContextAction
 	[HideIf("MoveToCaster")]
 	private bool RunFromCaster;
 
+	[SerializeField]
+	private bool m_ProvokeAttackOfOpportunity;
+
 	public override string GetCaption()
 	{
 		string text = "";
@@ -48,18 +55,49 @@ public class ContextActionMoveToCoverFromCaster : ContextAction
 
 	protected override void RunAction()
 	{
-		if (m_coverTypesInPreferrableOrder.Empty() || m_movementRange <= 0 || !(base.Caster is BaseUnitEntity) || !(base.Target?.Entity is BaseUnitEntity baseUnitEntity) || baseUnitEntity.View == null)
+		if (m_coverTypesInPreferrableOrder.Empty() || m_movementRange <= 0)
 		{
 			return;
 		}
-		Dictionary<GraphNode, WarhammerPathPlayerCell> reachableTiles = PathfindingService.Instance.FindAllReachableTiles_Blocking(baseUnitEntity.View.MovementAgent, base.TargetEntity.Position, m_movementRange, ignoreThreateningAreaCost: true);
-		if (reachableTiles.Empty())
+		MechanicEntity caster2 = base.Caster;
+		BaseUnitEntity caster = caster2 as BaseUnitEntity;
+		if (caster != null && base.Target?.Entity is BaseUnitEntity baseUnitEntity && !(baseUnitEntity.View == null))
 		{
-			return;
+			MechanicsContext context = base.Context;
+			TargetWrapper target = base.Target;
+			Vector3 position = base.TargetEntity.Position;
+			TurnBasedPathfindingService.Instance.FindAllReachableTiles_Delayed(baseUnitEntity.View.MovementAgent, position, m_movementRange, delegate(Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+			{
+				OnReachableCalculated(context, caster, target, reachable);
+			}, ignoreThreateningAreaCost: true);
 		}
-		LosCalculations.CoverType coverTypeForNode = GetCoverTypeForNode(baseUnitEntity.CurrentNode.node);
-		Dictionary<LosCalculations.CoverType, List<GraphNode>> dictionary = (from node in reachableTiles.Keys
-			group node by GetCoverTypeForNode(node)).ToDictionary((IGrouping<LosCalculations.CoverType, GraphNode> group) => group.Key, (IGrouping<LosCalculations.CoverType, GraphNode> group) => group.ToList());
+	}
+
+	private void OnReachableCalculated(MechanicsContext context, BaseUnitEntity caster, TargetWrapper target, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		if (reachable != null && reachable.Count != 0)
+		{
+			GraphNode graphNode = FindBestCoverNode(context, caster, target, reachable);
+			if (graphNode != null)
+			{
+				MoveToCoverCommand(target, graphNode);
+			}
+		}
+	}
+
+	[CanBeNull]
+	private GraphNode FindBestCoverNode(MechanicsContext context, BaseUnitEntity caster, TargetWrapper target, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		if (target?.Entity == null)
+		{
+			return null;
+		}
+		Vector3 casterBestShootingPosition = GetCasterBestShootingPosition(context, caster, target);
+		GraphNode node2 = target.Entity.CurrentNode.node;
+		LosCalculations.CoverType coverTypeForNode = GetCoverTypeForNode(casterBestShootingPosition, caster, target, node2);
+		Dictionary<LosCalculations.CoverType, List<GraphNode>> dictionary = (from node in reachable.Keys
+			group node by GetCoverTypeForNode(casterBestShootingPosition, caster, target, node)).ToDictionary((IGrouping<LosCalculations.CoverType, GraphNode> group) => group.Key, (IGrouping<LosCalculations.CoverType, GraphNode> group) => group.ToList());
+		GraphNode graphNode = null;
 		LosCalculations.CoverType[] coverTypesInPreferrableOrder = m_coverTypesInPreferrableOrder;
 		foreach (LosCalculations.CoverType coverType in coverTypesInPreferrableOrder)
 		{
@@ -67,30 +105,40 @@ public class ContextActionMoveToCoverFromCaster : ContextAction
 			{
 				break;
 			}
-			if (!dictionary[coverType].Empty())
+			if (dictionary.TryGetValue(coverType, out var value) && !value.Empty())
 			{
-				IOrderedEnumerable<GraphNode> source = (MoveToCaster ? dictionary[coverType].OrderBy((GraphNode node) => base.Caster.DistanceTo(reachableTiles[node].Position)) : ((!RunFromCaster) ? dictionary[coverType].OrderBy((GraphNode node) => reachableTiles[node].Length) : dictionary[coverType].OrderByDescending((GraphNode node) => base.Caster.DistanceTo(reachableTiles[node].Position))));
-				GraphNode graphNode = source.First();
-				WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(baseUnitEntity.View.MovementAgent, graphNode.Vector3Position, limitRangeByActionPoints: false);
-				using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, base.Caster))
+				IOrderedEnumerable<GraphNode> source = (MoveToCaster ? value.OrderBy((GraphNode node) => caster.DistanceTo(reachable[node].Position)) : ((!RunFromCaster) ? value.OrderBy((GraphNode node) => reachable[node].Length) : value.OrderByDescending((GraphNode node) => caster.DistanceTo(reachable[node].Position))));
+				graphNode = source.FirstOrDefault((GraphNode node) => target.Entity.CanStandHere(node));
+				if (graphNode != null)
 				{
-					base.AbilityContext?.TemporarilyBlockLastPathNode(warhammerPathPlayer, baseUnitEntity);
-					UnitMoveToProperParams cmdParams = new UnitMoveToProperParams(ForcedPath.Construct(warhammerPathPlayer), 0f);
-					baseUnitEntity.Commands.Run(cmdParams);
 					break;
 				}
 			}
 		}
+		return graphNode;
 	}
 
-	private LosCalculations.CoverType GetCoverTypeForNode(GraphNode node)
+	private void MoveToCoverCommand(TargetWrapper target, GraphNode resultNode)
 	{
-		Vector3 origin = base.Caster.Position;
-		BlueprintAbility sourceAbility = base.Context.SourceAbility;
-		if (sourceAbility != null && sourceAbility.UseBestShootingPosition)
+		if (target?.Entity is BaseUnitEntity baseUnitEntity && !(baseUnitEntity.View == null))
 		{
-			origin = LosCalculations.GetBestShootingNode(base.Caster.CurrentUnwalkableNode, base.Caster.SizeRect, base.Target.NearestNode, base.Target.SizeRect).Vector3Position;
+			ForcedMoveParams parameters = new ForcedMoveParams(m_ProvokeAttackOfOpportunity, ignoreThreateningArea: false, passThroughUnits: false);
+			UnitForcedMoveService.Instance.TryMoveToNode(baseUnitEntity, (CustomGridNodeBase)resultNode, parameters, (WarhammerPathPlayer path) => ForcedPath.Construct(path), null);
 		}
-		return LosCalculations.GetWarhammerLos(origin, base.Caster.SizeRect, node.Vector3Position, base.Target.SizeRect).CoverType;
+	}
+
+	private static Vector3 GetCasterBestShootingPosition(MechanicsContext context, MechanicEntity caster, TargetWrapper target)
+	{
+		BlueprintAbility sourceAbility = context.SourceAbility;
+		if (sourceAbility == null || !sourceAbility.UseBestShootingPosition)
+		{
+			return caster.Position;
+		}
+		return LosCalculations.GetBestShootingNode(caster.CurrentUnwalkableNode, caster.SizeRect, target.NearestNode, target.SizeRect).Vector3Position;
+	}
+
+	private static LosCalculations.CoverType GetCoverTypeForNode(Vector3 casterLosPosition, MechanicEntity caster, TargetWrapper target, GraphNode node)
+	{
+		return LosCalculations.GetWarhammerLos(casterLosPosition, caster.SizeRect, node.Vector3Position, target.SizeRect).CoverType;
 	}
 }

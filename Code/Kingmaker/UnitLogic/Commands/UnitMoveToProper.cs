@@ -98,7 +98,7 @@ public sealed class UnitMoveToProper : UnitCommand<UnitMoveToProperParams>
 			ForceFinish(ResultType.Fail);
 			return;
 		}
-		base.Executor.View.MovementAgent.ForcePath(base.ForcedPath, base.Params.DisableApproachRadius);
+		base.Executor.View.MovementAgent.ForcePath(base.ForcedPath, base.Params.DisableApproachRadius, base.Params.FollowPathExactly);
 		float num = CalculatePathCost();
 		MovePointsSpent = Mathf.Min(num, base.Executor.CombatState.ActionPointsBlue);
 		if (num > MovePointsSpent)

@@ -59,6 +59,24 @@ public class UnitSquad : MechanicEntity, IHashable
 		}
 	}
 
+	[CanBeNull]
+	public BaseUnitEntity Representative
+	{
+		get
+		{
+			BaseUnitEntity leader = Leader;
+			if (leader == null || leader.IsDead || !leader.IsInGame)
+			{
+				return m_Units.FirstItem(delegate(UnitReference i)
+				{
+					BaseUnitEntity baseUnitEntity = i.ToBaseUnitEntity();
+					return baseUnitEntity != null && !baseUnitEntity.IsDead && baseUnitEntity.IsInGame;
+				}).ToBaseUnitEntity();
+			}
+			return leader;
+		}
+	}
+
 	public ReadonlyList<UnitReference> Units => m_Units.Where((UnitReference x) => x.Entity.ToBaseUnitEntity().IsInGame).ToList();
 
 	public int Count => m_Units.Count;

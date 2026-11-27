@@ -1,4 +1,5 @@
 using System;
+using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem.Properties.BaseGetter;
@@ -9,11 +10,11 @@ namespace Kingmaker.EntitySystem.Properties.Getters;
 [TypeId("8b735fb67eb84e3a908bab143b93ede0")]
 public class CheckAbilityCasterHasFactGetter : PropertyGetter, PropertyContextAccessor.IOptionalAbility, PropertyContextAccessor.IOptional, PropertyContextAccessor.IBase
 {
-	public BlueprintFact CheckedFact;
+	public BlueprintUnitFactReference CheckedFact;
 
 	protected override int GetBaseValue()
 	{
-		if (!(this.GetAbility()?.Caster?.Facts.Contains(CheckedFact)).GetValueOrDefault())
+		if (!(this.GetAbility()?.Caster?.Facts.Contains((BlueprintUnitFact)CheckedFact)).GetValueOrDefault())
 		{
 			return 0;
 		}

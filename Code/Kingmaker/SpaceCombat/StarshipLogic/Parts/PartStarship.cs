@@ -30,17 +30,17 @@ public class PartStarship : BaseUnitPart, IAreaHandler, ISubscriber, IDifficulty
 
 	private PartUnitCombatState CombatState => base.Owner.GetRequired<PartUnitCombatState>();
 
-	public int Inertia => StatsContainer.GetStat(StatType.Inertia);
+	public int Inertia => StatsContainer.GetStatRaw(StatType.Inertia);
 
-	public int Evasion => StatsContainer.GetStat(StatType.Evasion);
+	public int Evasion => StatsContainer.GetStatRaw(StatType.Evasion);
 
-	public ModifiableValue Crew => StatsContainer.GetStat(StatType.Crew);
+	public ModifiableValue Crew => StatsContainer.GetStatRaw(StatType.Crew);
 
-	public ModifiableValue TurretRating => StatsContainer.GetStat(StatType.TurretRating);
+	public ModifiableValue TurretRating => StatsContainer.GetStatRaw(StatType.TurretRating);
 
-	public ModifiableValue TurretRadius => StatsContainer.GetStat(StatType.TurretRadius);
+	public ModifiableValue TurretRadius => StatsContainer.GetStatRaw(StatType.TurretRadius);
 
-	public ModifiableValue MilitaryRating => StatsContainer.GetStat(StatType.MilitaryRating);
+	public ModifiableValue MilitaryRating => StatsContainer.GetStatRaw(StatType.MilitaryRating);
 
 	protected override void OnAttach()
 	{

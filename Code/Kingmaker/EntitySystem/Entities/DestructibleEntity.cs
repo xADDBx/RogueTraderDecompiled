@@ -19,6 +19,12 @@ namespace Kingmaker.EntitySystem.Entities;
 
 public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IEntityPartOwner<PartStatsContainer>, IEntityPartOwner, PartHealth.IOwner, IEntityPartOwner<PartHealth>, PartDestructionStagesManager.IOwner, IEntityPartOwner<PartDestructionStagesManager>, IHashable
 {
+	private Rect m_FootprintBounds;
+
+	private IntRect m_SizeRect;
+
+	private Vector3 m_Forward;
+
 	public new BlueprintDestructibleObject Blueprint => (BlueprintDestructibleObject)base.Blueprint;
 
 	public new DestructibleEntityView View => (DestructibleEntityView)base.View;
@@ -26,6 +32,19 @@ public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IE
 	public override ViewHandlingOnDisposePolicyType DefaultViewHandlingOnDisposePolicy => ViewHandlingOnDisposePolicyType.Deactivate;
 
 	public override bool CanBeAttackedDirectly => View.Or(null)?.CanBeAttackedDirectly ?? base.CanBeAttackedDirectly;
+
+	public override string Name
+	{
+		get
+		{
+			string text = View.Or(null)?.NameOverride;
+			if (string.IsNullOrEmpty(text))
+			{
+				return base.Name;
+			}
+			return text;
+		}
+	}
 
 	public PartStatsContainer Stats => GetRequired<PartStatsContainer>();
 
@@ -39,16 +58,16 @@ public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IE
 	{
 		get
 		{
-			Vector2 vector = View.Or(null)?.Bounds.size ?? default(Vector2);
-			int num = Math.Max(0, Mathf.CeilToInt(vector.x / GraphParamsMechanicsCache.GridCellSize) - 1);
-			int num2 = Math.Max(0, Mathf.CeilToInt(vector.y / GraphParamsMechanicsCache.GridCellSize) - 1);
-			int num3 = ((num >= 2) ? (-(num / 2)) : 0);
-			int num4 = ((num < 2) ? num : (num + num3));
-			int num5 = ((num2 >= 2) ? (-(num2 / 2)) : 0);
-			int num6 = ((num2 < 2) ? num2 : (num2 + num5));
-			int val = num4 - num3;
-			int val2 = num6 - num5;
-			return new IntRect(0, 0, Math.Min(val, val2), Math.Max(val, val2));
+			Rect rect = View.Or(null)?.Bounds ?? default(Rect);
+			if (rect == default(Rect))
+			{
+				return default(IntRect);
+			}
+			if (!TryUpdateFootprint(rect))
+			{
+				return default(IntRect);
+			}
+			return m_SizeRect;
 		}
 	}
 
@@ -56,12 +75,12 @@ public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IE
 	{
 		get
 		{
-			Vector2 vector = View.Or(null)?.Bounds.size ?? default(Vector2);
-			if (!(vector.x > vector.y))
+			Rect rect = View.Or(null)?.Bounds ?? default(Rect);
+			if (rect != default(Rect) && TryUpdateFootprint(rect))
 			{
-				return Vector3.back;
+				return m_Forward;
 			}
-			return Vector3.left;
+			return GetForward(rect.size.x, rect.size.y);
 		}
 	}
 
@@ -85,6 +104,38 @@ public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IE
 			BaseUnitEntity unit;
 			return !this.GetOccupiedNodes().Any((CustomGridNodeBase node) => node.TryGetUnit(out unit));
 		}
+	}
+
+	private bool TryUpdateFootprint(Rect bounds)
+	{
+		if (bounds == m_FootprintBounds)
+		{
+			return true;
+		}
+		CustomGridNodeBase nearestNodeXZUnwalkable = Position.GetNearestNodeXZUnwalkable();
+		if (nearestNodeXZUnwalkable == null || !(nearestNodeXZUnwalkable.Graph is CustomGridGraph graph))
+		{
+			return false;
+		}
+		IntRect cellsUnderBounds = GridAreaHelper.GetCellsUnderBounds(graph, bounds);
+		Vector3 forward = GetForward(cellsUnderBounds.Width, cellsUnderBounds.Height);
+		IntRect rect = new IntRect(0, 0, Math.Min(cellsUnderBounds.Width, cellsUnderBounds.Height) - 1, Math.Max(cellsUnderBounds.Width, cellsUnderBounds.Height) - 1);
+		IntRect bounds2 = GridAreaHelper.GetOffsets(rect, CustomGraphHelper.GuessDirection(forward)).Bounds;
+		int num = cellsUnderBounds.xmin - nearestNodeXZUnwalkable.XCoordinateInGrid - bounds2.xmin;
+		int num2 = cellsUnderBounds.ymin - nearestNodeXZUnwalkable.ZCoordinateInGrid - bounds2.ymin;
+		m_SizeRect = new IntRect(num, num2, num + rect.Width - 1, num2 + rect.Height - 1);
+		m_Forward = forward;
+		m_FootprintBounds = bounds;
+		return true;
+	}
+
+	private static Vector3 GetForward(float sizeX, float sizeZ)
+	{
+		if (!(sizeX > sizeZ))
+		{
+			return Vector3.back;
+		}
+		return Vector3.left;
 	}
 
 	public DestructibleEntity(DestructibleEntityView view)
@@ -133,7 +184,18 @@ public class DestructibleEntity : MapObjectEntity, PartStatsContainer.IOwner, IE
 	[CanBeNull]
 	public static DestructibleEntity FindByNode(CustomGridNodeBase node)
 	{
-		return Game.Instance.State.DestructibleEntities.FirstOrDefault((DestructibleEntity i) => i.GetOccupiedNodes().Contains(node));
+		if (node == null)
+		{
+			return null;
+		}
+		foreach (DestructibleEntity destructibleEntity in Game.Instance.State.DestructibleEntities)
+		{
+			if (destructibleEntity.GetOccupiedNodes().Contains(node))
+			{
+				return destructibleEntity;
+			}
+		}
+		return null;
 	}
 
 	public override Hash128 GetHash128()

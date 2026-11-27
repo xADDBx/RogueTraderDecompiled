@@ -8,14 +8,17 @@ using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.GameCommands;
 using Kingmaker.Mechanics.Entities;
+using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Parts;
+using Kingmaker.Utility;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
+using Owlcat.Runtime.Core.Utility;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -78,6 +81,11 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 			return false;
 		}
 	}
+
+	[CanBeNull]
+	private WarhammerNodeLinkTraverser LinkTraverser => base.Owner.View.Or(null)?.AgentASP.Or(null)?.NodeLinkTraverser;
+
+	public bool IsTraversingLink => LinkTraverser?.IsTraverseRunning ?? false;
 
 	public bool Contains(AbstractUnitCommand command)
 	{
@@ -154,6 +162,7 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 			}
 			if (!fromQueue && TryAddToQueueInsteadOfRunImmediately(cmdParams))
 			{
+				TryReverseClimb(cmdParams);
 				return UnitCommandHandle.Request(cmdParams);
 			}
 			ClearCurrent(interrupt: true);
@@ -172,6 +181,12 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 			}
 			return UnitCommandHandle.Request(m_Current);
 		}
+	}
+
+	public static void RedirectCommandTarget([NotNull] AbstractUnitCommand cmd, [NotNull] TargetWrapper newTarget)
+	{
+		cmd.Params.SetTarget(newTarget);
+		UpdateCombatTarget(cmd);
 	}
 
 	private static void UpdateCombatTarget(AbstractUnitCommand cmd)
@@ -264,6 +279,13 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 			AddToQueueInternal(next, first: false);
 			return true;
 		}
+		current = m_Current;
+		if (current != null && !current.IsFinished && IsTraversingLink && !next.FromCutscene)
+		{
+			m_Current.Params.InterruptAsSoonAsPossible = true;
+			AddToQueueInternal(next, first: false);
+			return true;
+		}
 		if (m_Current is UnitMoveTo || next is UnitMoveToParams)
 		{
 			return false;
@@ -284,6 +306,19 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 			num = 0;
 		}
 		return (byte)num != 0;
+	}
+
+	private void TryReverseClimb(UnitCommandParams next)
+	{
+		AbstractUnitCommand current = m_Current;
+		if (current != null && current.IsInterruptible && IsTraversingLink && next is UnitMoveToParams)
+		{
+			ForcedPath forcedPath = next.ForcedPath;
+			if (forcedPath != null)
+			{
+				LinkTraverser.TryReverseClimb(forcedPath);
+			}
+		}
 	}
 
 	private void ClearCommand([CanBeNull] AbstractUnitCommand cmd, bool interrupt)
@@ -394,7 +429,14 @@ public sealed class PartUnitCommands : EntityPart<AbstractUnitEntity>, IUnitCond
 		AbstractUnitCommand current = m_Current;
 		if (current != null && current.IsMoveUnit)
 		{
-			ClearCurrent(interrupt: true);
+			if (m_Current.IsInterruptible && IsTraversingLink)
+			{
+				m_Current.Params.InterruptAsSoonAsPossible = true;
+			}
+			else
+			{
+				ClearCurrent(interrupt: true);
+			}
 		}
 	}
 

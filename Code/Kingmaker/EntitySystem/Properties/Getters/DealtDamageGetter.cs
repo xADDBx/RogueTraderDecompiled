@@ -5,6 +5,7 @@ using Kingmaker.EntitySystem.Properties.BaseGetter;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
+using Kingmaker.UnitLogic.Abilities;
 
 namespace Kingmaker.EntitySystem.Properties.Getters;
 
@@ -14,7 +15,30 @@ public class DealtDamageGetter : PropertyGetter, PropertyContextAccessor.IRule, 
 {
 	protected override int GetBaseValue()
 	{
+		if (base.PropertyContext.Rule == null)
+		{
+			return GetDamageFromContext();
+		}
 		RulebookEvent rule = this.GetRule();
+		return GetDamageFromRule(rule);
+	}
+
+	protected override string GetInnerCaption(bool useLineBreaks)
+	{
+		return "Damage";
+	}
+
+	private int GetDamageFromContext()
+	{
+		if (base.PropertyContext.MechanicContext is AbilityExecutionContext abilityExecutionContext)
+		{
+			return abilityExecutionContext.HandedCast?.DealtDamage ?? abilityExecutionContext.DealtDamage;
+		}
+		throw new ElementLogicException(this);
+	}
+
+	private int GetDamageFromRule(RulebookEvent rule)
+	{
 		if (rule is RulePerformAttack rulePerformAttack)
 		{
 			return rulePerformAttack.ResultDamageValue;
@@ -28,10 +52,5 @@ public class DealtDamageGetter : PropertyGetter, PropertyContextAccessor.IRule, 
 			return ruleRollDamage.ResultValue;
 		}
 		throw new ElementLogicException(this);
-	}
-
-	protected override string GetInnerCaption(bool useLineBreaks)
-	{
-		return "Damage";
 	}
 }

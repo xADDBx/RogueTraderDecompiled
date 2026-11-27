@@ -9,6 +9,7 @@ using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo;
 using Kingmaker.Code.UI.MVVM.VM.Common;
 using Kingmaker.Code.UI.MVVM.VM.LoadingScreen;
 using Kingmaker.Code.UI.MVVM.VM.MainMenu;
+using Kingmaker.Code.UI.MVVM.VM.ProcessionalMap;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows;
 using Kingmaker.Code.UI.MVVM.VM.Space;
 using Kingmaker.Code.UI.MVVM.VM.SpaceCombat;
@@ -70,6 +71,8 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 
 	public SpaceVM SpaceVM { get; private set; }
 
+	public ProcessionalMapVM ProcessionalMapVM { get; private set; }
+
 	public MainMenuVM MainMenuVM { get; private set; }
 
 	public LoadingScreenRootVM LoadingScreenRootVM { get; private set; }
@@ -85,6 +88,8 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	public bool IsSurface => SurfaceVM != null;
 
 	public bool IsSpace => SpaceVM != null;
+
+	public bool IsProcessionalMap => ProcessionalMapVM != null;
 
 	public bool IsLoadingScreen => LoadingScreenRootVM?.LoadingScreenVM.Value != null;
 
@@ -110,9 +115,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.LootContextVM.LootVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.LootContextVM.LootVM.Value == null && SpaceVM?.StaticPartVM.LootContextVM.LootVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.LootContextVM.LootVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.LootContextVM.LootVM.Value != null;
 			}
 			return true;
 		}
@@ -126,9 +131,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.VendorVM?.Value == null)
+			if (SurfaceVM?.StaticPartVM.VendorVM?.Value == null && SpaceVM?.StaticPartVM.VendorVM?.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.VendorVM?.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.VendorVM?.Value != null;
 			}
 			return true;
 		}
@@ -138,9 +143,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.VendorSelectingWindowVM?.Value == null)
+			if (SurfaceVM?.StaticPartVM.VendorSelectingWindowVM?.Value == null && SpaceVM?.StaticPartVM.VendorSelectingWindowVM?.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.VendorSelectingWindowVM?.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.VendorSelectingWindowVM?.Value != null;
 			}
 			return true;
 		}
@@ -150,9 +155,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.GroupChangerContextVM.GroupChangerVm?.Value == null)
+			if (SurfaceVM?.StaticPartVM.GroupChangerContextVM.GroupChangerVm?.Value == null && SpaceVM?.StaticPartVM.GroupChangerContextVM.GroupChangerVm?.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.GroupChangerContextVM.GroupChangerVm?.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.GroupChangerContextVM.GroupChangerVm?.Value != null;
 			}
 			return true;
 		}
@@ -166,9 +171,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM?.InventoryVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM?.InventoryVM.Value == null && SpaceVM?.StaticPartVM.ServiceWindowsVM?.InventoryVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM?.InventoryVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM?.InventoryVM.Value != null;
 			}
 			return true;
 		}
@@ -178,9 +183,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.CargoManagementVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.CargoManagementVM.Value == null && SpaceVM?.StaticPartVM.ServiceWindowsVM.CargoManagementVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM.CargoManagementVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM.CargoManagementVM.Value != null;
 			}
 			return true;
 		}
@@ -190,9 +195,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.ShipCustomizationVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.ShipCustomizationVM.Value == null && SpaceVM?.StaticPartVM.ServiceWindowsVM.ShipCustomizationVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM.ShipCustomizationVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM.ShipCustomizationVM.Value != null;
 			}
 			return true;
 		}
@@ -202,9 +207,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.AugmentationsVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.AugmentationsVM.Value == null && SpaceVM?.StaticPartVM.ServiceWindowsVM.AugmentationsVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM.AugmentationsVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM.AugmentationsVM.Value != null;
 			}
 			return true;
 		}
@@ -214,9 +219,9 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.CharacterInfoVM.Value == null)
+			if (SurfaceVM?.StaticPartVM.ServiceWindowsVM.CharacterInfoVM.Value == null && SpaceVM?.StaticPartVM.ServiceWindowsVM.CharacterInfoVM.Value == null)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM.CharacterInfoVM.Value != null;
+				return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM.CharacterInfoVM.Value != null;
 			}
 			return true;
 		}
@@ -241,7 +246,11 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 			SurfaceVM surfaceVM = SurfaceVM;
 			if (surfaceVM == null || !surfaceVM.StaticPartVM.ServiceWindowsVM.CharInfoAbilitiesChooseMode)
 			{
-				return SpaceVM?.StaticPartVM.ServiceWindowsVM.CharInfoAbilitiesChooseMode ?? false;
+				SpaceVM spaceVM = SpaceVM;
+				if (spaceVM == null || !spaceVM.StaticPartVM.ServiceWindowsVM.CharInfoAbilitiesChooseMode)
+				{
+					return ProcessionalMapVM?.StaticPartVM.ServiceWindowsVM.CharInfoAbilitiesChooseMode ?? false;
+				}
 			}
 			return true;
 		}
@@ -255,11 +264,15 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 			if (surfaceVM == null || surfaceVM.StaticPartVM?.ServiceWindowsVM?.CharInfoPageType != CharInfoPageType.LevelProgression)
 			{
 				SpaceVM spaceVM = SpaceVM;
-				if (spaceVM == null)
+				if (spaceVM == null || spaceVM.StaticPartVM?.ServiceWindowsVM?.CharInfoPageType != CharInfoPageType.LevelProgression)
 				{
-					return false;
+					ProcessionalMapVM processionalMapVM = ProcessionalMapVM;
+					if (processionalMapVM == null)
+					{
+						return false;
+					}
+					return processionalMapVM.StaticPartVM?.ServiceWindowsVM?.CharInfoPageType == CharInfoPageType.LevelProgression;
 				}
-				return spaceVM.StaticPartVM?.ServiceWindowsVM?.CharInfoPageType == CharInfoPageType.LevelProgression;
 			}
 			return true;
 		}
@@ -302,6 +315,10 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 			{
 				return SurfaceVM.StaticPartVM.ServiceWindowsVM.CurrentWindow;
 			}
+			if (IsProcessionalMap)
+			{
+				return ProcessionalMapVM.StaticPartVM.ServiceWindowsVM.CurrentWindow;
+			}
 			if (!IsSpace)
 			{
 				return ServiceWindowsType.None;
@@ -322,6 +339,8 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 		}
 	}
 
+	public bool IsProcessionalMapScanShown => ProcessionalMapVM?.StaticPartVM.ScanVM.Value != null;
+
 	public bool IsInitiativeTrackerActive => (SurfaceVM?.StaticPartVM?.SurfaceHUDVM?.InitiativeTrackerVM?.Value?.ConsoleActive?.Value).GetValueOrDefault();
 
 	public bool CreditsAreShown => MainMenuVM?.CreditsVM?.Value != null;
@@ -332,15 +351,29 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 	{
 		get
 		{
-			if (!IsSpace)
+			if (IsSpace)
 			{
-				return SurfaceVM?.StaticPartVM?.DialogContextVM?.DialogVM?.Value != null;
+				return SpaceVM?.StaticPartVM?.DialogContextVM?.DialogVM?.Value != null;
 			}
-			return SpaceVM?.StaticPartVM?.DialogContextVM?.DialogVM?.Value != null;
+			if (IsProcessionalMap)
+			{
+				return ProcessionalMapVM?.StaticPartVM?.DialogContextVM?.DialogVM?.Value != null;
+			}
+			return SurfaceVM?.StaticPartVM?.DialogContextVM?.DialogVM?.Value != null;
 		}
 	}
 
-	public bool IsIngameMenuShown => SurfaceVM.StaticPartVM.SurfaceHUDVM.IngameMenuVM.IsShown;
+	public bool IsIngameMenuShown
+	{
+		get
+		{
+			if (!(SurfaceVM?.StaticPartVM?.SurfaceHUDVM?.IngameMenuVM?.IsShown).GetValueOrDefault() && !(SpaceVM?.StaticPartVM?.IngameMenuVM?.IsShown).GetValueOrDefault())
+			{
+				return (ProcessionalMapVM?.StaticPartVM?.IngameMenuVM?.IsShown).GetValueOrDefault();
+			}
+			return true;
+		}
+	}
 
 	public RootUIContext()
 	{
@@ -385,6 +418,8 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 		SurfaceVM = null;
 		SpaceVM?.Dispose();
 		SpaceVM = null;
+		ProcessionalMapVM?.Dispose();
+		ProcessionalMapVM = null;
 		DestroyView(m_UIView);
 		m_UIView = null;
 		LoadedUIScene = string.Empty;
@@ -409,6 +444,7 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 		MainMenuVM?.DestroyViewRecursive();
 		SurfaceVM?.DestroyViewRecursive();
 		SpaceVM?.DestroyViewRecursive();
+		ProcessionalMapVM?.DestroyViewRecursive();
 		DestroyView(m_UIView);
 		m_UIView = null;
 		LoadedUIScene = string.Empty;
@@ -442,15 +478,23 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 			MainMenuVM = new MainMenuVM();
 			viewModel = MainMenuVM;
 		}
-		else if (UIScene == "UI_Surface_Scene")
+		else
 		{
-			SurfaceVM = new SurfaceVM();
-			viewModel = SurfaceVM;
-		}
-		else if (UIScene == "UI_Space_Scene")
-		{
-			SpaceVM = new SpaceVM();
-			viewModel = SpaceVM;
+			switch (UIScene)
+			{
+			case "UI_Surface_Scene":
+				SurfaceVM = new SurfaceVM();
+				viewModel = SurfaceVM;
+				break;
+			case "UI_Space_Scene":
+				SpaceVM = new SpaceVM();
+				viewModel = SpaceVM;
+				break;
+			case "UI_ProcessionalMap_Scene":
+				ProcessionalMapVM = new ProcessionalMapVM();
+				viewModel = ProcessionalMapVM;
+				break;
+			}
 		}
 		yield return null;
 		IEnumerator createView = config.TryCreateViewCoroutine(viewModel, m_UIView);
@@ -508,25 +552,33 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 
 	private void SoftResetUiScene(string UIScene)
 	{
-		if (!string.IsNullOrEmpty(UIScene))
+		if (string.IsNullOrEmpty(UIScene))
 		{
-			SoftDisposeUiScene();
-			RootUIConfig config = GetConfig(UIScene);
-			if (UIScene == GameScenes.MainMenu)
-			{
-				m_UIView = config.TryCreateView(MainMenuVM);
-			}
-			else if (UIScene == "UI_Surface_Scene")
-			{
-				m_UIView = config.TryCreateView(SurfaceVM);
-			}
-			else if (UIScene == "UI_Space_Scene")
-			{
-				m_UIView = config.TryCreateView(SpaceVM);
-			}
-			LoadedUIScene = UIScene;
-			config.Unload();
+			return;
 		}
+		SoftDisposeUiScene();
+		RootUIConfig config = GetConfig(UIScene);
+		if (UIScene == GameScenes.MainMenu)
+		{
+			m_UIView = config.TryCreateView(MainMenuVM);
+		}
+		else
+		{
+			switch (UIScene)
+			{
+			case "UI_Surface_Scene":
+				m_UIView = config.TryCreateView(SurfaceVM);
+				break;
+			case "UI_Space_Scene":
+				m_UIView = config.TryCreateView(SpaceVM);
+				break;
+			case "UI_ProcessionalMap_Scene":
+				m_UIView = config.TryCreateView(ProcessionalMapVM);
+				break;
+			}
+		}
+		LoadedUIScene = UIScene;
+		config.Unload();
 	}
 
 	private static void DestroyView(MonoBehaviour view)

@@ -40,7 +40,7 @@ public static class Screenshot
 		DoCapture(Path.Combine(GetScreenshotPath(), GetScreenshotName()));
 	}
 
-	[Cheat(Name = "screenshot", Description = "capture screenshot")]
+	[Cheat(Name = "screenshot", Description = "Captures a screenshot to disk (optional output path and name).", Category = "Debug")]
 	public static void Capture(string path = null, string name = null)
 	{
 		UberLoggerAppWindow.Instance.IsShown = false;

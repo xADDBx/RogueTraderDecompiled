@@ -36,7 +36,7 @@ public abstract class WeatherMinMaxRateSpawnController<TSettings> : IWeatherEnti
 			return;
 		}
 		float num3 = Time.deltaTime / (num2 - num);
-		if (PFStatefulRandom.Weather.value <= num3)
+		if (PFStatefulRandom.Visuals.Fx.value <= num3)
 		{
 			m_TimeSinceLastSpawn = 0f;
 			Spawn(camera, weatherIntensity, windDirection, windIntensity);

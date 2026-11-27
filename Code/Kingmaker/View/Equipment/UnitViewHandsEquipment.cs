@@ -75,6 +75,18 @@ public class UnitViewHandsEquipment
 
 	public bool IsCombatStateConsistent => InCombat == ShouldBeInCombat;
 
+	public bool IsBuffLoopPlaying
+	{
+		get
+		{
+			if (Character != null && AnimationManager != null)
+			{
+				return AnimationManager.HasLiveBuffLoopAction;
+			}
+			return false;
+		}
+	}
+
 	private bool ShouldBeInCombat
 	{
 		get
@@ -330,7 +342,7 @@ public class UnitViewHandsEquipment
 		{
 			if (Active && GetSlotData(slot) != null)
 			{
-				if (InCombat && Owner.State.CanAct && slot.Active && !IsDollRoom)
+				if (InCombat && Owner.State.CanAct && slot.Active && !IsDollRoom && !IsBuffLoopPlaying)
 				{
 					StartCombatChangeAnimation();
 				}
@@ -346,7 +358,7 @@ public class UnitViewHandsEquipment
 	{
 		if (Active)
 		{
-			if (InCombat && Owner.State.CanAct && !IsDollRoom)
+			if (InCombat && Owner.State.CanAct && !IsDollRoom && !IsBuffLoopPlaying)
 			{
 				StartCombatChangeAnimation();
 			}
@@ -576,6 +588,11 @@ public class UnitViewHandsEquipment
 		}
 		foreach (KeyValuePair<HandsEquipmentSet, WeaponSet> set2 in Sets)
 		{
+			if (set2.Value != m_ActiveSet && !IsDollRoom)
+			{
+				set2.Value.MainHand.IsInHand = false;
+				set2.Value.OffHand.IsInHand = false;
+			}
 			if (!set2.Value.MainHand.VisualModel)
 			{
 				set2.Value.MainHand.MatchVisuals();
@@ -632,7 +649,7 @@ public class UnitViewHandsEquipment
 					{
 						if ((bool)m_ConsumableSlots[i])
 						{
-							UnityEngine.Object.Destroy(m_ConsumableSlots[i]);
+							EquipmentModelUtility.DestroyDetached(m_ConsumableSlots[i]);
 							m_ConsumableSlots[i] = null;
 						}
 					}
@@ -642,7 +659,7 @@ public class UnitViewHandsEquipment
 					}
 					if ((bool)m_ConsumableSlots[i])
 					{
-						UnityEngine.Object.Destroy(m_ConsumableSlots[i]);
+						EquipmentModelUtility.DestroyDetached(m_ConsumableSlots[i]);
 					}
 					UnitEquipmentVisualSlotType unitEquipmentVisualSlotType = s_ConsumableVisualSlots[i];
 					Transform visualSlotBone = GetVisualSlotBone(unitEquipmentVisualSlotType);
@@ -663,7 +680,7 @@ public class UnitViewHandsEquipment
 			{
 				if ((bool)m_ConsumableSlots[j])
 				{
-					UnityEngine.Object.Destroy(m_ConsumableSlots[j]);
+					EquipmentModelUtility.DestroyDetached(m_ConsumableSlots[j]);
 					m_ConsumableSlots[j] = null;
 					flag = true;
 				}
@@ -776,6 +793,19 @@ public class UnitViewHandsEquipment
 		UpdateLocatorTrackers();
 	}
 
+	public void UpdateWeaponChains()
+	{
+		if (!Active)
+		{
+			return;
+		}
+		foreach (WeaponSet value in Sets.Values)
+		{
+			value.MainHand.UpdateWeaponChain();
+			value.OffHand.UpdateWeaponChain();
+		}
+	}
+
 	public void SetCombatState(bool inCombat)
 	{
 		if (Active)
@@ -789,13 +819,32 @@ public class UnitViewHandsEquipment
 		}
 	}
 
-	public void SetCombatVisualState(bool inCombat)
+	public void SetCombatVisualState(bool inCombat, bool persistent = true)
 	{
 		if (Active)
 		{
 			m_ShouldBeInCombatVisual.Value = inCombat;
-			Owner.Body.InCombatVisual = m_ShouldBeInCombatVisual.Value;
+			if (persistent)
+			{
+				Owner.Body.InCombatVisual = m_ShouldBeInCombatVisual.Value;
+			}
 			Refresh();
+		}
+	}
+
+	public void MatchWithCurrentCombatStateImmediately()
+	{
+		if (!IsCombatStateConsistent)
+		{
+			if (m_Coroutine.IsRunning)
+			{
+				InterruptAnimation();
+			}
+			if (m_ActiveSet != GetSelectedWeaponSet())
+			{
+				UpdateActiveWeaponSetImmediately();
+			}
+			ForceSwitch(ShouldBeInCombat);
 		}
 	}
 
@@ -817,12 +866,16 @@ public class UnitViewHandsEquipment
 		{
 			return true;
 		}
-		if (!Owner.State.CanAct && !IsDollRoom)
+		if ((!Owner.State.CanAct || !Owner.LifeState.IsConscious) && !IsDollRoom)
 		{
 			if (Game.Instance.HandsEquipmentController != null)
 			{
 				Game.Instance.HandsEquipmentController.ScheduleUpdate(this);
 			}
+			return false;
+		}
+		if (IsBuffLoopPlaying && !IsDollRoom)
+		{
 			return false;
 		}
 		InCombat = ShouldBeInCombat;
@@ -836,6 +889,7 @@ public class UnitViewHandsEquipment
 			m_ActiveSet.OffHand.AttachModel(!InCombat);
 			m_ActiveSet.MainHand.MatchVisuals();
 			m_ActiveSet.MainHand.AttachModel(!InCombat);
+			RedistributeSlots();
 		}
 		if (m_Coroutine.IsRunning)
 		{
@@ -907,7 +961,6 @@ public class UnitViewHandsEquipment
 		if (Active)
 		{
 			InCombat = inCombat;
-			Owner.Body.InCombatVisual = InCombat;
 			m_ActiveSet.MainHand.IsInHand = inCombat && m_ActiveSet.MainHand.Slot.Active;
 			m_ActiveSet.MainHand.MatchVisuals();
 			m_ActiveSet.MainHand.AttachModel();
@@ -977,6 +1030,15 @@ public class UnitViewHandsEquipment
 			{
 				equipmentLight.gameObject.SetActive(isVisible);
 			}
+		}
+	}
+
+	public void DestroyWeaponEnchantmentFx()
+	{
+		foreach (KeyValuePair<HandsEquipmentSet, WeaponSet> set in Sets)
+		{
+			set.Value.MainHand.DestroyWeaponEnchantmentFx();
+			set.Value.OffHand.DestroyWeaponEnchantmentFx();
 		}
 	}
 
@@ -1068,7 +1130,7 @@ public class UnitViewHandsEquipment
 			if ((bool)m_ConsumableSlots[i])
 			{
 				PFLog.TechArt.Log($"[UnitViewHandsEquipment.HideConsumables] Destroying slot {i}: {m_ConsumableSlots[i].name}");
-				UnityEngine.Object.Destroy(m_ConsumableSlots[i]);
+				EquipmentModelUtility.DestroyDetached(m_ConsumableSlots[i]);
 				m_ConsumableSlots[i] = null;
 				num++;
 			}

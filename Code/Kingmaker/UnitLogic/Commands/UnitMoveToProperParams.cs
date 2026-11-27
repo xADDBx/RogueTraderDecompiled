@@ -57,6 +57,9 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
 	public bool DisableApproachRadius { get; set; }
 
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool FollowPathExactly { get; set; }
+
 	public override int DefaultApproachRadius => 10000;
 
 	protected override WalkSpeedType DefaultMovementType => WalkSpeedType.Run;
@@ -68,7 +71,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 	}
 
 	[MemoryPackConstructor]
-	public UnitMoveToProperParams(CountableFlag disableAttackOfOpportunity, float actionPointsPerCell, int actionPointsToSpend, float[] apCostPerEveryCell, int straightMoveLength, int diagonalsCount, bool disableApproachRadius)
+	public UnitMoveToProperParams(CountableFlag disableAttackOfOpportunity, float actionPointsPerCell, int actionPointsToSpend, float[] apCostPerEveryCell, int straightMoveLength, int diagonalsCount, bool disableApproachRadius, bool followPathExactly)
 	{
 		DisableAttackOfOpportunity = disableAttackOfOpportunity;
 		ActionPointsPerCell = actionPointsPerCell;
@@ -77,6 +80,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 		StraightMoveLength = straightMoveLength;
 		DiagonalsCount = diagonalsCount;
 		DisableApproachRadius = disableApproachRadius;
+		FollowPathExactly = followPathExactly;
 	}
 
 	public UnitMoveToProperParams([NotNull] ForcedPath path, float actionPointsPerCell)
@@ -160,7 +164,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 			writer.WriteNullObjectHeader();
 			return;
 		}
-		writer.WriteUnmanagedWithObjectHeader(21, in value.Type);
+		writer.WriteUnmanagedWithObjectHeader(22, in value.Type);
 		writer.WritePackable(in value.OwnerRef);
 		TargetWrapper value2 = value.Target;
 		writer.WritePackable(in value2);
@@ -177,7 +181,8 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 		ref readonly int straightMoveLength = ref value.StraightMoveLength;
 		ref readonly int diagonalsCount = ref value.DiagonalsCount;
 		value3 = value.DisableApproachRadius;
-		writer.WriteUnmanaged(in straightMoveLength, in diagonalsCount, in value3);
+		value4 = value.FollowPathExactly;
+		writer.WriteUnmanaged(in straightMoveLength, in diagonalsCount, in value3, in value4);
 	}
 
 	[Preserve]
@@ -209,7 +214,8 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 		int value20;
 		int value21;
 		bool value22;
-		if (memberCount == 21)
+		bool value23;
+		if (memberCount == 22)
 		{
 			if (value == null)
 			{
@@ -222,7 +228,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 				value16 = reader.ReadPackable<CountableFlag>();
 				reader.ReadUnmanaged<float, int>(out value17, out value18);
 				value19 = reader.ReadUnmanagedArray<float>();
-				reader.ReadUnmanaged<int, int, bool>(out value20, out value21, out value22);
+				reader.ReadUnmanaged<int, int, bool, bool>(out value20, out value21, out value22, out value23);
 			}
 			else
 			{
@@ -247,6 +253,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 				value20 = value.StraightMoveLength;
 				value21 = value.DiagonalsCount;
 				value22 = value.DisableApproachRadius;
+				value23 = value.FollowPathExactly;
 				reader.ReadUnmanaged<CommandType>(out value2);
 				reader.ReadPackable(ref value3);
 				reader.ReadPackable(ref value4);
@@ -268,13 +275,14 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 				reader.ReadUnmanaged<int>(out value20);
 				reader.ReadUnmanaged<int>(out value21);
 				reader.ReadUnmanaged<bool>(out value22);
+				reader.ReadUnmanaged<bool>(out value23);
 			}
 		}
 		else
 		{
-			if (memberCount > 21)
+			if (memberCount > 22)
 			{
-				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitMoveToProperParams), 21, memberCount);
+				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitMoveToProperParams), 22, memberCount);
 				return;
 			}
 			if (value == null)
@@ -300,6 +308,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 				value20 = 0;
 				value21 = 0;
 				value22 = false;
+				value23 = false;
 			}
 			else
 			{
@@ -324,6 +333,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 				value20 = value.StraightMoveLength;
 				value21 = value.DiagonalsCount;
 				value22 = value.DisableApproachRadius;
+				value23 = value.FollowPathExactly;
 			}
 			if (memberCount != 0)
 			{
@@ -388,7 +398,11 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 																							if (memberCount != 20)
 																							{
 																								reader.ReadUnmanaged<bool>(out value22);
-																								_ = 21;
+																								if (memberCount != 21)
+																								{
+																									reader.ReadUnmanaged<bool>(out value23);
+																									_ = 22;
+																								}
 																							}
 																						}
 																					}
@@ -412,7 +426,7 @@ public sealed class UnitMoveToProperParams : UnitCommandParams<UnitMoveToProper>
 			}
 			_ = value;
 		}
-		value = new UnitMoveToProperParams(value16, value17, value18, value19, value20, value21, value22)
+		value = new UnitMoveToProperParams(value16, value17, value18, value19, value20, value21, value22, value23)
 		{
 			Type = value2,
 			OwnerRef = value3,

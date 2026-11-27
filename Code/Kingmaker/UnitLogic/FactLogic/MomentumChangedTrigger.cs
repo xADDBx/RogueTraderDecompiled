@@ -20,16 +20,23 @@ public class MomentumChangedTrigger : UnitFactComponentDelegate, IGlobalRulebook
 	[SerializeField]
 	private bool m_RunActionsOnFactOwner;
 
+	[SerializeField]
+	[Tooltip("React only to momentum changes of the fact owner's momentum group")]
+	private bool m_OnlyOwnerMomentumGroup;
+
 	public void OnEventAboutToTrigger(RulePerformMomentumChange evt)
 	{
 	}
 
 	public void OnEventDidTrigger(RulePerformMomentumChange evt)
 	{
-		MechanicEntity mechanicEntity = (m_RunActionsOnFactOwner ? base.Owner : base.Context.MaybeCaster);
-		if (mechanicEntity != null && !mechanicEntity.IsPreview)
+		if (!m_OnlyOwnerMomentumGroup || (evt.ResultGroup != null && evt.ResultGroup == Game.Instance.TurnController.MomentumController.GetGroup(base.Owner)))
 		{
-			base.Fact.RunActionInContext(Actions, mechanicEntity.ToITargetWrapper());
+			MechanicEntity mechanicEntity = (m_RunActionsOnFactOwner ? base.Owner : base.Context.MaybeCaster);
+			if (mechanicEntity != null && !mechanicEntity.IsPreview)
+			{
+				base.Fact.RunActionInContext(Actions, mechanicEntity.ToITargetWrapper());
+			}
 		}
 	}
 

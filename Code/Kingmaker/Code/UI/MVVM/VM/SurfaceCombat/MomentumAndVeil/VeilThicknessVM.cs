@@ -14,7 +14,7 @@ using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.SurfaceCombat.MomentumAndVeil;
 
-public class VeilThicknessVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IPsychicPhenomenaUIHandler, ISubscriber, IAbilityTargetSelectionUIHandler, IAbilityTargetHoverUIHandler, IAbilityTargetMarkerHoverUIHandler, ITurnBasedModeHandler, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IGameModeHandler
+public class VeilThicknessVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IVeilThicknessChangedHandler, ISubscriber, IAbilityTargetSelectionUIHandler, IAbilityTargetHoverUIHandler, IAbilityTargetMarkerHoverUIHandler, ITurnBasedModeHandler, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IGameModeHandler
 {
 	public IntReactiveProperty Value = new IntReactiveProperty(0);
 

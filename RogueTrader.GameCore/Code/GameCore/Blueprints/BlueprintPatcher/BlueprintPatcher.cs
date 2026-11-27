@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Kingmaker;
 using Kingmaker.Blueprints;
@@ -34,26 +35,33 @@ public static class BlueprintPatcher
 
 	public static SimpleBlueprint TryPatchBlueprint(BlueprintPatch patch, SimpleBlueprint bp, string guid)
 	{
-		TryFixDeserialization(bp);
-		if (patch != null && patch.TargetGuid == guid)
+		if (bp == null || patch == null || patch.TargetGuid != guid)
+		{
+			return bp;
+		}
+		BlueprintJsonWrapper blueprintBeingRead = Json.BlueprintBeingRead;
+		if (blueprintBeingRead?.Data != bp)
+		{
+			Json.BlueprintBeingRead = new BlueprintJsonWrapper(bp);
+		}
+		try
 		{
 			foreach (BlueprintPatchOperation patchingOperation in patch.PatchingOperations)
 			{
-				patchingOperation.Apply(bp);
+				try
+				{
+					patchingOperation.Apply(bp);
+				}
+				catch (Exception ex)
+				{
+					PFLog.Mods.Exception(ex, "Failed to apply patch operation to " + bp.name + " (" + guid + "), skipping it: " + $"{patchingOperation}");
+				}
 			}
+			return bp;
 		}
-		return bp;
-	}
-
-	private static void TryFixDeserialization(SimpleBlueprint bp)
-	{
-		if (Json.BlueprintBeingRead == null)
+		finally
 		{
-			PFLog.Mods.Log($"Fixing Json.BeingRead for {bp}");
-		}
-		if (bp != null && Json.BlueprintBeingRead != null && Json.BlueprintBeingRead.Data != bp)
-		{
-			Json.BlueprintBeingRead = new BlueprintJsonWrapper(bp);
+			Json.BlueprintBeingRead = blueprintBeingRead;
 		}
 	}
 

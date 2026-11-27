@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Cheats;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.Controllers.Combat;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.Designers.Mechanics.Facts;
@@ -56,8 +57,11 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 
 		private ShipPath.TurnAngleType[] turnAngles;
 
-		public StarshipPathParameters(PartStarshipNavigation navigation)
+		private bool allowDeadEndTurn;
+
+		public StarshipPathParameters(PartStarshipNavigation navigation, bool allowDeadEndTurn)
 		{
+			this.allowDeadEndTurn = allowDeadEndTurn;
 			inertia = navigation.PartStarship.Inertia;
 			maxLength = (int)navigation.CombatState.ActionPointsBlue;
 			lastStraightMoveLength = navigation.CombatState.LastStraightMoveLength;
@@ -78,16 +82,16 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 
 		public bool Equals(StarshipPathParameters parameters)
 		{
-			if (inertia == parameters.inertia && maxLength == parameters.maxLength && lastStraightMoveLength == parameters.lastStraightMoveLength && lastDiagonalCount == parameters.lastDiagonalCount && direction == parameters.direction && nodeIndex == parameters.nodeIndex)
+			if (inertia == parameters.inertia && maxLength == parameters.maxLength && lastStraightMoveLength == parameters.lastStraightMoveLength && lastDiagonalCount == parameters.lastDiagonalCount && direction == parameters.direction && nodeIndex == parameters.nodeIndex && EqualityComparer<ShipPath.TurnAngleType[]>.Default.Equals(turnAngles, parameters.turnAngles))
 			{
-				return EqualityComparer<ShipPath.TurnAngleType[]>.Default.Equals(turnAngles, parameters.turnAngles);
+				return allowDeadEndTurn == parameters.allowDeadEndTurn;
 			}
 			return false;
 		}
 
 		public override int GetHashCode()
 		{
-			return HashCode.Combine(inertia, maxLength, lastStraightMoveLength, lastDiagonalCount, direction, nodeIndex, turnAngles);
+			return HashCode.Combine(inertia, maxLength, lastStraightMoveLength, lastDiagonalCount, direction, nodeIndex, turnAngles, allowDeadEndTurn);
 		}
 
 		public static bool operator ==(StarshipPathParameters a, StarshipPathParameters b)
@@ -216,7 +220,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 		}
 	}
 
-	[Cheat(Name = "set_starship_speed_mode")]
+	[Cheat(Name = "set_starship_speed_mode", Description = "Sets the current starship's speed mode (SpeedModeType name).", Category = "Combat")]
 	public static void SetSpeedMode(string cond)
 	{
 		if (Enum.TryParse<SpeedModeType>(cond, out var result))
@@ -227,7 +231,11 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 
 	public bool CanStand(GraphNode node, int direction)
 	{
-		return traversalProvider.CanTraverseEndNode(node, direction);
+		if (node != null && GridAreaHelper.IsFootprintWalkable(node, base.Owner.SizeRect, direction))
+		{
+			return traversalProvider.CanTraverseEndNode(node, direction);
+		}
+		return false;
 	}
 
 	public void OverrideTurnAngles(ShipPath.TurnAngleType[] turnAngles)
@@ -289,13 +297,13 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 		ReachableTiles = null;
 	}
 
-	public bool ShouldUpdateReachableTiles()
+	public bool ShouldUpdateReachableTiles(bool allowDeadEndTurn = false)
 	{
-		StarshipPathParameters starshipPathParameters = new StarshipPathParameters(this);
+		StarshipPathParameters starshipPathParameters = new StarshipPathParameters(this, allowDeadEndTurn);
 		return m_LastPathParameters != starshipPathParameters;
 	}
 
-	public void UpdateReachableTiles(OnPathDelegate callback, bool unitMaxMovePoints = false, bool isDeadEnd = false)
+	public void UpdateReachableTiles(OnPathDelegate callback, bool unitMaxMovePoints = false, bool allowDeadEndTurn = false)
 	{
 		if (!MovementAgent.IsReallyMoving)
 		{
@@ -306,13 +314,46 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 			reachableTilesArgs.LastDiagonalCount = CombatState.LastDiagonalCount;
 			reachableTilesArgs.Direction = CustomGraphHelper.GuessDirection(base.Owner.Forward);
 			ReachableTilesArgs data = reachableTilesArgs;
-			if (isDeadEnd)
+			ReachableTiles = FindReachableTiles(allowDeadEndTurn ? ((OnPathDelegate)delegate(Path p)
 			{
-				data.Inertia = 0;
-				data.MovementPoints = 1;
+				HandleReachableTilesForDeadEnd(p, callback);
+			}) : callback, data);
+			m_LastPathParameters = new StarshipPathParameters(this, allowDeadEndTurn);
+		}
+	}
+
+	private void HandleReachableTilesForDeadEnd(Path path, OnPathDelegate callback)
+	{
+		callback(path);
+		if (path == ReachableTiles && !MovementAgent.IsReallyMoving && !HasAnotherPlaceToStand && !(CombatState.ActionPointsBlue <= (float)BlueprintRoot.Instance.DeadEndTurnCost))
+		{
+			ReachableTilesArgs reachableTilesArgs = default(ReachableTilesArgs);
+			reachableTilesArgs.Inertia = 0;
+			reachableTilesArgs.MovementPoints = 1;
+			reachableTilesArgs.LastStraightMoveLength = CombatState.LastStraightMoveLength;
+			reachableTilesArgs.LastDiagonalCount = CombatState.LastDiagonalCount;
+			reachableTilesArgs.Direction = CustomGraphHelper.GuessDirection(base.Owner.Forward);
+			ReachableTilesArgs data = reachableTilesArgs;
+			ReachableTiles = FindReachableTiles(delegate(Path p)
+			{
+				ChargeDeadEndTurnCost((ShipPath)p);
+				callback(p);
+			}, data);
+			m_LastPathParameters = new StarshipPathParameters(this, allowDeadEndTurn: true);
+		}
+	}
+
+	private static void ChargeDeadEndTurnCost(ShipPath path)
+	{
+		int deadEndTurnCost = BlueprintRoot.Instance.DeadEndTurnCost;
+		foreach (GraphNode item in path.Result.Keys.ToList())
+		{
+			if (item != path.startNode)
+			{
+				ShipPath.PathCell value = path.Result[item];
+				value.Length = deadEndTurnCost;
+				path.Result[item] = value;
 			}
-			ReachableTiles = FindReachableTiles(callback, data);
-			m_LastPathParameters = new StarshipPathParameters(this);
 		}
 	}
 
@@ -343,7 +384,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 
 	private ShipPath FindReachableTiles(OnPathDelegate callback, ReachableTilesArgs data)
 	{
-		ShipPath path = ShipPath.Construct(base.Owner.Position, data.Direction, data.LastStraightMoveLength, data.LastDiagonalCount, data.Inertia, data.MovementPoints, base.Owner.SizeRect, turnAngles);
+		ShipPath path = ShipPath.Construct(base.Owner.Position, data.Direction, data.LastStraightMoveLength, data.LastDiagonalCount, data.Inertia, data.MovementPoints, BlueprintRoot.Instance.DeadEndTurnCost, base.Owner.SizeRect, turnAngles);
 		path.nnConstraint = new ConstraintWithRespectToTraversalProvider(nodeBlocker);
 		path.traversalProvider = traversalProvider;
 		path.persistentPath = true;
@@ -359,7 +400,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 				Callback(p);
 			}
 		});
-		m_LastPathParameters = new StarshipPathParameters(this);
+		m_LastPathParameters = new StarshipPathParameters(this, allowDeadEndTurn: false);
 		return path;
 		void Callback(Path p)
 		{
@@ -409,7 +450,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 				{
 					break;
 				}
-				currentNode = GetNodeAlongDirection(currentNode, OppositeDirections[num]);
+				currentNode = currentNode.GetNodeAlongDirection(OppositeDirections[num], base.Owner.SizeRect.Width, checkConnectivity: false);
 				if (currentNode == null || !ReachableTiles.Result.TryGetValue(currentNode, out value))
 				{
 					break;
@@ -420,16 +461,6 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 		list.Reverse();
 		list2.Reverse();
 		return ForcedPath.Construct(list, list2);
-	}
-
-	private CustomGridNodeBase GetNodeAlongDirection(CustomGridNodeBase sourceNode, int direction)
-	{
-		CustomGridNodeBase customGridNodeBase = sourceNode;
-		for (int i = 0; i < base.Owner.SizeRect.Width; i++)
-		{
-			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(direction);
-		}
-		return customGridNodeBase;
 	}
 
 	private CustomGridNodeBase GetNodeInMetagrid(CustomGridNodeBase startNode, IntRect sizeRect, CustomGridNodeBase currentNode)
@@ -497,7 +528,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 	private (CustomGridNodeBase, CustomGridNodeBase) GetCrossedNodesToCheck(GraphNode node, int direction)
 	{
 		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)node;
-		CustomGridNodeBase neighbourAlongDirection = customGridNodeBase.GetNeighbourAlongDirection(CustomGraphHelper.OppositeDirections[direction]);
+		CustomGridNodeBase neighbourAlongDirection = customGridNodeBase.GetNeighbourAlongDirection(CustomGraphHelper.OppositeDirections[direction], checkConnectivity: false);
 		CustomGridGraph customGridGraph = node.Graph as CustomGridGraph;
 		int num = neighbourAlongDirection.XCoordinateInGrid - customGridNodeBase.XCoordinateInGrid;
 		int num2 = neighbourAlongDirection.ZCoordinateInGrid - customGridNodeBase.ZCoordinateInGrid;

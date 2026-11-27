@@ -25,9 +25,6 @@ namespace Kingmaker.Visual.Animation;
 [RequireComponent(typeof(Animator))]
 public class AnimationManager : MonoBehaviour, IInterpolatable
 {
-	[NonSerialized]
-	public bool IsInDollRoom;
-
 	private string m_Name;
 
 	private bool m_IsInitialized;
@@ -70,17 +67,7 @@ public class AnimationManager : MonoBehaviour, IInterpolatable
 	[SerializeField]
 	private bool m_FireEvents = true;
 
-	public StatefulRandom StatefulRandom
-	{
-		get
-		{
-			if (!IsInDollRoom)
-			{
-				return PFStatefulRandom.Visuals.Animation3;
-			}
-			return PFStatefulRandom.Visuals.DollRoom;
-		}
-	}
+	public virtual StatefulRandom StatefulRandom => PFStatefulRandom.Visuals.Animation3;
 
 	private static int CurrentUpdateTick => Game.Instance.RealTimeController.CurrentSystemStepIndex;
 
@@ -578,13 +565,20 @@ public class AnimationManager : MonoBehaviour, IInterpolatable
 				PFLog.Animations.Error("Action handle already added to manager: " + handle.Action.NameSafe());
 				return;
 			}
+			foreach (AnimationActionHandle activeAction in m_ActiveActions)
+			{
+				if (activeAction.IsExclusive && !activeAction.IsReleased)
+				{
+					return;
+				}
+			}
 			if (handle.IsAdditive)
 			{
 				if (!handle.Action.IsAdditiveToItself)
 				{
-					foreach (AnimationActionHandle activeAction in ActiveActions)
+					foreach (AnimationActionHandle activeAction2 in ActiveActions)
 					{
-						if (handle.Action.GetType() == activeAction.Action.GetType() && !activeAction.IsReleased)
+						if (handle.Action.GetType() == activeAction2.Action.GetType() && !activeAction2.IsReleased)
 						{
 							return;
 						}
@@ -596,11 +590,11 @@ public class AnimationManager : MonoBehaviour, IInterpolatable
 					{
 						m_CurrentAction.Release();
 					}
-					foreach (AnimationActionHandle activeAction2 in m_ActiveActions)
+					foreach (AnimationActionHandle activeAction3 in m_ActiveActions)
 					{
-						if (!activeAction2.DontReleaseOnInterrupt && handle.Action.GetType() == activeAction2.Action.GetType())
+						if (!activeAction3.DontReleaseOnInterrupt && handle.Action.GetType() == activeAction3.Action.GetType())
 						{
-							activeAction2.Release();
+							activeAction3.Release();
 						}
 					}
 				}
@@ -616,15 +610,15 @@ public class AnimationManager : MonoBehaviour, IInterpolatable
 					if (handle.Action is UnitAnimationActionCover)
 					{
 						AnimationActionBase action = m_CurrentAction.Action;
-						if (action is WarhammerUnitAnimationActionHandAttack || action is UnitAnimationActionCastSpell)
+						if (action is WarhammerUnitAnimationActionHandAttack || action is UnitAnimationActionCastSpell || action is UnitAnimationActionSpecialAttack)
 						{
-							goto IL_024a;
+							goto IL_029a;
 						}
 					}
 					m_CurrentAction.MarkInterrupted();
 					m_CurrentAction.Release();
 				}
-				goto IL_024a;
+				goto IL_029a;
 			}
 			if (m_CurrentAction == null || m_CurrentAction.DontReleaseOnInterrupt)
 			{
@@ -641,7 +635,7 @@ public class AnimationManager : MonoBehaviour, IInterpolatable
 				m_SequencedActions.Enqueue(handle);
 			}
 			return;
-			IL_024a:
+			IL_029a:
 			m_CurrentAction = handle;
 			m_CurrentAction.StartInternal();
 			foreach (AnimationActionHandle sequencedAction in m_SequencedActions)

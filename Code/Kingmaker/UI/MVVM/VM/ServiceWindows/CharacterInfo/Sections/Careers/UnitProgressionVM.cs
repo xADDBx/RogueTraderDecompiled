@@ -111,10 +111,15 @@ public class UnitProgressionVM : BaseUnitProgressionVM, IRespecHandler, ISubscri
 		}
 		CurrentRankEntryItem.Value = null;
 		SetCareerPath(TryGetActiveLevelupCareer(), force: true);
-		DelayedInvoker.InvokeAtTheEndOfFrameOnlyOnes(delegate
+		DelayedInvoker.InvokeInFrames(delegate
 		{
-			TryGetActiveLevelupCareer()?.UpdateCareerPath();
-		});
+			CareerPathVM careerPathVM = TryGetActiveLevelupCareer();
+			if (careerPathVM != null)
+			{
+				careerPathVM.UpdateCareerPath();
+				SetFirstAvailableRankEntry();
+			}
+		}, 1);
 	}
 
 	public override void HandleUICommitChanges()

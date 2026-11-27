@@ -74,7 +74,7 @@ public class TooltipTemplateCareer : TooltipBaseTemplate
 				string text = LocalizedTexts.Instance.Stats.GetText(advancementAttribute.Stat);
 				string statShortName = UIUtilityTexts.GetStatShortName(advancementAttribute.Stat);
 				bool isRecommended = careerRecommendedStats.Contains(advancementAttribute.Stat);
-				TooltipTemplateStat tooltip = new TooltipTemplateStat(new StatTooltipData(m_CareerPath.Unit.Stats.Container.GetStat(advancementAttribute.Stat)));
+				TooltipTemplateStat tooltip = new TooltipTemplateStat(new StatTooltipData(m_CareerPath.Unit.Stats.Container.GetStatRaw(advancementAttribute.Stat)));
 				bricks.Add(new TooltipBrickAttribute(text, statShortName, tooltip, StripeType.Stat, isRecommended));
 			}
 			bricks.Add(new TooltipBricksGroupEnd());
@@ -89,10 +89,10 @@ public class TooltipTemplateCareer : TooltipBaseTemplate
 		foreach (BlueprintSkillAdvancement advancementSkill in m_CareerPath.AdvancementSkills)
 		{
 			string text2 = LocalizedTexts.Instance.Stats.GetText(advancementSkill.Stat);
-			ModifiableValue stat = m_CareerPath.Unit.Stats.Container.GetStat(advancementSkill.Stat);
-			string statShortName2 = UIUtilityTexts.GetStatShortName(UIUtilityUnit.GetSourceStatType(stat) ?? advancementSkill.Stat);
+			ModifiableValue statRaw = m_CareerPath.Unit.Stats.Container.GetStatRaw(advancementSkill.Stat);
+			string statShortName2 = UIUtilityTexts.GetStatShortName(UIUtilityUnit.GetSourceStatType(statRaw) ?? advancementSkill.Stat);
 			bool isRecommended2 = careerRecommendedStats2.Contains(advancementSkill.Stat);
-			TooltipTemplateStat tooltip2 = new TooltipTemplateStat(new StatTooltipData(stat));
+			TooltipTemplateStat tooltip2 = new TooltipTemplateStat(new StatTooltipData(statRaw));
 			bricks.Add(new TooltipBrickAttribute(text2, statShortName2, tooltip2, StripeType.Skill, isRecommended2));
 		}
 		bricks.Add(new TooltipBricksGroupEnd());

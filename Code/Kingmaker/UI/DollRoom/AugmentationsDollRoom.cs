@@ -4,17 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
-using Kingmaker.Blueprints.Base;
-using Kingmaker.Blueprints.Items.Augments;
-using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
-using Kingmaker.ResourceLinks;
-using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Levelup.Selections.Doll;
 using Kingmaker.View.Animation;
 using Kingmaker.View.Equipment;
@@ -35,10 +30,6 @@ public class AugmentationsDollRoom : CharacterDollRoom
 	}
 
 	private const float m_RotationSpeed = 0.045f;
-
-	private const string FemaleUnderwearName = "EE_Underwear1_F_Any";
-
-	private const string MaleUnderwearName = "EE_Underwear1_M_Any";
 
 	[FormerlySerializedAs("m_ShipPlaceholderDefaultRotationY")]
 	[FormerlySerializedAs("m_BackgroundTintColor")]
@@ -135,6 +126,13 @@ public class AugmentationsDollRoom : CharacterDollRoom
 			PFLog.TechArt.Log("[AugmentationsDollRoom] SetAvatar: Set flags BEFORE base.SetAvatar()");
 		}
 		base.SetAvatar(avatar, activateAvatar);
+		if (m_Avatar != null)
+		{
+			m_Avatar.UpdateGlovesVisibility(showGloves: true);
+			m_Avatar.UpdateArmorVisibility(showArmor: true);
+			m_Avatar.UpdateBootsVisibility(showBoots: true);
+			m_Avatar.UpdateHelmetVisibility(showHelmet: true);
+		}
 		if (m_AvatarHands != null)
 		{
 			m_AvatarHands.HideConsumables();
@@ -142,14 +140,16 @@ public class AugmentationsDollRoom : CharacterDollRoom
 		}
 	}
 
-	public override void Hide()
+	protected override void Cleanup()
 	{
 		UnitViewHandsEquipment unitViewHandsEquipment = base.Unit?.View?.HandsEquipment;
+		base.Cleanup();
 		if (unitViewHandsEquipment != null)
 		{
 			unitViewHandsEquipment.ShouldShowWeaponsInDollRoom = true;
+			unitViewHandsEquipment.ShouldShowConsumablesInDollRoom = true;
+			unitViewHandsEquipment.ForceSwitch(unitViewHandsEquipment.InCombat);
 		}
-		base.Hide();
 	}
 
 	private void HideAllWeapons()
@@ -226,28 +226,14 @@ public class AugmentationsDollRoom : CharacterDollRoom
 		}
 	}
 
-	private EquipmentEntity GetTargetUnderwear(BaseUnitEntity unit, BlueprintCharGenRoot root)
-	{
-		EquipmentEntityLink[] obj = ((unit.Gender == Gender.Female) ? root.FemaleClothes : root.MaleClothes);
-		string targetName = ((unit.Gender == Gender.Female) ? "EE_Underwear1_F_Any" : "EE_Underwear1_M_Any");
-		return obj?.Select((EquipmentEntityLink link) => link.Load()).FirstOrDefault((EquipmentEntity ee) => ee != null && ee.name == targetName);
-	}
-
-	private static bool IsUnderwear(EquipmentEntity ee)
-	{
-		return (ee?.name?.ToLower().Contains("underwear")).GetValueOrDefault();
-	}
-
 	private void UpdateDoll(BaseUnitEntity unit)
 	{
-		bool flag = unit != null && unit.Body?.Mechadendrites?.Any((EquipmentSlot<BlueprintItemMechadendrite> slot) => slot?.MaybeItem != null) == true;
-		if (!unit.IsMainCharacter && flag)
+		if (UnitUnclotheUtility.ShouldSkipUnclothe(unit))
 		{
 			PFLog.TechArt.Log("[AugmentationsDollRoom] Skip unclothe for companion with mechadendrites: " + unit.CharacterName);
 			return;
 		}
 		Character avatar = m_Avatar;
-		BlueprintCharGenRoot instance = BlueprintCharGenRoot.Instance;
 		if (avatar == null)
 		{
 			PFLog.TechArt.Log("[AugmentationsDollRoom] UpdateDoll skipped for " + unit.CharacterName + ": SimpleAvatar path (m_Avatar == null)");
@@ -259,82 +245,18 @@ public class AugmentationsDollRoom : CharacterDollRoom
 		{
 			avatar.SavedBeforeCutsceneRampIndices.Add(rampIndex);
 		}
-		List<EquipmentEntity> list;
-		if (unit.IsMainCharacter)
-		{
-			DollData doll = unit.ViewSettings.Doll;
-			if (doll != null && doll.EquipmentEntityIds.Count > 0)
-			{
-				list = (from id in doll.EquipmentEntityIds
-					select ResourcesLibrary.TryGetResource<EquipmentEntity>(id) into ee
-					where ee != null
-					select ee).ToList();
-				if (doll.RacePreset != null)
-				{
-					IEnumerable<EquipmentEntity> collection = from link in doll.RacePreset.Skin.GetLinks(unit.Gender, doll.RacePreset.RaceId)
-						select link.Load() into ee
-						where ee != null
-						select ee;
-					list.AddRange(collection);
-				}
-				PFLog.TechArt.Log($"[AugmentationsDollRoom] RT mode (DollData): {list.Count} EE (with Skin)");
-			}
-			else
-			{
-				List<EquipmentEntity> dontUnequipLoaded = (from x in ((unit.Gender == Gender.Male) ? instance.MaleDontUnequip : instance.FemaleDontUnequip)?.Select((EquipmentEntityLink x) => x.Load())
-					where x != null
-					select x).ToList() ?? new List<EquipmentEntity>();
-				list = avatar.EquipmentEntities.Where((EquipmentEntity ee) => dontUnequipLoaded.Contains(ee)).ToList();
-				PFLog.TechArt.Log($"[AugmentationsDollRoom] RT mode (Fallback): Original EE={avatar.EquipmentEntities.Count}, DontUnequip={dontUnequipLoaded.Count}, Kept={list.Count}");
-			}
-		}
-		else
-		{
-			DollData doll2 = unit.ViewSettings.Doll;
-			if (doll2 != null && doll2.EquipmentEntityIds.Count > 0)
-			{
-				list = (from id in doll2.EquipmentEntityIds
-					select ResourcesLibrary.TryGetResource<EquipmentEntity>(id) into ee
-					where ee != null
-					select ee).ToList();
-				if (doll2.RacePreset != null)
-				{
-					IEnumerable<EquipmentEntity> collection2 = from link in doll2.RacePreset.Skin.GetLinks(unit.Gender, doll2.RacePreset.RaceId)
-						select link.Load() into ee
-						where ee != null
-						select ee;
-					list.AddRange(collection2);
-				}
-				PFLog.TechArt.Log($"[AugmentationsDollRoom] Companion/Hireling mode (DollData): {list.Count} EE (with Skin)");
-			}
-			else
-			{
-				list = (from link in m_OriginalAvatar.SavedEquipmentEntities
-					select link.Load() into ee
-					where ee != null
-					where !ee.name.ToLower().Contains("baseoutfit")
-					where !ee.name.ToLower().Contains("baseou")
-					where !ee.name.ToLower().Contains("cape")
-					where !ee.name.ToLower().Contains("backpack")
-					where !ee.name.ToLower().Contains("armor")
-					where !ee.name.ToLower().Contains("gloves")
-					where !ee.name.ToLower().Contains("belt")
-					where !ee.name.ToLower().Contains("pants")
-					where !ee.name.ToLower().Contains("boots")
-					where !ee.name.ToLower().Contains("helmet")
-					select ee).ToList();
-				PFLog.TechArt.Log($"[AugmentationsDollRoom] Companion mode (SavedEquipmentEntities): {avatar.SavedEquipmentEntities.Count} -> {list.Count} after filtering");
-			}
-		}
+		List<EquipmentEntity> nakedEquipmentEntities = UnitUnclotheUtility.GetNakedEquipmentEntities(unit, avatar, m_OriginalAvatar);
+		PFLog.TechArt.Log($"[AugmentationsDollRoom] Naked EEs for {unit.CharacterName}: {nakedEquipmentEntities.Count}");
 		avatar.RemoveAllEquipmentEntities();
-		foreach (EquipmentEntity item in list)
+		BlueprintAugmentsRoot augments = BlueprintRoot.Instance.Augments;
+		foreach (EquipmentEntity item in nakedEquipmentEntities)
 		{
-			if (!IsUnderwear(item))
+			if (!UnitUnclotheUtility.IsUnderwear(item) && (augments == null || !augments.IsHiddenInDollRoom(unit, item)))
 			{
 				AddEquipmentWithRamps(item);
 			}
 		}
-		EquipmentEntity targetUnderwear = GetTargetUnderwear(unit, instance);
+		EquipmentEntity targetUnderwear = UnitUnclotheUtility.GetTargetUnderwear(unit);
 		if (targetUnderwear != null)
 		{
 			AddEquipmentWithRamps(targetUnderwear);
@@ -344,37 +266,12 @@ public class AugmentationsDollRoom : CharacterDollRoom
 		{
 			PFLog.TechArt.Log($"[AugmentationsDollRoom] Target underwear not found in CharGenRoot clothes for gender {unit.Gender}");
 		}
-		IReadOnlyDictionary<BlueprintAugmentSlot, AugmentSlot> readOnlyDictionary = unit.Body?.Augments?.Slots;
-		if (readOnlyDictionary != null)
+		foreach (var (ee2, sourceSlot2) in UnitUnclotheUtility.GetAugmentEquipmentEntities(unit, useDollRoomVisuals: true))
 		{
-			Gender gender = unit.Gender;
-			Race valueOrDefault = (unit.Progression?.Race?.RaceId).GetValueOrDefault();
-			foreach (KeyValuePair<BlueprintAugmentSlot, AugmentSlot> item2 in readOnlyDictionary)
-			{
-				AugmentSlot value = item2.Value;
-				if (value == null)
-				{
-					continue;
-				}
-				BlueprintItemEquipment visualItemBlueprint = value.GetVisualItemBlueprint();
-				if (visualItemBlueprint?.EquipmentEntity == null)
-				{
-					continue;
-				}
-				foreach (EquipmentEntity item3 in visualItemBlueprint.EquipmentEntity.Load(gender, valueOrDefault))
-				{
-					AddEquipmentWithRamps(item3, value);
-				}
-				PFLog.TechArt.Log("[AugmentationsDollRoom] Added augmentation EEs from slot " + item2.Key?.name);
-			}
+			AddEquipmentWithRamps(ee2, sourceSlot2);
 		}
 		DollState dollState = new DollState();
 		dollState.SetupFromUnit(unit);
-		Skeleton skeleton = dollState.GetSkeleton();
-		if (skeleton != null && avatar.Skeleton != skeleton)
-		{
-			avatar.Skeleton = skeleton;
-		}
 		dollState.ApplyRamps(avatar);
 		avatar.gameObject.SetActive(value: true);
 		PFLog.TechArt.Log($"[AugmentationsDollRoom] UpdateDoll completed. Avatar has {avatar.EquipmentEntities.Count} EquipmentEntities");

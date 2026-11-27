@@ -20,9 +20,25 @@ public class AbilityValueCalculator
 
 	private readonly Dictionary<(Ability, MechanicEntity), int> _abilityValueCache = new Dictionary<(Ability, MechanicEntity), int>();
 
+	private readonly Dictionary<Ability, bool> _availabilityCache = new Dictionary<Ability, bool>();
+
+	private bool _isAvailabilityCached;
+
 	public AbilityValueCalculator(SpaceCombatDecisionContext context)
 	{
 		this.context = context;
+	}
+
+	public void BeginAvailabilityCaching()
+	{
+		_availabilityCache.Clear();
+		_isAvailabilityCached = true;
+	}
+
+	public void EndAvailabilityCaching()
+	{
+		_availabilityCache.Clear();
+		_isAvailabilityCached = false;
 	}
 
 	public int Calculate(ShipPath.DirectionalPathNode pathNode, Ability ability)
@@ -34,7 +50,7 @@ public class AbilityValueCalculator
 		int num = 0;
 		BaseUnitEntity unit = context.Unit;
 		PartUnitBrain brain = unit.Brain;
-		if (!ability.Data.IsAvailable)
+		if (!IsAvailable(ability))
 		{
 			return num;
 		}
@@ -60,6 +76,20 @@ public class AbilityValueCalculator
 			}
 		}
 		return num;
+	}
+
+	private bool IsAvailable(Ability ability)
+	{
+		if (!_isAvailabilityCached)
+		{
+			return ability.Data.IsAvailable;
+		}
+		if (!_availabilityCache.TryGetValue(ability, out var value))
+		{
+			value = ability.Data.IsAvailable;
+			_availabilityCache.Add(ability, value);
+		}
+		return value;
 	}
 
 	private TargetWrapper GetAppropriateTarget(AbilityData ability, MechanicEntity enemy)

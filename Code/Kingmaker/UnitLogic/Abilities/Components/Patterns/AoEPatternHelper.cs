@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
+using Kingmaker.Blueprints;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
@@ -32,6 +34,56 @@ public static class AoEPatternHelper
 			m_NodesOnLine.Add(nodeTo);
 			return true;
 		}
+	}
+
+	public readonly struct IgnorePreviewLosScope : IDisposable
+	{
+		private readonly bool m_Entered;
+
+		internal IgnorePreviewLosScope(bool entered)
+		{
+			m_Entered = entered;
+		}
+
+		public void Dispose()
+		{
+			if (m_Entered)
+			{
+				_IgnorePreviewLosDepth--;
+			}
+		}
+	}
+
+	public const int FullDamagePercent = 100;
+
+	private static int _IgnorePreviewLosDepth;
+
+	private static bool _PreviewLosWasIgnored;
+
+	public static bool PreviewLosWasIgnored => _PreviewLosWasIgnored;
+
+	[MustUseReturnValue]
+	public static IgnorePreviewLosScope EnterIgnorePreviewLos()
+	{
+		if (_IgnorePreviewLosDepth++ == 0)
+		{
+			_PreviewLosWasIgnored = false;
+		}
+		return new IgnorePreviewLosScope(entered: true);
+	}
+
+	internal static bool TryIgnorePreviewLos()
+	{
+		if (_IgnorePreviewLosDepth <= 0)
+		{
+			return false;
+		}
+		if (ContextData<MechanicsContext.Data>.Current?.Context is AbilityExecutionContext)
+		{
+			return false;
+		}
+		_PreviewLosWasIgnored = true;
+		return true;
 	}
 
 	public static CustomGridNodeBase GetActualCastNode([NotNull] MechanicEntity caster, Vector3 casterPosition, Vector3 target, int minRange = 0, int maxRange = int.MaxValue)
@@ -91,14 +143,14 @@ public static class AoEPatternHelper
 		return list[i];
 	}
 
-	public static bool WouldTargetEntityPattern(MechanicEntity entity, OrientedPatternData pattern, Vector3 castPosition, float distance, out LosDescription los)
+	public static bool WouldTargetEntityPattern(MechanicEntity entity, OrientedPatternData pattern, Vector3 castPosition, IntRect casterSizeRect, float distance, out LosDescription los)
 	{
 		if ((entity.Position - castPosition).sqrMagnitude > distance * distance)
 		{
 			los = new LosDescription(LosCalculations.CoverType.None);
 			return false;
 		}
-		los = LosCalculations.GetWarhammerLos(castPosition, default(IntRect), entity);
+		los = LosCalculations.GetWarhammerLos(castPosition, casterSizeRect, entity);
 		return WouldTargetEntity(pattern, entity);
 	}
 
@@ -129,13 +181,18 @@ public static class AoEPatternHelper
 		return pos;
 	}
 
+	public static Vector3 GetGridAdjustedPosition(Vector3 pos, [CanBeNull] MechanicEntity entity)
+	{
+		CustomGridNodeBase coverNode;
+		return (DestructibleCoverPassabilityUtils.TryGetWalkableCoverNodeFor(entity, pos, out coverNode) ? coverNode : null)?.Vector3Position ?? GetGridAdjustedPosition(pos);
+	}
+
 	public static OrientedPatternData GetOrientedPattern([CanBeNull] IAbilityDataProviderForPattern ability, [NotNull] MechanicEntity caster, AoEPattern pattern, IAbilityAoEPatternProvider provider, CustomGridNodeBase casterNode, CustomGridNodeBase targetNode, bool castOnSameLevel, bool directional, bool coveredTargetsOnly, out CustomGridNodeBase actualCastNode)
 	{
 		actualCastNode = GetActualCastNode(caster, casterNode, targetNode);
 		CustomGridNodeBase innerNodeNearestToTarget = caster.GetInnerNodeNearestToTarget(casterNode, targetNode.Vector3Position);
 		CustomGridNodeBase outerNodeNearestToTarget = caster.GetOuterNodeNearestToTarget(casterNode, targetNode.Vector3Position);
-		Vector3 vector3Position = actualCastNode.Vector3Position;
-		if (castOnSameLevel && Mathf.Abs(innerNodeNearestToTarget.Vector3Position.y - vector3Position.y) > 1.6f)
+		if (castOnSameLevel && innerNodeNearestToTarget.GetHeightGap(actualCastNode) > 1.6f)
 		{
 			return OrientedPatternData.Empty;
 		}
@@ -152,7 +209,44 @@ public static class AoEPatternHelper
 				mechanicEntity = abilityExecutionContext.MaybeCaster ?? mechanicEntity;
 			}
 			castDirection = ((mechanicEntity is AreaEffectEntity entity) ? entity.ApplyFlipPattern(castDirection) : mechanicEntity.ApplyFlipPattern(abilityData, castDirection));
-			return pattern.GetOriented(checkLosFromNode, customGridNodeBase, castDirection, provider.IsIgnoreLos, provider.IsIgnoreLevelDifference, directional, coveredTargetsOnly, provider.UseMeleeLos, provider.ExcludeUnwalkable);
+			AoEPattern.RangeClip obj;
+			if (provider.ClipToAbilityRange)
+			{
+				AbilityData abilityData2 = ability?.Data;
+				if ((object)abilityData2 != null)
+				{
+					obj = new AoEPattern.RangeClip(abilityData2.CastOriginNode, caster.SizeRect, ability.RangeCells);
+					goto IL_013a;
+				}
+			}
+			obj = default(AoEPattern.RangeClip);
+			goto IL_013a;
+			IL_013a:
+			AoEPattern.RangeClip rangeClip = obj;
+			AoEPattern.ConeBase coneBase = ((directional && pattern.HasWideConeBase) ? new AoEPattern.ConeBase(GridAreaHelper.GetNodes(casterNode, caster.SizeRect), targetNode.CoordinatesInGrid, pattern.ConeBaseWidth) : default(AoEPattern.ConeBase));
+			AoEPattern.CasterClip casterClip = ((provider.ExcludeCaster || coneBase.IsWide) ? new AoEPattern.CasterClip(casterNode, caster.SizeRect) : default(AoEPattern.CasterClip));
+			return pattern.GetOriented(checkLosFromNode, customGridNodeBase, castDirection, provider.IsIgnoreLos, provider.IsIgnoreLevelDifference, directional, coveredTargetsOnly, provider.UseMeleeLos, provider.ExcludeUnwalkable, rangeClip, casterClip, coneBase);
 		}
+	}
+
+	public static int GetSidePatternDamagePercent([CanBeNull] AbilityData ability)
+	{
+		return ability?.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>()?.SidePatternDamagePercent ?? 100;
+	}
+
+	public static int GetDamagePercent([CanBeNull] MechanicEntity target, in OrientedPatternData pattern, int sidePatternDamagePercent)
+	{
+		if (target == null || sidePatternDamagePercent == 100)
+		{
+			return 100;
+		}
+		foreach (CustomGridNodeBase occupiedNode in target.GetOccupiedNodes())
+		{
+			if (pattern.Contains(occupiedNode) && pattern.IsMainCell(occupiedNode))
+			{
+				return 100;
+			}
+		}
+		return sidePatternDamagePercent;
 	}
 }

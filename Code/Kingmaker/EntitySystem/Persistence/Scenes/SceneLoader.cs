@@ -368,12 +368,12 @@ public class SceneLoader
 				state.PostLoad();
 			}
 		}
-		using (CodeTimer.New(Logger, "Preloading Unit Views in states"))
+		using (CodeTimer.New(Logger, "Preloading resources"))
 		{
 			try
 			{
 				ResourcesLibrary.StartPreloadingMode();
-				using (CodeTimer.New(Logger, "Preloading Unit Views in states: Schedule"))
+				using (CodeTimer.New(Logger, "Preloading resources: Schedule"))
 				{
 					EventBus.RaiseEvent(delegate(IResourcePreloadHandler h)
 					{
@@ -381,6 +381,10 @@ public class SceneLoader
 					});
 					ResourcesPreload.PreloadUnitViews();
 					ResourcesPreload.PreloadMapObjectViews();
+					foreach (SceneReference activeDynamicScene in area.GetActiveDynamicScenes())
+					{
+						ResourcesPreload.PreloadSceneResources(activeDynamicScene);
+					}
 				}
 				while (ResourcesLibrary.TickPreloading())
 				{
@@ -392,9 +396,9 @@ public class SceneLoader
 				ResourcesLibrary.StopPreloadingMode();
 			}
 		}
-		foreach (SceneReference activeDynamicScene in area.GetActiveDynamicScenes())
+		foreach (SceneReference activeDynamicScene2 in area.GetActiveDynamicScenes())
 		{
-			SceneEntitiesState ses = state.GetStateForScene(activeDynamicScene);
+			SceneEntitiesState ses = state.GetStateForScene(activeDynamicScene2);
 			if (ses != state.MainState && !ses.HasEntityData)
 			{
 				ses = AreaDataStash.UnstashAreaSubState(state, ses);

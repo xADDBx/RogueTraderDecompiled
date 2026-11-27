@@ -35,9 +35,13 @@ public class UnitNodeChangedTrigger : UnitBuffComponentDelegate, IUnitNodeChange
 	[Tooltip("Trigger actions during preparation turn")]
 	private bool m_TriggerInPreparationTurn;
 
+	[SerializeField]
+	[KDB("Триггер не будет срабатывать во время прыжка, в том числе при приземлении")]
+	private bool m_SkipWhileJumping;
+
 	public void HandleUnitNodeChanged()
 	{
-		if (!base.Owner.IsInCombat && !m_AllowNotInCombat)
+		if ((!base.Owner.IsInCombat && !m_AllowNotInCombat) || (m_SkipWhileJumping && base.Owner.IsDoingJumping))
 		{
 			return;
 		}

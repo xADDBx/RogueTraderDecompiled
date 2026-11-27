@@ -67,7 +67,7 @@ public class InventoryDollAdditionalStatsVM : CharInfoComponentWithLevelUpVM, IU
 
 	private void UpdateData()
 	{
-		if (PreviewUnit.Value is UnitEntity unitEntity)
+		if (PreviewUnit.Value is UnitEntity { IsDisposed: false } unitEntity)
 		{
 			RuleCalculateStatsArmor statsRule = Rulebook.Trigger(new RuleCalculateStatsArmor(unitEntity));
 			DeflectionTooltip.Value = new TooltipTemplateDeflection(statsRule);
@@ -81,7 +81,7 @@ public class InventoryDollAdditionalStatsVM : CharInfoComponentWithLevelUpVM, IU
 			DodgeTooltip.Value = new TooltipTemplateDodge(ruleCalculateDodgeChance);
 			RuleCalculateDodgePenetration ruleCalculateDodgePenetration = Rulebook.Trigger(new RuleCalculateDodgePenetration(unitEntity));
 			DodgeReduction.Value = ruleCalculateDodgePenetration.ResultDodgePenetration.ToString();
-			ModifiableValue statOptional = Unit.Value.GetStatOptional(StatType.Resolve);
+			ModifiableValue statOptional = unitEntity.GetStatOptional(StatType.Resolve);
 			Resolve.Value = ((statOptional != null) ? $"{statOptional.ModifiedValue}" : "—");
 			RuleCalculateParryChance ruleCalculateParryChance = Rulebook.Trigger(new RuleCalculateParryChance(unitEntity));
 			Parry.Value = ((ruleCalculateParryChance != null) ? UIConfig.Instance.PercentHelper.AddPercentTo(ruleCalculateParryChance.Result) : "—");
@@ -90,7 +90,7 @@ public class InventoryDollAdditionalStatsVM : CharInfoComponentWithLevelUpVM, IU
 
 	public void HandleEquipmentSlotUpdated(ItemSlot slot, ItemEntity previousItem)
 	{
-		if (!Unit.Value.IsDisposed && slot == ArmorSlot)
+		if (Unit.Value != null && !Unit.Value.IsDisposed && slot == ArmorSlot)
 		{
 			RefreshData();
 		}
@@ -99,6 +99,16 @@ public class InventoryDollAdditionalStatsVM : CharInfoComponentWithLevelUpVM, IU
 	public void HandleUnitChangeActiveEquipmentSet()
 	{
 		RefreshData();
+	}
+
+	public override void HandleUISelectionChanged()
+	{
+		BaseUnitEntity value = PreviewUnit.Value;
+		base.HandleUISelectionChanged();
+		if (PreviewUnit.Value == value)
+		{
+			UpdateData();
+		}
 	}
 
 	public override void HandleUICommitChanges()

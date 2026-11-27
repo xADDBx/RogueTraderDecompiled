@@ -34,6 +34,9 @@ public class ProjectileLauncher
 	private Vector3? m_LaunchPosition;
 
 	[CanBeNull]
+	private MechanicEntity m_AimEntity;
+
+	[CanBeNull]
 	private RulebookEvent m_OnHitRule;
 
 	[CanBeNull]
@@ -80,7 +83,8 @@ public class ProjectileLauncher
 			SavedContext = m_RulebookContext,
 			Ability = m_Ability,
 			MaxRangeMeters = (float)m_MaxRangeCells.GetValueOrDefault() * GraphParamsMechanicsCache.GridCellSize,
-			Index = m_Index
+			Index = m_Index,
+			AimEntity = m_AimEntity
 		};
 		projectile.AttackResult = m_AttackResult ?? projectile.AttackResult;
 		projectile.IsCoverHit = m_IsCoverHit;
@@ -111,6 +115,12 @@ public class ProjectileLauncher
 	public ProjectileLauncher LaunchPosition([CanBeNull] Vector3? launchPosition)
 	{
 		m_LaunchPosition = launchPosition;
+		return this;
+	}
+
+	public ProjectileLauncher AimEntity([CanBeNull] MechanicEntity aimEntity)
+	{
+		m_AimEntity = aimEntity;
 		return this;
 	}
 

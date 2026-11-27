@@ -71,7 +71,7 @@ public static class ObstaclesHelper
 		foreach (UnitMovementAgentBase item in (from u in combatGroupOptional.Memory.UnitsList
 			select u.Unit into u
 			where u?.View != null
-			select u.View.MovementAgent).Concat(combatGroupOptional.Select((BaseUnitEntity u) => u.View.MovementAgent)).Distinct())
+			select u.View.MovementAgent).Concat(combatGroupOptional.Select((BaseUnitEntity u) => u.View?.MovementAgent)).Distinct())
 		{
 			TryConnectUnits(unit, item);
 		}

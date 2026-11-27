@@ -162,7 +162,7 @@ public static class SettingsRoot
 		}
 	}
 
-	[Cheat(Name = "clear_prefs")]
+	[Cheat(Name = "clear_prefs", Description = "Deletes all PlayerPrefs.", Category = "Settings")]
 	public static void DeletePlayerPrefs()
 	{
 		PlayerPrefs.DeleteAll();

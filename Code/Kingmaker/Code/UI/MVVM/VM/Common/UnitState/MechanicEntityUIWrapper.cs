@@ -1,5 +1,6 @@
 using System;
 using JetBrains.Annotations;
+using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Combat;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.Designers.Mechanics.Facts;
@@ -23,6 +24,8 @@ public readonly struct MechanicEntityUIWrapper
 	public MechanicEntity MechanicEntity => m_MechanicEntity.Entity;
 
 	public string Name => m_MechanicEntity.Entity?.Name ?? "-";
+
+	public string BlueprintName => m_MechanicEntity.Entity?.Blueprint.NameSafe() ?? "-";
 
 	public string UniqueId => m_MechanicEntity.Id;
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.AI.AreaScanning.Scoring;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Properties;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -36,6 +37,10 @@ public class BlueprintBrain : BlueprintBrainBase
 	[SerializeField]
 	private AbilitySettings[] AbilitySettings = new AbilitySettings[0];
 
+	private const string HitUnintendedTargetPenaltyComment = "Насколько юнит старается не задевать непреднамеренные цели - и когда целится, и когда выбирает позицию.";
+
+	[Tooltip("Насколько юнит старается не задевать непреднамеренные цели - и когда целится, и когда выбирает позицию.")]
+	[KDB("Насколько юнит старается не задевать непреднамеренные цели - и когда целится, и когда выбирает позицию.\nПри 0 атака по своим не учитывается вовсе; при > 0 - стараемся избегать атаки по своим; при < 0 - атака по своим желательнее, чем атака по чужим.")]
 	public float HitUnintendedTargetPenalty = 1f;
 
 	[Tooltip("If true, unit will use scatter shots more carefully")]

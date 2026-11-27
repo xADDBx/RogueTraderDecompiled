@@ -35,6 +35,8 @@ public class AbilityInfo : IAbilityDataProviderForPattern
 
 	public IAbilityAoEPatternProvider patternProvider;
 
+	public int sidePatternDamagePercent;
+
 	public AoEPattern pattern;
 
 	public TargetType aoeIntendedTargets;
@@ -82,6 +84,7 @@ public class AbilityInfo : IAbilityDataProviderForPattern
 		isGrenadeTypeAOE = false;
 		burstAttacksCount = ability.BurstAttacksCount;
 		patternProvider = ability.GetPatternSettings();
+		sidePatternDamagePercent = AoEPatternHelper.GetSidePatternDamagePercent(ability);
 		pattern = patternProvider?.Pattern;
 		aoeIntendedTargets = patternProvider?.Targets ?? TargetType.Enemy;
 		isCharge = ability.IsCharge;
@@ -98,9 +101,17 @@ public class AbilityInfo : IAbilityDataProviderForPattern
 
 	public AbilityTargetSelector GetAbilityTargetSelector()
 	{
+		if (JumpTargetSelector.CanSelectTargetFor(ability))
+		{
+			return new JumpTargetSelector(this);
+		}
 		if (ability.Blueprint.TryGetComponent<AbilityTargetByDistanceSelectorHelper>(out var _))
 		{
 			return new SingleTargetSelectorByDistance(this);
+		}
+		if (BladeDanceTargetSelector.CanSelectTargetFor(ability))
+		{
+			return new BladeDanceTargetSelector(this);
 		}
 		if (ability.IsScatter)
 		{

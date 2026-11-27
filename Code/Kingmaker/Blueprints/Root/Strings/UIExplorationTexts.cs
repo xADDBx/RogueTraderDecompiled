@@ -1,6 +1,8 @@
 using System;
 using Kingmaker.Globalmap.Blueprints.Exploration;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.Localization;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using UnityEngine;
 
 namespace Kingmaker.Blueprints.Root.Strings;
@@ -27,6 +29,22 @@ public class UIExplorationTexts
 	public LocalizedString AnomalyVisitUnknown;
 
 	public LocalizedString AnomalyVisitExplored;
+
+	public LocalizedString ProcessionalNodeStateCurrent;
+
+	public LocalizedString ProcessionalNodeStateAvailable;
+
+	public LocalizedString ProcessionalNodeStateVisited;
+
+	public LocalizedString ProcessionalNodeStateUnreachable;
+
+	[Header("Processional Map — Node Danger Level")]
+	[InfoBox("Danger level name in the middle of the danger strip of the processional map node tooltip.")]
+	public LocalizedString ProcessionalDangerSafe;
+
+	public LocalizedString ProcessionalDangerDangerous;
+
+	public LocalizedString ProcessionalDangerVeryDangerous;
 
 	public LocalizedString StatCheckLootCheckStatButton;
 
@@ -109,6 +127,17 @@ public class UIExplorationTexts
 			BlueprintAnomaly.AnomalyObjectType.WarpHton => WarpHtonAnomalyTypeName, 
 			BlueprintAnomaly.AnomalyObjectType.Loot => LootAnomalyTypeName, 
 			_ => DefaultAnomalyTypeName, 
+		};
+	}
+
+	public string GetProcessionalDangerLevelName(ProcessionalMapDangerLevel level)
+	{
+		return level switch
+		{
+			ProcessionalMapDangerLevel.Safe => ProcessionalDangerSafe.Text, 
+			ProcessionalMapDangerLevel.Dangerous => ProcessionalDangerDangerous.Text, 
+			ProcessionalMapDangerLevel.VeryDangerous => ProcessionalDangerVeryDangerous.Text, 
+			_ => string.Empty, 
 		};
 	}
 

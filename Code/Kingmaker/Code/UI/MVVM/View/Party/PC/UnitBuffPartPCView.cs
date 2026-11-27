@@ -9,6 +9,7 @@ using Kingmaker.Code.UI.MVVM.VM.Party;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Progression.Paths;
 using Kingmaker.Utility.Attributes;
+using Kingmaker.Utility.CodeTimer;
 using Kingmaker.View;
 using Owlcat.Runtime.UI.Controls.Selectable;
 using Owlcat.Runtime.UI.MVVM;
@@ -24,6 +25,18 @@ namespace Kingmaker.Code.UI.MVVM.View.Party.PC;
 
 public class UnitBuffPartPCView : ViewBase<UnitBuffPartVM>
 {
+	private class StackedBuffUiInfo
+	{
+		public BuffVM ViewModel;
+
+		public bool HasValidView;
+
+		public StackedBuffUiInfo(BuffVM buffViewModel)
+		{
+			ViewModel = buffViewModel;
+		}
+	}
+
 	[SerializeField]
 	private BuffPCView m_BuffView;
 
@@ -169,24 +182,17 @@ public class UnitBuffPartPCView : ViewBase<UnitBuffPartVM>
 
 	private void DrawBuffs()
 	{
-		if (m_MainContainer == null || m_AdditionalTrigger == null)
+		if (base.ViewModel == null || m_MainContainer == null || m_AdditionalContainer == null || m_AdditionalTrigger == null)
 		{
 			return;
 		}
-		if (!m_PartyCharacter)
+		if (!m_PartyCharacter && base.ViewModel.EntityIsDeadOrUnconscious())
 		{
-			if (base.ViewModel.EntityIsDeadOrUnconscious())
-			{
-				m_MainContainer.gameObject.SetActive(value: false);
-				m_AdditionalTrigger.gameObject.SetActive(value: false);
-				return;
-			}
-			m_MainContainer.gameObject.SetActive(value: true);
+			m_MainContainer.gameObject.SetActive(value: false);
+			m_AdditionalTrigger.gameObject.SetActive(value: false);
+			return;
 		}
-		else
-		{
-			m_MainContainer.gameObject.SetActive(value: true);
-		}
+		m_MainContainer.gameObject.SetActive(value: true);
 		base.ViewModel.SortBuffs();
 		DrawVisibleBuffs();
 		DrawAllBuffs();
@@ -237,148 +243,147 @@ public class UnitBuffPartPCView : ViewBase<UnitBuffPartVM>
 
 	private void DrawBuffsInternal(List<BuffVM> buffs, List<BuffPCView> views, bool isVisibleBuffs)
 	{
-		if (m_HasImportantContainer)
+		using (ProfileScope.New("DrawBuffsInternal"))
 		{
+			if (m_HasImportantContainer)
+			{
+				if (m_ImportantBuffsContainer != null)
+				{
+					m_ImportantBuffsContainer.alpha = 0f;
+				}
+				if (m_ImportantBuffViewPlace1 != null)
+				{
+					m_ImportantBuffViewPlace1.gameObject.SetActive(value: false);
+				}
+				if (m_ImportantBuffViewPlace2 != null)
+				{
+					m_ImportantBuffViewPlace2.gameObject.SetActive(value: false);
+				}
+				if (m_ImportantBuffViewPlace3 != null)
+				{
+					m_ImportantBuffViewPlace3.gameObject.SetActive(value: false);
+				}
+			}
+			m_ImportantBuffsCounter = 0;
+			BlueprintCareerPath careerPath = base.ViewModel.GetCareerPath();
+			Dictionary<BlueprintBuff, StackedBuffUiInfo> dictionary = new Dictionary<BlueprintBuff, StackedBuffUiInfo>();
+			foreach (BuffVM item in buffs.Where((BuffVM buff) => buff.Buff.Blueprint.NeedCollapseStack))
+			{
+				BlueprintBuff blueprint = item.Buff.Blueprint;
+				if (!dictionary.ContainsKey(blueprint))
+				{
+					dictionary.Add(blueprint, new StackedBuffUiInfo(item));
+				}
+			}
+			for (int i = 0; i < views.Count; i++)
+			{
+				IViewModel oldVM = views[i].GetViewModel();
+				if (!buffs.Any((BuffVM curVM) => curVM == oldVM))
+				{
+					WidgetFactory.DisposeWidget(views[i]);
+					views.RemoveAt(i);
+					i--;
+				}
+			}
+			for (int j = 0; j < views.Count; j++)
+			{
+				if (!(views[j].GetViewModel() is BuffVM buffVM))
+				{
+					continue;
+				}
+				BlueprintBuff blueprint2 = buffVM.Buff.Blueprint;
+				if (blueprint2.NeedCollapseStack)
+				{
+					if (!IsStackedBuffWidgetOutdated(buffs, buffVM))
+					{
+						dictionary[blueprint2].HasValidView = true;
+						dictionary[blueprint2].ViewModel = buffVM;
+					}
+					else
+					{
+						WidgetFactory.DisposeWidget(views[j]);
+						views.RemoveAt(j);
+						j--;
+					}
+				}
+			}
+			if (m_HasImportantContainer)
+			{
+				foreach (BuffPCView view in views)
+				{
+					if (view.GetViewModel() is BuffVM vm && IsImportantBuff(careerPath, vm) && (!(view.transform.parent != m_ImportantBuffViewPlace1) || !(view.transform.parent != m_ImportantBuffViewPlace2) || !(view.transform.parent != m_ImportantBuffViewPlace3)))
+					{
+						RectTransform importantBuffVIew = GetImportantBuffVIew(m_ImportantBuffsCounter);
+						if (importantBuffVIew == null)
+						{
+							break;
+						}
+						view.transform.SetParent(importantBuffVIew, worldPositionStays: false);
+						view.transform.localPosition = Vector3.zero;
+						importantBuffVIew.gameObject.SetActive(value: true);
+						m_ImportantBuffsCounter++;
+					}
+				}
+			}
+			for (int k = 0; k < buffs.Count; k++)
+			{
+				if (buffs[k].Buff.Blueprint.NeedCollapseStack)
+				{
+					continue;
+				}
+				BuffVM viewModelBuff = buffs[k];
+				if (!views.Any((BuffPCView view) => view.GetViewModel() == viewModelBuff))
+				{
+					BuffPCView widget = WidgetFactory.GetWidget(m_BuffView);
+					if (m_HasImportantContainer)
+					{
+						DrawUniqueBuffs(careerPath, viewModelBuff, views);
+					}
+					widget.SetHoverProperty(IsHovered);
+					widget.Bind(viewModelBuff);
+					RectTransform parent = (isVisibleBuffs ? m_MainContainer : GetAdditionalBuffParent(viewModelBuff));
+					widget.transform.SetParent(parent, worldPositionStays: false);
+					if (isVisibleBuffs)
+					{
+						widget.transform.SetSiblingIndex(k);
+					}
+					views.Add(widget);
+				}
+			}
+			foreach (StackedBuffUiInfo value in dictionary.Values)
+			{
+				if (value.HasValidView)
+				{
+					continue;
+				}
+				BuffVM viewModel = value.ViewModel;
+				if (viewModel != null)
+				{
+					BlueprintBuff bpBuff = viewModel.Buff.Blueprint;
+					viewModel.AdditionalSources.Clear();
+					viewModel.AdditionalSources.AddRange(from b in buffs
+						where b.Buff.Blueprint == bpBuff
+						select b.Buff);
+					BuffPCView widget2 = WidgetFactory.GetWidget(m_BuffView);
+					widget2.SetHoverProperty(IsHovered);
+					widget2.Bind(viewModel);
+					RectTransform parent2 = (isVisibleBuffs ? m_MainContainer : GetAdditionalBuffParent(viewModel));
+					widget2.transform.SetParent(parent2, worldPositionStays: false);
+					if (isVisibleBuffs)
+					{
+						widget2.transform.SetSiblingIndex(buffs.IndexOf(viewModel));
+					}
+					views.Add(widget2);
+					if (m_HasImportantContainer)
+					{
+						DrawUniqueBuffs(careerPath, viewModel, views);
+					}
+				}
+			}
 			if (m_ImportantBuffsContainer != null)
 			{
-				m_ImportantBuffsContainer.alpha = 0f;
+				m_ImportantBuffsContainer.alpha = ((m_ImportantBuffsCounter > 0) ? 1 : 0);
 			}
-			if (m_ImportantBuffViewPlace1 != null)
-			{
-				m_ImportantBuffViewPlace1.gameObject.SetActive(value: false);
-			}
-			if (m_ImportantBuffViewPlace2 != null)
-			{
-				m_ImportantBuffViewPlace2.gameObject.SetActive(value: false);
-			}
-			if (m_ImportantBuffViewPlace3 != null)
-			{
-				m_ImportantBuffViewPlace3.gameObject.SetActive(value: false);
-			}
-		}
-		m_ImportantBuffsCounter = 0;
-		BlueprintCareerPath careerPath = base.ViewModel.GetCareerPath();
-		Dictionary<BlueprintBuff, List<BuffVM>> dictionary = new Dictionary<BlueprintBuff, List<BuffVM>>();
-		foreach (BuffVM buff in buffs)
-		{
-			if (buff.Buff.Blueprint.NeedCollapseStack)
-			{
-				dictionary.TryAdd(buff.Buff.Blueprint, new List<BuffVM>());
-			}
-		}
-		for (int i = 0; i < views.Count; i++)
-		{
-			IViewModel viewModel = views[i].GetViewModel();
-			bool flag = false;
-			foreach (BuffVM buff2 in buffs)
-			{
-				if (buff2 == viewModel)
-				{
-					flag = true;
-					break;
-				}
-			}
-			if (!flag)
-			{
-				WidgetFactory.DisposeWidget(views[i]);
-				views.RemoveAt(i);
-				i--;
-			}
-		}
-		for (int j = 0; j < views.Count; j++)
-		{
-			BuffVM oldVM = views[j].GetViewModel() as BuffVM;
-			if (oldVM != null && buffs.Any((BuffVM b) => b.Buff.Blueprint == oldVM.Buff.Blueprint && b.Buff.Blueprint.NeedCollapseStack))
-			{
-				WidgetFactory.DisposeWidget(views[j]);
-				views.RemoveAt(j);
-				j--;
-			}
-		}
-		foreach (KeyValuePair<BlueprintBuff, List<BuffVM>> kvp in dictionary)
-		{
-			IEnumerable<BuffVM> collection = buffs.Where((BuffVM b) => b.Buff.Blueprint == kvp.Key);
-			if (dictionary.TryGetValue(kvp.Key, out var value))
-			{
-				value.AddRange(collection);
-			}
-		}
-		if (m_HasImportantContainer)
-		{
-			foreach (BuffPCView view in views)
-			{
-				if (view.GetViewModel() is BuffVM vm && IsImportantBuff(careerPath, vm) && (!(view.transform.parent != m_ImportantBuffViewPlace1) || !(view.transform.parent != m_ImportantBuffViewPlace2) || !(view.transform.parent != m_ImportantBuffViewPlace3)))
-				{
-					RectTransform importantBuffVIew = GetImportantBuffVIew(m_ImportantBuffsCounter);
-					if (importantBuffVIew == null)
-					{
-						break;
-					}
-					view.transform.SetParent(importantBuffVIew, worldPositionStays: false);
-					view.transform.localPosition = Vector3.zero;
-					importantBuffVIew.gameObject.SetActive(value: true);
-					m_ImportantBuffsCounter++;
-				}
-			}
-		}
-		for (int k = 0; k < buffs.Count; k++)
-		{
-			if (buffs[k].Buff.Blueprint.NeedCollapseStack)
-			{
-				continue;
-			}
-			BuffVM buffVM = buffs[k];
-			bool flag2 = false;
-			foreach (BuffPCView view2 in views)
-			{
-				if (view2.GetViewModel() == buffVM)
-				{
-					flag2 = true;
-					break;
-				}
-			}
-			if (!flag2)
-			{
-				BuffPCView widget = WidgetFactory.GetWidget(m_BuffView);
-				if (m_HasImportantContainer)
-				{
-					DrawUniqueBuffs(careerPath, buffVM, views);
-				}
-				widget.SetHoverProperty(IsHovered);
-				widget.Bind(buffVM);
-				RectTransform parent = (isVisibleBuffs ? m_MainContainer : GetAdditionalBuffParent(buffVM));
-				widget.transform.SetParent(parent, worldPositionStays: false);
-				if (isVisibleBuffs)
-				{
-					widget.transform.SetSiblingIndex(k);
-				}
-				views.Add(widget);
-			}
-		}
-		foreach (KeyValuePair<BlueprintBuff, List<BuffVM>> item in dictionary)
-		{
-			BuffVM buffVM2 = item.Value.FirstOrDefault();
-			if (buffVM2 != null)
-			{
-				BuffPCView widget2 = WidgetFactory.GetWidget(m_BuffView);
-				widget2.SetHoverProperty(IsHovered);
-				widget2.Bind(buffVM2);
-				RectTransform parent2 = (isVisibleBuffs ? m_MainContainer : GetAdditionalBuffParent(buffVM2));
-				widget2.transform.SetParent(parent2, worldPositionStays: false);
-				if (isVisibleBuffs)
-				{
-					widget2.transform.SetSiblingIndex(buffs.IndexOf(buffVM2));
-				}
-				views.Add(widget2);
-				if (m_HasImportantContainer)
-				{
-					DrawUniqueBuffs(careerPath, buffVM2, views);
-				}
-			}
-		}
-		if (m_ImportantBuffsContainer != null)
-		{
-			m_ImportantBuffsContainer.alpha = ((m_ImportantBuffsCounter > 0) ? 1 : 0);
 		}
 	}
 
@@ -457,6 +462,21 @@ public class UnitBuffPartPCView : ViewBase<UnitBuffPartVM>
 		m_ImportantBuffsCounter++;
 	}
 
+	private static bool IsStackedBuffWidgetOutdated(List<BuffVM> allBuffVMs, BuffVM oldVM)
+	{
+		BlueprintBuff bpBuff = oldVM.Buff.Blueprint;
+		int num = 0;
+		foreach (BuffVM item in allBuffVMs.Where((BuffVM buffVM) => buffVM.Buff.Blueprint == bpBuff))
+		{
+			if (!oldVM.AdditionalSources.Contains(item.Buff))
+			{
+				return true;
+			}
+			num++;
+		}
+		return oldVM.AdditionalSources.Count != num;
+	}
+
 	private RectTransform GetAdditionalBuffParent(BuffVM vm)
 	{
 		if (!m_HasGroupContainers)
@@ -492,6 +512,7 @@ public class UnitBuffPartPCView : ViewBase<UnitBuffPartVM>
 		m_BuffVisibleList.ForEach(WidgetFactory.DisposeWidget);
 		m_BuffVisibleList.Clear();
 		m_ActiveHunterMarks.Clear();
+		m_NeedUpdate = false;
 	}
 
 	private RectTransform GetImportantBuffVIew(int counter)

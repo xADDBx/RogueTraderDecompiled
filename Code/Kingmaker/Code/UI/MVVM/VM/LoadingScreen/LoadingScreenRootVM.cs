@@ -48,6 +48,7 @@ public class LoadingScreenRootVM : BaseDisposable, IViewModel, IBaseDisposable, 
 
 	private void DisposeLoadingScreen()
 	{
+		TurnOffUiOnlyRendering();
 		DisposeAndRemove(LoadingScreenVM);
 		m_Area = null;
 		foreach (DialogMessageBoxData data in m_DialogMessageBoxDatas)
@@ -78,11 +79,20 @@ public class LoadingScreenRootVM : BaseDisposable, IViewModel, IBaseDisposable, 
 	{
 	}
 
-	public void OnAreaBeginUnloading()
+	public void TurnOnUiOnlyRendering()
 	{
 	}
 
-	public void OnAreaDidLoad()
+	public void TurnOffUiOnlyRendering()
+	{
+	}
+
+	void IAreaHandler.OnAreaBeginUnloading()
+	{
+		TurnOnUiOnlyRendering();
+	}
+
+	void IAreaHandler.OnAreaDidLoad()
 	{
 	}
 }

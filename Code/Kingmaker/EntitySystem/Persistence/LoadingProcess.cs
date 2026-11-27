@@ -163,6 +163,18 @@ public class LoadingProcess : MonoBehaviour
 
 	public bool IsManualLoadingScreenActive => m_ManualLoadingScreen;
 
+	public bool IsAnyLoadingScreenActive
+	{
+		get
+		{
+			if (!IsLoadingScreenActive)
+			{
+				return IsManualLoadingScreenActive;
+			}
+			return true;
+		}
+	}
+
 	public bool IsFadeActive
 	{
 		get

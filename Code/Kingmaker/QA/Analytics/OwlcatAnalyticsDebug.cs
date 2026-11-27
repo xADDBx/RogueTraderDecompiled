@@ -12,7 +12,7 @@ public static class OwlcatAnalyticsDebug
 
 	private static int DebugCreateEventsInterval;
 
-	[Cheat(Name = "debug_analytics_create_events", Description = "Создать кучу эвентов в аналитику", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_analytics_create_events", Description = "Fires a batch of test analytics events (count, interval between them).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static async Task DebugCreateEvents(int count, int interval)
 	{
 		if (DebugCreateEventsCounter > 0)

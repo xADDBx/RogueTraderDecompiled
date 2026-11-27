@@ -32,6 +32,10 @@ public class PlayerStarshipDescriptiveDamageAction : GameAction
 	[SerializeField]
 	private bool IsWarp;
 
+	[SerializeField]
+	[Tooltip("Run when the damage would destroy the starship; the starship is left with 1 HP instead")]
+	private ActionList OnStarshipDestroyed = new ActionList();
+
 	protected override void RunAction()
 	{
 		StarshipEntity playerShip = Game.Instance.Player.PlayerShip;
@@ -53,6 +57,20 @@ public class PlayerStarshipDescriptiveDamageAction : GameAction
 				select t.WarpDamagePct_Bonus).DefaultIfEmpty(0).Sum();
 			num4 = (num4 * (100 + num5) + 50) / 100;
 		}
+		ActionList onStarshipDestroyed = OnStarshipDestroyed;
+		int num6;
+		if (onStarshipDestroyed != null && onStarshipDestroyed.HasActions)
+		{
+			num6 = ((num4 >= playerShip.Health.HitPointsLeft) ? 1 : 0);
+			if (num6 != 0)
+			{
+				num4 = Mathf.Max(playerShip.Health.HitPointsLeft - 1, 0);
+			}
+		}
+		else
+		{
+			num6 = 0;
+		}
 		DamageDescription damageDescription = new DamageDescription
 		{
 			Dice = DiceFormula.Zero,
@@ -68,6 +86,10 @@ public class PlayerStarshipDescriptiveDamageAction : GameAction
 			DisableFxAndSound = false
 		});
 		UnitLifeController.ForceTickOnUnit(playerShip);
+		if (num6 != 0)
+		{
+			OnStarshipDestroyed.Run();
+		}
 	}
 
 	public override string GetCaption()

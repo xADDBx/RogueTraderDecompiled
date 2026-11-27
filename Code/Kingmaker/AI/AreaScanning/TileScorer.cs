@@ -55,7 +55,7 @@ public abstract class TileScorer
 		return list2.FirstOrDefault();
 	}
 
-	private Score CalculateTileScore(DecisionContext context, CustomGridNodeBase node, ScoreType scoreType)
+	public Score CalculateTileScore(DecisionContext context, CustomGridNodeBase node, ScoreType scoreType)
 	{
 		return scoreType switch
 		{
@@ -71,6 +71,11 @@ public abstract class TileScorer
 			ScoreType.BodyGuardScore => CalculateBodyGuardScore(context, node), 
 			_ => default(Score), 
 		};
+	}
+
+	protected virtual AbilityInfo GetAbilityInfo(DecisionContext context)
+	{
+		return context.AbilityInfo;
 	}
 
 	protected virtual Score CalculateEnemyCoverScore(DecisionContext context, CustomGridNodeBase node)

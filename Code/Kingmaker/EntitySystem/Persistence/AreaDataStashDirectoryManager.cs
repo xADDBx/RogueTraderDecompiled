@@ -39,10 +39,8 @@ internal class AreaDataStashDirectoryManager
 
 	public bool Exists(string filename)
 	{
-		using (AccessFile(filename))
-		{
-			return File.Exists(Path.Combine(Folder, filename));
-		}
+		using AreaDataStashFileAccessor areaDataStashFileAccessor = AccessFile(filename);
+		return File.Exists(areaDataStashFileAccessor.Path);
 	}
 
 	public void CloseAndDelete()

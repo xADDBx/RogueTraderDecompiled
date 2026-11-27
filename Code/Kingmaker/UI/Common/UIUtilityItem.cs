@@ -10,6 +10,7 @@ using Kingmaker.Blueprints.Items.Augments;
 using Kingmaker.Blueprints.Items.Components;
 using Kingmaker.Blueprints.Items.Ecnchantments;
 using Kingmaker.Blueprints.Items.Equipment;
+using Kingmaker.Blueprints.Items.Shields;
 using Kingmaker.Blueprints.Items.Weapons;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
@@ -122,6 +123,8 @@ public static class UIUtilityItem
 		public bool IsRange;
 
 		public bool IsScatter;
+
+		public bool IsDistanceFactorIgnored;
 
 		public int BurstAttacksCount;
 
@@ -417,6 +420,7 @@ public static class UIUtilityItem
 				ScatterHitChanceData = scatterHitChanceData,
 				IsRange = (blueprintItemWeapon2?.IsRanged ?? false),
 				IsScatter = abilityData.IsScatter,
+				IsDistanceFactorIgnored = abilityData.IsDistanceFactorIgnored,
 				BurstAttacksCount = abilityData.BurstAttacksCount,
 				UIProperties = blueprint.GetUIProperties(caster, null, itemEntity),
 				IsSpaceCombatAbility = (Game.Instance.CurrentMode == GameModeType.SpaceCombat),
@@ -429,7 +433,7 @@ public static class UIUtilityItem
 	private static UIPatternData GetAbilityPatternData(AbilityData ability, ItemEntity itemEntity)
 	{
 		AttackAbilityType? attackType = ability.Blueprint.AttackType;
-		AoEPattern aoEPattern = ability.Blueprint.PatternSettings?.Pattern;
+		AoEPattern aoEPattern = ability.GetPatternSettings()?.Pattern;
 		if (aoEPattern != null)
 		{
 			PatternGridData gridData = aoEPattern.GetGridData(Vector2.up);
@@ -469,30 +473,47 @@ public static class UIUtilityItem
 				{
 					if (!(component is EquipmentRestrictionMachineTrait equipmentRestrictionMachineTrait))
 					{
-						if (component is EquipmentRestrictionAugmentTier)
+						if (!(component is EquipmentRestrictionNoShield))
 						{
+							if (component is EquipmentRestrictionAugmentTier)
+							{
+							}
+							continue;
 						}
-						continue;
+						string text = EquipmentRestrictionNoShield.FindEquippedShield(unit)?.Name;
+						if (!string.IsNullOrEmpty(text))
+						{
+							RestrictionItem restrictionItem = new RestrictionItem
+							{
+								Key = text,
+								Value = string.Empty,
+								MeetPrerequisite = false
+							};
+							data.Restrictions.Add(new RestrictionData(restrictionItem, inverted: true, canEquip: false));
+						}
 					}
-					string statText = UIUtility.GetStatText(StatType.MachineTrait);
-					RestrictionItem restrictionItem = new RestrictionItem
+					else
 					{
-						Key = statText,
-						Value = equipmentRestrictionMachineTrait.MinRank.ToString(),
-						MeetPrerequisite = component.CanBeEquippedBy(unit)
-					};
-					data.Restrictions.Add(new RestrictionData(restrictionItem, inverted: false, equipmentRestrictionMachineTrait.CanBeEquippedBy(unit)));
+						string statText = UIUtility.GetStatText(StatType.MachineTrait);
+						RestrictionItem restrictionItem2 = new RestrictionItem
+						{
+							Key = statText,
+							Value = equipmentRestrictionMachineTrait.MinRank.ToString(),
+							MeetPrerequisite = component.CanBeEquippedBy(unit)
+						};
+						data.Restrictions.Add(new RestrictionData(restrictionItem2, inverted: false, equipmentRestrictionMachineTrait.CanBeEquippedBy(unit)));
+					}
 				}
 				else
 				{
 					string statText2 = UIUtility.GetStatText(equipmentRestrictionStat.Stat);
-					RestrictionItem restrictionItem2 = new RestrictionItem
+					RestrictionItem restrictionItem3 = new RestrictionItem
 					{
 						Key = statText2,
 						Value = equipmentRestrictionStat.MinValue.ToString(),
 						MeetPrerequisite = component.CanBeEquippedBy(unit)
 					};
-					data.Restrictions.Add(new RestrictionData(restrictionItem2, inverted: false, equipmentRestrictionStat.CanBeEquippedBy(unit)));
+					data.Restrictions.Add(new RestrictionData(restrictionItem3, inverted: false, equipmentRestrictionStat.CanBeEquippedBy(unit)));
 				}
 				continue;
 			}
@@ -504,6 +525,10 @@ public static class UIUtilityItem
 					UnitFact = unitFact,
 					MeetPrerequisite = equipmentRestrictionHasFacts.CheckFactRestriction(unit, unitFact)
 				}).ToList();
+			if (list.Count == 0)
+			{
+				continue;
+			}
 			if (equipmentRestrictionHasFacts.All)
 			{
 				data.Restrictions.AddRange(list.Select((RestrictionItem i) => new RestrictionData(i, equipmentRestrictionHasFacts.Inverted, equipmentRestrictionHasFacts.CanBeEquippedBy(unit))));
@@ -511,6 +536,20 @@ public static class UIUtilityItem
 			else
 			{
 				data.Restrictions.Add(new RestrictionData(list, equipmentRestrictionHasFacts.Inverted, equipmentRestrictionHasFacts.CanBeEquippedBy(unit)));
+			}
+		}
+		if (blueprintItem is BlueprintItemShield)
+		{
+			string text2 = EquipmentRestrictionNoShield.FindBlockingItem(unit)?.Name;
+			if (!string.IsNullOrEmpty(text2))
+			{
+				RestrictionItem restrictionItem4 = new RestrictionItem
+				{
+					Key = text2,
+					Value = string.Empty,
+					MeetPrerequisite = false
+				};
+				data.Restrictions.Add(new RestrictionData(restrictionItem4, inverted: true, canEquip: false));
 			}
 		}
 	}

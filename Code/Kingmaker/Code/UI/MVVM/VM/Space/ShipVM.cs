@@ -109,7 +109,7 @@ public class ShipVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 		PartStarshipShields shields = ship.Shields;
 		ShipName.Value = ship.CharacterName;
 		ShipShieldValue.Value = "0/0";
-		ShipTurretRating.Value = ship.Stats.GetStat(StatType.TurretRating).ModifiedValue.ToString();
+		ShipTurretRating.Value = ship.Stats.GetStatRaw(StatType.TurretRating).ModifiedValue.ToString();
 		ShipMilitaryRating.Value = ship.GetHull().CurrentMilitaryRating.ToString();
 		ShipArmorFront.Value = AggregateArmorSources(StatType.ArmourFore, (BlueprintItemArmorPlating ap) => ap?.ArmourFore, (StarshipArmorBonus ab) => ab.ArmourFore);
 		ShipArmorLeft.Value = AggregateArmorSources(StatType.ArmourPort, (BlueprintItemArmorPlating ap) => ap?.ArmourPort, (StarshipArmorBonus ab) => ab.ArmourPort);
@@ -126,7 +126,7 @@ public class ShipVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 		ShipRightShield.Value = shields.GetShields(StarshipSectorShieldsType.Starboard).Current;
 		ShipExperience.Value = ship.StarshipProgression.Progression.Experience + " / " + ExperienceTable.GetBonus(ship.StarshipProgression.Progression.ExperienceLevel + 1);
 		ShipExperienceBar.Value = (float)ship.StarshipProgression.Progression.Experience / (float)ExperienceTable.GetBonus(ship.StarshipProgression.Progression.ExperienceLevel + 1);
-		ShipArmorRear.Value = (int)ship.Stats.GetStat(StatType.ArmourAft) + (ship.ArmorPlatings?.ArmourAft ?? 0);
+		ShipArmorRear.Value = (int)ship.Stats.GetStatRaw(StatType.ArmourAft) + (ship.ArmorPlatings?.ArmourAft ?? 0);
 		ProwRamDamageBonus.Value = hull.ProwRam.BonusDamage;
 		ProwRamSelfDamageReduceBonus.Value = hull.ProwRam.SelfDamageDeduction;
 		ShipLvl.Value = ship.StarshipProgression.Progression.ExperienceLevel;
@@ -134,7 +134,7 @@ public class ShipVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 		ShipCrewValue.Value = ship.Crew.Count + "k";
 		int AggregateArmorSources(StatType statType, Func<BlueprintItemArmorPlating, int?> fItemArmor, Func<StarshipArmorBonus, int> fBonusArmor)
 		{
-			int num = ship.Stats.GetStat(StatType.ArmourFore);
+			int num = ship.Stats.GetStatRaw(StatType.ArmourFore);
 			int num2 = ship.Facts.GetComponents<StarshipArmorBonus>().Select(fBonusArmor).Aggregate(fItemArmor(ship.ArmorPlatings).GetValueOrDefault(), (int a, int b) => a + b);
 			return num + num2;
 		}

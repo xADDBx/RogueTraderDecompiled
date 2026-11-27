@@ -23,11 +23,21 @@ public class SaveSlotGroupVM : VirtualListElementVMBase
 
 	public readonly BoolReactiveProperty IsExpanded = new BoolReactiveProperty(initialValue: false);
 
-	private readonly Action m_DeleteAll;
+	private readonly Action<SaveSlotGroupVM> m_DeleteAll;
 
 	public List<SaveSlotVM> SaveLoadSlots { get; private set; }
 
-	public bool IsEmpty => base.IsDisposed;
+	public bool IsEmpty
+	{
+		get
+		{
+			if (SaveLoadSlots != null)
+			{
+				return SaveLoadSlots.Count == 0;
+			}
+			return true;
+		}
+	}
 
 	public bool IsFirst
 	{
@@ -61,7 +71,7 @@ public class SaveSlotGroupVM : VirtualListElementVMBase
 		}
 	}
 
-	public SaveSlotGroupVM(SaveSlotVM slot, Action deleteAll)
+	public SaveSlotGroupVM(SaveSlotVM slot, Action<SaveSlotGroupVM> deleteAll)
 	{
 		GameId = slot.GameId.Value;
 		GameName = slot.GameName.Value;
@@ -78,7 +88,7 @@ public class SaveSlotGroupVM : VirtualListElementVMBase
 
 	public void HandleDeleteAllSlotsInGroup()
 	{
-		m_DeleteAll?.Invoke();
+		m_DeleteAll?.Invoke(this);
 	}
 
 	public List<VirtualListElementVMBase> GetAll()
@@ -87,6 +97,15 @@ public class SaveSlotGroupVM : VirtualListElementVMBase
 		list.Add(ExpandableTitleVM);
 		list.AddRange(SaveLoadSlots);
 		return list;
+	}
+
+	public bool Contains(SaveSlotVM slot)
+	{
+		if (SaveLoadSlots != null)
+		{
+			return SaveLoadSlots.Contains(slot);
+		}
+		return false;
 	}
 
 	public void HandleNewSave(SaveSlotVM slot)
@@ -102,14 +121,7 @@ public class SaveSlotGroupVM : VirtualListElementVMBase
 
 	public void HandleDeleteSave(SaveSlotVM slot)
 	{
-		if (SaveLoadSlots != null)
-		{
-			SaveLoadSlots.Remove(slot);
-			if (SaveLoadSlots.Count == 0)
-			{
-				Dispose();
-			}
-		}
+		SaveLoadSlots?.Remove(slot);
 	}
 
 	private void SwitchExpand(bool expand)

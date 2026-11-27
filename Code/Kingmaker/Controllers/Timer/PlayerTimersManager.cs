@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Kingmaker.AreaLogic.Etudes;
 using Kingmaker.Blueprints;
 using Kingmaker.Controllers.TurnBased;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
@@ -14,7 +15,7 @@ using UnityEngine;
 
 namespace Kingmaker.Controllers.Timer;
 
-public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandler, ITurnEndHandler, ISubscriber<IMechanicEntity>, IInterruptTurnEndHandler, IGameModeHandler, IHashable
+public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandler, ITurnEndHandler, ISubscriber<IMechanicEntity>, IInterruptTurnEndHandler, IInterruptCurrentTurnHandler, IContinueTurnHandler, IInterruptTurnContinueHandler, IGameModeHandler, IHashable
 {
 	[JsonProperty]
 	private readonly List<PlayerTimer> m_Timers = new List<PlayerTimer>();
@@ -37,27 +38,11 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 	{
 		foreach (PlayerTimer timer in m_Timers)
 		{
-			if (timer.Blueprint != timerBp)
+			if (timer.Blueprint == timerBp)
 			{
-				continue;
-			}
-			bool isPaused2 = timer.IsPaused;
-			timer.IsPaused = isPaused;
-			if (!IsTimersAllowedForGameMode(Game.Instance.CurrentMode))
-			{
-				continue;
-			}
-			if (isPaused)
-			{
-				if (!isPaused2)
-				{
-					SendHideTimerUIEvent(timer);
-					SendCancelTimerEvent(timer);
-				}
-			}
-			else if (isPaused2)
-			{
-				SendSubscribeTimerEvent(timer);
+				bool isPaused2 = timer.IsPaused;
+				timer.IsForcePaused = isPaused;
+				OnPausedChanged(timer, isPaused2);
 			}
 		}
 	}
@@ -73,7 +58,10 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 	private void InitTimer(PlayerTimer timer)
 	{
 		timer.Stopped += OnStopped;
-		SendSubscribeTimerEvent(timer);
+		if (!timer.IsPaused)
+		{
+			SendSubscribeTimerEvent(timer);
+		}
 		void OnStopped()
 		{
 			timer.Stopped -= OnStopped;
@@ -96,6 +84,7 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 		if (!inCombat)
 		{
 			StopAllTimersByScope(PlayerTimer.ScopeType.Combat);
+			StopAllTimersByScope(PlayerTimer.ScopeType.CombatTurn, includeSuspended: true);
 		}
 	}
 
@@ -103,13 +92,65 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 	{
 		if (isTurnBased)
 		{
-			StopAllTimersByScope(PlayerTimer.ScopeType.CombatTurn);
+			StopAllTimersByScope(PlayerTimer.ScopeType.CombatTurn, includeSuspended: true);
 		}
 	}
 
 	public void HandleUnitEndInterruptTurn()
 	{
 		StopAllTimersByScope(PlayerTimer.ScopeType.CombatTurn);
+	}
+
+	public void HandleOnInterruptCurrentTurn()
+	{
+		foreach (PlayerTimer timer in m_Timers)
+		{
+			if (timer.Scope == PlayerTimer.ScopeType.CombatTurn && !timer.TurnOwner.IsNull && !timer.IsSuspended)
+			{
+				bool isPaused = timer.IsPaused;
+				timer.IsSuspended = true;
+				OnPausedChanged(timer, isPaused);
+			}
+		}
+	}
+
+	public void HandleUnitContinueTurn(bool isTurnBased)
+	{
+		ResumeSuspendedTimers(EventInvokerExtensions.MechanicEntity);
+	}
+
+	public void HandleUnitContinueInterruptTurn()
+	{
+		ResumeSuspendedTimers(EventInvokerExtensions.MechanicEntity);
+	}
+
+	private void ResumeSuspendedTimers(MechanicEntity turnOwner)
+	{
+		foreach (PlayerTimer timer in m_Timers)
+		{
+			if (timer.IsSuspended && !(timer.TurnOwner != turnOwner))
+			{
+				bool isPaused = timer.IsPaused;
+				timer.IsSuspended = false;
+				OnPausedChanged(timer, isPaused);
+			}
+		}
+	}
+
+	private static void OnPausedChanged(PlayerTimer timer, bool wasPaused)
+	{
+		if (timer.IsPaused != wasPaused && IsTimersAllowedForGameMode(Game.Instance.CurrentMode))
+		{
+			if (timer.IsPaused)
+			{
+				SendHideTimerUIEvent(timer);
+				SendCancelTimerEvent(timer);
+			}
+			else
+			{
+				SendSubscribeTimerEvent(timer);
+			}
+		}
 	}
 
 	public void OnGameModeStart(GameModeType gameMode)
@@ -148,12 +189,12 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 		return gameMode == GameModeType.Default;
 	}
 
-	private void StopAllTimersByScope(PlayerTimer.ScopeType scope)
+	private void StopAllTimersByScope(PlayerTimer.ScopeType scope, bool includeSuspended = false)
 	{
 		for (int num = m_Timers.Count - 1; num >= 0; num--)
 		{
 			PlayerTimer playerTimer = m_Timers[num];
-			if (playerTimer.Scope == scope)
+			if (playerTimer.Scope == scope && (!playerTimer.IsSuspended || includeSuspended))
 			{
 				StopTimer(playerTimer);
 			}
@@ -165,7 +206,7 @@ public class PlayerTimersManager : IAreaHandler, ISubscriber, IPartyCombatHandle
 		for (int num = m_Timers.Count - 1; num >= 0; num--)
 		{
 			PlayerTimer playerTimer = m_Timers[num];
-			if (playerTimer.Blueprint == timerBp)
+			if (playerTimer.Blueprint == timerBp && !playerTimer.IsSuspended)
 			{
 				StopTimer(playerTimer);
 			}

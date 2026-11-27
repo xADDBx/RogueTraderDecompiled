@@ -360,12 +360,14 @@ public class WeaponVisualParameters
 			case WeaponAnimationStyle.HeavyOnHip:
 			case WeaponAnimationStyle.HeavyOnShoulder:
 			case WeaponAnimationStyle.Rifle:
+			case WeaponAnimationStyle.Thrown:
 			case WeaponAnimationStyle.Staff:
 			case WeaponAnimationStyle.EldarRifle:
 			case WeaponAnimationStyle.EldarAssault:
 			case WeaponAnimationStyle.EldarHeavyOnHip:
 			case WeaponAnimationStyle.EldarHeavyOnShoulder:
 			case WeaponAnimationStyle.TwoHandedHammer:
+			case WeaponAnimationStyle.GrenadeLauncher:
 				return s_BackSlots;
 			default:
 				return s_AllSlots;

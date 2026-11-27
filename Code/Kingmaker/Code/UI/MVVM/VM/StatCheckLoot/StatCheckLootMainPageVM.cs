@@ -88,9 +88,9 @@ public class StatCheckLootMainPageVM : StatCheckLootPageVM
 	{
 		int bestStatValue = int.MinValue;
 		BaseUnitEntity result = null;
-		foreach (BaseUnitEntity item in units.Where((BaseUnitEntity u) => (int)u.Stats.GetStat(stat) > bestStatValue))
+		foreach (BaseUnitEntity item in units.Where((BaseUnitEntity u) => (int)u.Stats.GetStatRaw(stat) > bestStatValue))
 		{
-			bestStatValue = item.Stats.GetStat(stat);
+			bestStatValue = item.Stats.GetStatRaw(stat);
 			result = item;
 		}
 		return result;

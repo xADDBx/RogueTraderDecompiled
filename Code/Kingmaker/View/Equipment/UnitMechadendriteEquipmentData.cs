@@ -131,13 +131,13 @@ public class UnitMechadendriteEquipmentData
 			EquipmentOffsets component = VisualModel.GetComponent<EquipmentOffsets>();
 			if ((bool)component && (bool)component.JointsParent)
 			{
-				UnityEngine.Object.Destroy(component.JointsParent.gameObject);
+				EquipmentModelUtility.DestroyDetached(component.JointsParent.gameObject);
 			}
 			if (VisualModel.GetComponent<UnitAnimationManager>() != null && Character != null && Character.MechsAnimationManagers.Contains(VisualModel.GetComponent<UnitAnimationManager>()))
 			{
 				Character.MechsAnimationManagers.Remove(VisualModel.GetComponent<UnitAnimationManager>());
 			}
-			UnityEngine.Object.Destroy(VisualModel);
+			EquipmentModelUtility.DestroyDetached(VisualModel);
 			VisualModel = null;
 		}
 	}
@@ -150,7 +150,7 @@ public class UnitMechadendriteEquipmentData
 			{
 				Character.MechsAnimationManagers.Remove(VisualModel.GetComponent<UnitAnimationManager>());
 			}
-			UnityEngine.Object.Destroy(VisualModel);
+			EquipmentModelUtility.DestroyDetached(VisualModel);
 			VisualModel = null;
 		}
 	}

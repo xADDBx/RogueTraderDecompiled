@@ -6,7 +6,6 @@ using Kingmaker.Blueprints.Root;
 using Kingmaker.Designers.EventConditionActionSystem.Events;
 using Kingmaker.EntitySystem;
 using Kingmaker.QA;
-using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.Core.Utility;
 
 namespace Kingmaker.AreaLogic.Etudes;
@@ -65,35 +64,39 @@ public class EtudesTree : EntityFactsProcessor<Etude>
 		}
 	}
 
-	public void FixupEtudesTree(EtudesSystem system)
+	public void FixupEtudesTree()
 	{
-		m_Roots.ToTempList().ForEach(delegate(Etude root)
-		{
-			FixupEtudeStartsWith(system, root);
-		});
+		m_Roots.ToTempList().ForEach(FixupEtudeStartsWith);
 	}
 
-	private void FixupEtudeStartsWith(EtudesSystem system, Etude etude)
+	private void FixupEtudeStartsWith(Etude etude)
 	{
 		if (!etude.IsPlaying)
 		{
 			return;
 		}
+		StartMissingStartsWith(etude);
+		foreach (Etude item in etude.Children.ToTempList())
+		{
+			FixupEtudeStartsWith(item);
+		}
+	}
+
+	private void StartMissingStartsWith(Etude etude)
+	{
 		foreach (BlueprintEtudeReference item in etude.Blueprint.StartsWith)
 		{
-			BlueprintEtude blueprint = item.Get();
-			if (blueprint == null)
+			BlueprintEtude blueprintEtude = item.Get();
+			if (blueprintEtude == null)
 			{
 				PFLog.Etudes.Error("Can't find Blueprint with guid " + item.Guid);
+				continue;
 			}
-			else if (!system.EtudeIsCompleted(blueprint) && !base.RawFacts.HasItem((Etude x) => x.Blueprint == blueprint))
+			EtudesSystem.EtudeState savedState = EtudesSystem.GetSavedState(blueprintEtude);
+			if (savedState == EtudesSystem.EtudeState.Unknown || savedState == EtudesSystem.EtudeState.PreStarted)
 			{
-				system.StartEtude(blueprint, "etudes fixup StartWith");
+				EtudesSystem.StartEtude(blueprintEtude, "etudes fixup StartWith");
 			}
-		}
-		foreach (Etude item2 in etude.Children.ToTempList())
-		{
-			FixupEtudeStartsWith(system, item2);
 		}
 	}
 
@@ -264,6 +267,13 @@ public class EtudesTree : EntityFactsProcessor<Etude>
 		foreach (Etude item2 in m_StartingSet)
 		{
 			item2.Activate();
+		}
+		foreach (Etude item3 in m_StartingSet)
+		{
+			if (item3.IsPlaying)
+			{
+				StartMissingStartsWith(item3);
+			}
 		}
 	}
 

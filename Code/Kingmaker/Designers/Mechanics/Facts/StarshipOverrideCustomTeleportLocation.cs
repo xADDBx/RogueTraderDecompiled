@@ -134,7 +134,10 @@ public class StarshipOverrideCustomTeleportLocation : BlueprintComponent, IAbili
 			}
 			bool AdvanceAlongDirection()
 			{
-				_ = currentNode;
+				if (currentNode == null)
+				{
+					return false;
+				}
 				currentNode = currentNode.GetNeighbourAlongDirection(direction);
 				diagonalCount += ((direction > 3) ? 1 : 0);
 				rayLength += ((diagonalCount % 2 != 0 || direction <= 3) ? 1 : 2);

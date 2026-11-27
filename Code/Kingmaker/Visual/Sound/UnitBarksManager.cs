@@ -405,7 +405,7 @@ public class UnitBarksManager
 		}
 	}
 
-	[Cheat(ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Description = "Overrides the main character's voice barks (asks) list.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static void OverridePlayerAsks(BlueprintUnitAsksList asksList)
 	{
 		Game.Instance.Player.MainCharacterEntity.Asks.SetOverride(asksList);

@@ -8,6 +8,7 @@ using Kingmaker.Code.UI.MVVM.VM.ShipCustomization;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
 using Kingmaker.UI.Sound;
 using Owlcat.Runtime.Core.Utility;
+using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Other;
 using Owlcat.Runtime.UI.MVVM;
@@ -80,6 +81,13 @@ public class ShipInventoryStashView : ViewBase<ShipInventoryStashVM>
 		m_ItemSlotsGroup.Bind(base.ViewModel.ItemSlotsGroup);
 		m_InsertableSlotsGroup.Or(null)?.Bind(base.ViewModel.InsertableSlotsGroup);
 		m_ItemsFilter.Bind(base.ViewModel.ItemsFilter);
+		if (GamePad.Instance.Switch2MouseModeActive)
+		{
+			AddDisposable(ObservableExtensions.Subscribe(MainThreadDispatcher.UpdateAsObservable(), delegate
+			{
+				m_ItemSlotsGroup.TryHandleSwitch2MouseScroll();
+			}));
+		}
 	}
 
 	private void UpdateScrap(long value)

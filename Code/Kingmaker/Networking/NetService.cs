@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Kingmaker.Controllers.Net;
+using Kingmaker.Controllers.Units;
 using Kingmaker.GameCommands;
 using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Commands.Base;
@@ -78,6 +79,7 @@ public class NetService : IService, IDisposable
 	public void CancelCurrentCommands()
 	{
 		PathfindingService.Instance.ForceCompleteAll();
+		UnitForcedMoveService.Instance.CancelPendingMoves();
 		PFLog.GameCommands.Log($"Canceling current commands... tick#{Game.Instance.RealTimeController.CurrentNetworkTick}");
 		Game.Instance.UnitCommandBuffer.CancelCurrentCommands();
 		Game.Instance.AbilityExecutor.DetachAll();

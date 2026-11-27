@@ -6,6 +6,7 @@ using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.ResourceLinks;
 using Kingmaker.View;
 using UnityEngine;
+using Warhammer.SpaceCombat.Blueprints;
 
 namespace Kingmaker.SpaceCombat.SpaceCombatBackgroundComposer;
 
@@ -79,6 +80,11 @@ public class SpaceCombatBackgroundComposer : MonoBehaviour
 
 	private void GetBackgroundComposerConfig()
 	{
+		if (Game.Instance.CurrentlyLoadedArea is BlueprintSpaceCombatArea blueprintSpaceCombatArea && (bool)blueprintSpaceCombatArea.BackgroundComposerConfigOverride)
+		{
+			m_BackGroundComposerConfig = blueprintSpaceCombatArea.BackgroundComposerConfigOverride;
+			return;
+		}
 		BlueprintStarSystemMap blueprintStarSystemMap = ((!(Game.Instance.CurrentMode == GameModeType.SpaceCombat)) ? (Game.Instance.CurrentlyLoadedArea as BlueprintStarSystemMap) : Game.Instance.Player.CurrentStarSystem);
 		if (blueprintStarSystemMap != null)
 		{

@@ -20,5 +20,6 @@ public enum CharInfoComponentType
 	SkillsAndWeapons,
 	FactionsReputation,
 	Summary,
-	PetSummary
+	PetSummary,
+	Insanity
 }

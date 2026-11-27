@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
@@ -58,20 +59,18 @@ public class AbilityTargetHasConditionOrBuff : BlueprintComponent, IAbilityTarge
 
 	public string GetAbilityTargetRestrictionUIText(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoConditionAndBuff : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasConditionOrBuff);
-		string text = string.Empty;
+		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasConditionOrBuff : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoConditionAndBuff);
+		List<string> list = new List<string>();
 		if (Condition != 0)
 		{
-			text += UIUtilityTexts.GetConditionText(Condition);
-		}
-		if (Buffs.Length > 0)
-		{
-			if (text.Length > 0)
+			string conditionText = UIUtilityTexts.GetConditionText(Condition);
+			if (!string.IsNullOrEmpty(conditionText))
 			{
-				text += ", ";
+				list.Add(conditionText);
 			}
-			text += string.Join(", ", Buffs.Select((BlueprintBuff b) => b.Name));
 		}
+		list.AddRange(Buffs.Select((BlueprintBuff b) => b.Name));
+		string text = UIUtilityTexts.JoinLocalized(list);
 		return obj.ToString(delegate
 		{
 			GameLogContext.Text = text;

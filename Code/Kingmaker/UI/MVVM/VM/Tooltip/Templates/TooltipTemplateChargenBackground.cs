@@ -201,7 +201,7 @@ public class TooltipTemplateChargenBackground : TooltipBaseTemplate
 
 	private string GetStatShortLabel(StatType statType)
 	{
-		return UIUtilityTexts.GetStatShortName(UIUtilityUnit.GetSourceStatType(Game.Instance.Player.MainCharacterEntity.Stats.Container.GetStat(statType)) ?? statType);
+		return UIUtilityTexts.GetStatShortName(UIUtilityUnit.GetSourceStatType(Game.Instance.Player.MainCharacterEntity.Stats.Container.GetStatRaw(statType)) ?? statType);
 	}
 
 	private void AddLevelUpStats(List<ITooltipBrick> bricks, IEnumerable<AddFeaturesToLevelUp> levelUpFeatures, string title)

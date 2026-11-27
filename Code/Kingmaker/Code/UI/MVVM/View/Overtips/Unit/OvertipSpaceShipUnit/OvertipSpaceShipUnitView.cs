@@ -143,7 +143,7 @@ public class OvertipSpaceShipUnitView : BaseOvertipView<OvertipEntityUnitVM>, IP
 	protected override void BindViewImplementation()
 	{
 		base.BindViewImplementation();
-		base.gameObject.name = base.ViewModel.UnitUIWrapper.Name + "_SpaceShipUnitOvertip";
+		base.gameObject.name = base.ViewModel.UnitUIWrapper.BlueprintName + "_SpaceShipUnitOvertip";
 		m_HealthBlockPCView.Initialize(m_Visibility);
 		m_HealthBlockPCView.Bind(base.ViewModel.HealthBlockVM);
 		m_NameBlockPCView.Bind(base.ViewModel.HitChanceBlockVM);
@@ -195,7 +195,7 @@ public class OvertipSpaceShipUnitView : BaseOvertipView<OvertipEntityUnitVM>, IP
 		{
 			return;
 		}
-		if (!CheckCanBeVisible || (base.ViewModel.IsCutscene && !base.ViewModel.ForceOnScreen))
+		if (!CheckCanBeVisible || base.ViewModel.IsCutscene)
 		{
 			m_Visibility.Value = UnitOvertipVisibility.Invisible;
 			return;

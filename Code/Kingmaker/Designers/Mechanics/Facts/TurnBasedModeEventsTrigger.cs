@@ -23,13 +23,14 @@ namespace Kingmaker.Designers.Mechanics.Facts;
 [AllowMultipleComponents]
 [AllowedOn(typeof(BlueprintUnitFact))]
 [TypeId("0cdbc172cfe945e3818c0d49fbd7d65f")]
-public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedModeHandler, ISubscriber, IRoundStartHandler, IRoundEndHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, ITurnEndHandler, IInterruptTurnStartHandler, IInterruptTurnEndHandler, IHashable
+public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedModeHandler, ISubscriber, IRoundStartHandler, IRoundEndHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, ITurnEndHandler, IContinueTurnHandler, IInterruptTurnStartHandler, IInterruptTurnEndHandler, IInterruptTurnContinueHandler, IHashable
 {
 	private class ComponentData : IEntityFactComponentTransientData
 	{
 		public bool WasParticipantInLastFight;
 	}
 
+	[Tooltip("Also trigger when the owner is not in combat (e.g. an unconscious companion who left combat)")]
 	public bool TriggerIfNotInCombat;
 
 	[SerializeField]
@@ -55,6 +56,8 @@ public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedM
 
 	public ActionList UnitTurnEndActions;
 
+	public ActionList UnitContinueTurnActions;
+
 	[Space(4f)]
 	[InspectorName("AdditionalTurnStart actions")]
 	public ActionList UnitInterruptTurnStartActions;
@@ -69,19 +72,15 @@ public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedM
 	{
 		get
 		{
-			if (!TriggerIfNotInCombat)
+			if (!TriggerIfNotInCombat && !base.Owner.IsInCombat)
 			{
-				if (!base.Owner.IsInCombat)
+				if (base.Owner.IsPet)
 				{
-					if (base.Owner.IsPet)
-					{
-						return base.Owner.Master.IsInCombat;
-					}
-					return false;
+					return base.Owner.Master.IsInCombat;
 				}
-				return true;
+				return false;
 			}
-			return false;
+			return true;
 		}
 	}
 
@@ -116,7 +115,7 @@ public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedM
 
 	protected override void OnFactAttached()
 	{
-		if (!Game.Instance.TurnController.TurnBasedModeActive || base.Owner.IsPreviewUnit)
+		if (!Game.Instance.TurnController.TurnBasedModeActive || base.Owner.IsPreviewUnit || (bool)ContextData<UnitHelper.SuppressedUnitReplacement>.Current)
 		{
 			return;
 		}
@@ -171,6 +170,14 @@ public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedM
 		}
 	}
 
+	public void HandleUnitContinueTurn(bool isTurnBased)
+	{
+		if (isTurnBased)
+		{
+			HandleUnitTurnEvent(UnitContinueTurnActions);
+		}
+	}
+
 	public void HandleUnitStartInterruptTurn(InterruptionData interruptionData)
 	{
 		if (!DoNotApplyOnInterrupts || interruptionData.AsExtraTurn)
@@ -182,6 +189,11 @@ public class TurnBasedModeEventsTrigger : UnitFactComponentDelegate, ITurnBasedM
 	public void HandleUnitEndInterruptTurn()
 	{
 		HandleUnitTurnEvent(UnitInterruptTurnEndActions);
+	}
+
+	public void HandleUnitContinueInterruptTurn()
+	{
+		HandleUnitTurnEvent(UnitContinueTurnActions);
 	}
 
 	private void HandleUnitTurnEvent(ActionList actionList)

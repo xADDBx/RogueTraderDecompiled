@@ -179,7 +179,7 @@ public class AugmentationAtlasController : IDisposable
 	{
 		if (source.format != TextureFormat.DXT5)
 		{
-			PFLog.TechArt.Error($"[AugmentationAtlas] {channel} texture for {slot} is {source.format}, expected DXT5");
+			PFLog.TechArt.Error($"[AugmentationAtlas] {channel} texture '{source.name}' for {slot} is {source.format}, expected DXT5");
 			return false;
 		}
 		Texture2D source2 = source;

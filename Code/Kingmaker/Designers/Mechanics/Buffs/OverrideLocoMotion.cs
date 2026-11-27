@@ -26,7 +26,15 @@ public class OverrideLocoMotion : UnitBuffComponentDelegate, IHashable
 	protected override void OnDeactivate()
 	{
 		base.OnDeactivate();
-		base.Owner.View?.AnimationManager?.ResetLocoMotion();
+		if (!base.IsReapplying)
+		{
+			UnitAnimationManager unitAnimationManager = base.Owner.View?.AnimationManager;
+			if (unitAnimationManager != null)
+			{
+				unitAnimationManager.SuppressCombatMicroIdle = false;
+				unitAnimationManager.ResetLocoMotion();
+			}
+		}
 	}
 
 	protected override void OnViewDidAttach()
@@ -38,10 +46,14 @@ public class OverrideLocoMotion : UnitBuffComponentDelegate, IHashable
 	private void TryOverride()
 	{
 		UnitAnimationManager unitAnimationManager = base.Owner?.View?.AnimationManager;
-		if (unitAnimationManager != null && unitAnimationManager.LocoMotionHandle?.Action != LocoMotion)
+		if (!(unitAnimationManager == null))
 		{
-			unitAnimationManager.ResetLocoMotion();
-			unitAnimationManager.ChangeLocoMotion(LocoMotion);
+			unitAnimationManager.SuppressCombatMicroIdle = true;
+			if (unitAnimationManager.LocoMotionHandle?.Action != LocoMotion)
+			{
+				unitAnimationManager.ResetLocoMotion();
+				unitAnimationManager.ChangeLocoMotion(LocoMotion);
+			}
 		}
 	}
 

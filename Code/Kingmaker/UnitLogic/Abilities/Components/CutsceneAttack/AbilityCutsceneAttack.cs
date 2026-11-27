@@ -8,7 +8,6 @@ using Kingmaker.Controllers.Projectiles;
 using Kingmaker.Designers;
 using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.Items;
 using Kingmaker.Pathfinding;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
@@ -88,8 +87,7 @@ public class AbilityCutsceneAttack : AbilityCustomLogic
 
 	private IEnumerator<AbilityDeliveryTarget> DeliverAttack(AbilityExecutionContext context, TargetWrapper target, int index)
 	{
-		ItemEntityWeapon weapon = context.Ability.Weapon;
-		if (weapon == null || !weapon.Blueprint.IsMelee)
+		if (!context.Ability.IsMelee)
 		{
 			return DeliverRangedAttack(context, target, index);
 		}

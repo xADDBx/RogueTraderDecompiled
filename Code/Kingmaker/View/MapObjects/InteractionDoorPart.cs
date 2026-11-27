@@ -322,7 +322,7 @@ public class InteractionDoorPart : InteractionPart<InteractionDoorSettings>, IHa
 		}
 	}
 
-	[Cheat(Name = "toggle_door", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "toggle_door", Description = "Sets the open/closed state of the named door map object.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "SceneObjects")]
 	public static void ToggleDoor(string name, bool newState)
 	{
 		foreach (InteractionDoorPart item in from mapObj in Game.Instance.State.MapObjects

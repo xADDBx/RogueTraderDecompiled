@@ -15,6 +15,9 @@
     <Reference Include="StatefulRandom">
       <HintPath>..\..\..\..\..\..\..\Games\Steam\steamapps\common\Warhammer 40,000 Rogue Trader\WH40KRT_Data\Managed\StatefulRandom.dll</HintPath>
     </Reference>
+    <Reference Include="ContextData">
+      <HintPath>..\..\..\..\..\..\..\Games\Steam\steamapps\common\Warhammer 40,000 Rogue Trader\WH40KRT_Data\Managed\ContextData.dll</HintPath>
+    </Reference>
     <Reference Include="System.Core" />
   </ItemGroup>
 </Project>

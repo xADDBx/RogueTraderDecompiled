@@ -87,7 +87,7 @@ public class RuntimeAreaSettings
 		}
 	}
 
-	[Cheat(Name = "augments_ignore_viewonly")]
+	[Cheat(Name = "augments_ignore_viewonly", Description = "Toggles ignoring the 'view only' restriction on augments.", Category = "Items")]
 	public static void CheatViewOnlyIgnoreHandler()
 	{
 		m_IgnoreViewOnly = !m_IgnoreViewOnly;
@@ -100,7 +100,7 @@ public class RuntimeAreaSettings
 			return false;
 		}
 		BlueprintArea blueprintArea = Game.Instance.LoadedAreaState?.Blueprint;
-		bool num = Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap);
+		bool num = Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap) || Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
 		bool flag = blueprintArea != null && UIConfig.Instance.VoidshipBridgeAreaReference.Get() == blueprintArea;
 		bool flag2 = blueprintArea != null && UIConfig.Instance.MedicareAreaReference.Get() == blueprintArea;
 		bool flag3 = Game.Instance.Player.PartyAugmentManager.CurrentAvailableTier == AugmentTier.None;

@@ -124,7 +124,7 @@ public class TooltipTemplateGlobalMapSystem : TooltipBaseTemplate
 			List<string> list = rumoursForSectorMap.Where((QuestBookEntityEntry rumour) => !string.IsNullOrWhiteSpace(rumour.Blueprint.GetTitile().Text)).Select((QuestBookEntityEntry rumour, int index) => rumour.Blueprint.GetTitile().Text).ToList();
 			if (list.Any())
 			{
-				string text = string.Join(", ", list);
+				string text = UIUtilityTexts.JoinLocalized(list);
 				bricks.Add(new TooltipBrickUnifiedStatus(UnifiedStatus.Rumour, UIStrings.Instance.GlobalMap.WithinRumourRange.Text + ": " + text));
 			}
 		}

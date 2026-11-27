@@ -33,6 +33,8 @@ public class RuleCalculateDamage : RulebookOptionalTargetEvent, IDamageHolderRul
 
 	private bool m_DoNotUseCrModifier;
 
+	private readonly int m_DamagePercent;
+
 	public bool Unmodifiable;
 
 	public bool IgnoreDamageTypeArmorReduction;
@@ -74,7 +76,7 @@ public class RuleCalculateDamage : RulebookOptionalTargetEvent, IDamageHolderRul
 
 	public DamageType DamageType => InitiatorWeaponStatsRule.BaseDamage.Type;
 
-	private RuleCalculateDamage([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] AbilityData ability, [CanBeNull] RulePerformAttackRoll performAttackRoll = null, [CanBeNull] DamageData baseDamageOverride = null, [CanBeNull] int? basePenetrationOverride = null, [CanBeNull] OverpenetrationData? overpenetrationData = null, [CanBeNull] int? distance = null, bool forceCrit = false, bool calculatedOverpenetration = false, bool doNotUseCrModifier = false, bool unmodifiable = false, bool ignoreDamageTypeArmorReduction = false)
+	private RuleCalculateDamage([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] AbilityData ability, [CanBeNull] RulePerformAttackRoll performAttackRoll = null, [CanBeNull] DamageData baseDamageOverride = null, [CanBeNull] int? basePenetrationOverride = null, [CanBeNull] OverpenetrationData? overpenetrationData = null, [CanBeNull] int? distance = null, bool forceCrit = false, bool calculatedOverpenetration = false, bool doNotUseCrModifier = false, bool unmodifiable = false, bool ignoreDamageTypeArmorReduction = false, int damagePercent = 100)
 		: base(initiator, target)
 	{
 		InitiatorWeaponStatsRule = ((baseDamageOverride == null && !basePenetrationOverride.HasValue) ? WeaponStatsHelper.GetWeaponStats(ability, ability?.Weapon, (MechanicEntity)base.Initiator, MaybeTarget) : new RuleCalculateStatsWeapon(initiator, target, ability, baseDamageOverride, basePenetrationOverride));
@@ -89,10 +91,11 @@ public class RuleCalculateDamage : RulebookOptionalTargetEvent, IDamageHolderRul
 		base.HasNoTarget = target == null;
 		Unmodifiable = unmodifiable;
 		IgnoreDamageTypeArmorReduction = ignoreDamageTypeArmorReduction;
+		m_DamagePercent = damagePercent;
 	}
 
 	private RuleCalculateDamage(CalculateDamageParams @params)
-		: this(@params.Initiator, @params.Target, @params.Ability, @params.PerformAttackRoll, @params.BaseDamageOverride, @params.BasePenetrationOverride, @params.OverpenetrationData, @params.Distance, @params.ForceCrit, @params.CalculatedOverpenetration, @params.DoNotUseCrModifier, @params.Unmodifiable, @params.IgnoreDamageTypeArmorReduction)
+		: this(@params.Initiator, @params.Target, @params.Ability, @params.PerformAttackRoll, @params.BaseDamageOverride, @params.BasePenetrationOverride, @params.OverpenetrationData, @params.Distance, @params.ForceCrit, @params.CalculatedOverpenetration, @params.DoNotUseCrModifier, @params.Unmodifiable, @params.IgnoreDamageTypeArmorReduction, @params.DamagePercent)
 	{
 		base.FakeRule = @params.FakeRule;
 		base.HasNoTarget = @params.HasNoTarget;
@@ -152,20 +155,28 @@ public class RuleCalculateDamage : RulebookOptionalTargetEvent, IDamageHolderRul
 			damageData.CriticalDamageModifiers.Add(ModifierType.PctAdd, 50, this, ModifierDescriptor.RighteousFury);
 			damageData.IsCritical = true;
 		}
+		if (m_DamagePercent != 100)
+		{
+			damageData.Modifiers.Add(ModifierType.PctMul_Extra, m_DamagePercent, this, ModifierDescriptor.Weapon);
+		}
 		if (RollPerformAttackRule != null && RollPerformAttackRule.ResultDamageIsHalvedBecauseOfAoEMiss)
 		{
 			damageData.Modifiers.Add(ModifierType.PctMul_Extra, 50, RollPerformAttackRule, ModifierDescriptor.AreaOfEffectAbilityMiss);
 			AoeMissDamageModifier.Modifier?.TryApply(damageData.Modifiers, AoeMissDamageModifier.Fact, AoeMissDamageModifier.Descriptor);
 		}
+		bool flag = !IgnoreDamageTypeArmorReduction && damageData.Type.GetInfo().IgnoreArmor;
 		if (TargetArmorStatsRule != null)
 		{
 			damageData.Absorption.Add(ModifierType.ValAdd, TargetArmorStatsRule.ResultBaseAbsorption, this, ModifierDescriptor.ArmorAbsorption);
 			damageData.Absorption.CopyFrom(TargetArmorStatsRule.AbsorptionCompositeModifiers);
 			damageData.Deflection.Add(ModifierType.ValAdd, TargetArmorStatsRule.ResultBaseDeflection, this, ModifierDescriptor.ArmorDeflection);
 			damageData.Deflection.CopyFrom(TargetArmorStatsRule.DeflectionCompositeModifiers);
-			damageData.ArmorStatLimits.CopyFrom(TargetArmorStatsRule.StatLimits);
+			if (!flag)
+			{
+				damageData.ArmorStatLimits.CopyFrom(TargetArmorStatsRule.StatLimits);
+			}
 		}
-		if (!IgnoreDamageTypeArmorReduction && damageData.Type.GetInfo().IgnoreArmor)
+		if (flag)
 		{
 			damageData.Absorption.Add(ModifierType.PctMul_Extra, 0, this, ModifierDescriptor.Weapon);
 			damageData.Deflection.Add(ModifierType.PctMul_Extra, 0, this, ModifierDescriptor.Weapon);

@@ -747,7 +747,7 @@ public class ReportingRaycaster : MonoBehaviour
 				object obj = viewBase.GetType().GetProperty("ViewModel", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(viewBase);
 				if (obj != null)
 				{
-					return ((ItemSlotVM)obj).Item.Value.Blueprint;
+					return ((ItemSlotVM)obj).Item?.Value?.Blueprint;
 				}
 			}
 			if (monoBehaviour is ItemSlotView<ItemSlotVM> itemSlotView)

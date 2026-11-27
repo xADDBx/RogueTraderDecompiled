@@ -308,8 +308,9 @@ public class SurfaceActionBarVM : BaseDisposable, IViewModel, IBaseDisposable, I
 	public void HandleAbilityTargetSelectionStart(AbilityData ability)
 	{
 		m_TargetSelectionStarted = true;
-		IsAttackAbilityGroupCooldownAlertActive.Value = CheckAbilityHasAttackAbilityGroupCooldown(ability.Blueprint);
-		EndTurnText.Value = GetEndTurn(ability.Blueprint);
+		bool flag = Game.Instance.SelectedAbilityHandler?.IsAutoSelected ?? false;
+		IsAttackAbilityGroupCooldownAlertActive.Value = !flag && CheckAbilityHasAttackAbilityGroupCooldown(ability.Blueprint);
+		EndTurnText.Value = (flag ? null : GetEndTurn(ability.Blueprint));
 	}
 
 	public void HandleAbilityTargetSelectionEnd(AbilityData ability)
@@ -363,6 +364,11 @@ public class SurfaceActionBarVM : BaseDisposable, IViewModel, IBaseDisposable, I
 	}
 
 	public void HandleAbilityCooldownStarted(AbilityData ability)
+	{
+		UpdateSlotsCommand.Execute();
+	}
+
+	public void HandleAbilityCooldownRemoved(BlueprintAbility ability)
 	{
 		UpdateSlotsCommand.Execute();
 	}

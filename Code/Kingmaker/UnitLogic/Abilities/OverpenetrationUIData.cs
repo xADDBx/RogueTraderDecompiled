@@ -1,3 +1,6 @@
+using JetBrains.Annotations;
+using Kingmaker.UnitLogic.Mechanics.Damage;
+
 namespace Kingmaker.UnitLogic.Abilities;
 
 public struct OverpenetrationUIData
@@ -7,4 +10,7 @@ public struct OverpenetrationUIData
 	public int OverpenetrationDamagePercent;
 
 	public float OverpenetrationHitChance;
+
+	[CanBeNull]
+	public DamageData CarriedDamage;
 }

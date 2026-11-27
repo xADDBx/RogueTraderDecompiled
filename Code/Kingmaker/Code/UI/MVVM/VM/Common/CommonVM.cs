@@ -489,7 +489,7 @@ public class CommonVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.GameOver || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.StarSystem || gameMode == GameModeType.Dialog)
+		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.GameOver || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap || gameMode == GameModeType.StarSystem || gameMode == GameModeType.Dialog)
 		{
 			ForceDisposeAllFullscreen();
 		}
@@ -617,14 +617,14 @@ public class CommonVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 		PlayerPrefs.Save();
 	}
 
-	[Cheat(Name = "clear_can_switch_dlc_after_purchase")]
+	[Cheat(Name = "clear_can_switch_dlc_after_purchase", Description = "Resets the 'can switch DLC after purchase' pref (prompt will show again).", Category = "Settings")]
 	public static void ClearCanSwitchDlcAfterPurchasePrefs()
 	{
 		PlayerPrefs.SetInt("first_open_can_switch_dlc_after_purchase", 0);
 		PlayerPrefs.Save();
 	}
 
-	[Cheat(Name = "set_can_switch_dlc_after_purchase")]
+	[Cheat(Name = "set_can_switch_dlc_after_purchase", Description = "Sets the 'can switch DLC after purchase' pref as already shown.", Category = "Settings")]
 	public static void SetCanSwitchDlcAfterPurchasePrefs()
 	{
 		PlayerPrefs.SetInt("first_open_can_switch_dlc_after_purchase", 1);

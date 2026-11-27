@@ -1,10 +1,6 @@
-using System.Linq;
-using Kingmaker.EntitySystem.Entities;
-using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.QA;
-using Kingmaker.UnitLogic.Squads;
 using Newtonsoft.Json;
 using StateHasher.Core;
 using UnityEngine;
@@ -88,16 +84,11 @@ public class Initiative : IHashable
 				break;
 			default:
 			{
-				if (Game.Instance.TurnController.CurrentUnit is UnitSquad unitSquad)
+				double? priority = Game.Instance.TurnController.TurnOrder.CurrentPosition.Priority;
+				if (priority.HasValue)
 				{
-					double num = unitSquad.Units.Min((UnitReference u) => u.ToBaseUnitEntity().Initiative.TurnOrderPriority);
-					actRound = ((TurnOrderPriority >= num) ? gameRound : 0);
-					break;
-				}
-				MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
-				if (currentUnit != null)
-				{
-					actRound = ((TurnOrderPriority >= currentUnit.Initiative.TurnOrderPriority) ? gameRound : 0);
+					double valueOrDefault = priority.GetValueOrDefault();
+					actRound = (HasReached(valueOrDefault) ? gameRound : 0);
 					break;
 				}
 				actRound = 0;
@@ -111,6 +102,15 @@ public class Initiative : IHashable
 			}
 		}
 		return actRound > 0;
+	}
+
+	public void MarkActedIfReachedCurrentTurnOrderPosition()
+	{
+		TurnController turnController = Game.Instance.TurnController;
+		if (HasReached(turnController.TurnOrder.CurrentPosition.Priority))
+		{
+			LastTurn = turnController.GameRound;
+		}
 	}
 
 	public static int OrderAscending(Initiative i1, Initiative i2)
@@ -155,6 +155,16 @@ public class Initiative : IHashable
 		Roll = initiative.Roll;
 		Value = initiative.Value;
 		Order = initiative.Order;
+	}
+
+	private bool HasReached(double? positionPriority)
+	{
+		if (positionPriority.HasValue)
+		{
+			double valueOrDefault = positionPriority.GetValueOrDefault();
+			return TurnOrderPriority >= valueOrDefault;
+		}
+		return false;
 	}
 
 	public virtual Hash128 GetHash128()

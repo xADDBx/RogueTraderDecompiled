@@ -3,6 +3,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Designers.Mechanics.Facts.Restrictions;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
@@ -16,6 +17,9 @@ namespace Kingmaker.UnitLogic.FactLogic;
 [TypeId("ca70547ab1274b6190a871edecd24624")]
 public class BuffGroupImmunity : UnitFactComponentDelegate, IInitiatorRulebookHandler<RuleCalculateCanApplyBuff>, IRulebookHandler<RuleCalculateCanApplyBuff>, ISubscriber, IInitiatorRulebookSubscriber, IHashable
 {
+	[SerializeField]
+	private RestrictionCalculator m_Restrictions = new RestrictionCalculator();
+
 	[SerializeField]
 	private BlueprintAbilityGroupReference[] m_Groups;
 
@@ -37,7 +41,7 @@ public class BuffGroupImmunity : UnitFactComponentDelegate, IInitiatorRulebookHa
 
 	public void OnEventAboutToTrigger(RuleCalculateCanApplyBuff evt)
 	{
-		if (IsImmune(evt))
+		if (IsImmune(evt) && m_Restrictions.IsPassed(base.Fact, evt))
 		{
 			evt.Immunity = true;
 			evt.DisableGameLog = m_DisableGameLog;

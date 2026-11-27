@@ -32,7 +32,7 @@ public class AbilityLifecycleTriggerCaster : AbilityLifecycleTrigger, IAbilityEx
 
 	public void HandleExecutionProcessStart(AbilityExecutionContext context)
 	{
-		if (FactsToCheckOnOwner.Any((BlueprintMechanicEntityFact p) => base.Owner.Facts.Contains(p)) || FactsToCheckOnOwner.Empty())
+		if (!IsCoveredByParentCast(context) && (FactsToCheckOnOwner.Any((BlueprintMechanicEntityFact p) => base.Owner.Facts.Contains(p)) || FactsToCheckOnOwner.Empty()))
 		{
 			RunStartActions(context);
 		}
@@ -40,7 +40,10 @@ public class AbilityLifecycleTriggerCaster : AbilityLifecycleTrigger, IAbilityEx
 
 	public void HandleExecutionProcessEnd(AbilityExecutionContext context)
 	{
-		RunEndActions(context);
+		if (!IsCoveredByParentCast(context))
+		{
+			RunEndActions(context);
+		}
 	}
 
 	public override Hash128 GetHash128()

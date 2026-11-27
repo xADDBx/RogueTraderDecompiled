@@ -13,6 +13,7 @@ using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility.Attributes;
@@ -24,6 +25,10 @@ namespace Kingmaker.UnitLogic.Abilities.Components;
 [TypeId("6c38aa4927ed44e7acde5844e8c777bb")]
 public class AbilityMomentumLogic : BlueprintComponent, IAbilityOnCastLogic, IAbilityCasterRestriction
 {
+	private const int HeroicActBaseCost = 75;
+
+	private const int HeroicActCostStep = 25;
+
 	public bool HeroicAct;
 
 	[HideIf("HeroicAct")]
@@ -59,8 +64,7 @@ public class AbilityMomentumLogic : BlueprintComponent, IAbilityOnCastLogic, IAb
 		{
 			return;
 		}
-		BlueprintMomentumRoot root = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
-		int num = ((!HeroicAct) ? ((HasCostReducingFact && maybeCaster.Facts.Contains(CostReducingFact)) ? (Cost - CostReduction) : Cost) : ((!maybeCaster.Facts.GetComponents((WarhammerFreeUltimateBuff buff) => buff.NoMomentumCost).Any()) ? (group.Units.Sum((EntityRef<MechanicEntity> p) => (p.Entity?.Facts.Get(root.HeroicActBuffCounter)?.GetRank()).GetValueOrDefault()) * 25 + 75) : 0));
+		int num = GetAbilityCost(maybeCaster, group);
 		ConditionsChecker conditionsOnAdditionCost = ConditionsOnAdditionCost;
 		if (conditionsOnAdditionCost != null && conditionsOnAdditionCost.HasConditions)
 		{
@@ -79,17 +83,31 @@ public class AbilityMomentumLogic : BlueprintComponent, IAbilityOnCastLogic, IAb
 
 	public bool IsCasterRestrictionPassed(MechanicEntity caster)
 	{
-		return Game.Instance.TurnController.MomentumController.Groups.Any(delegate(MomentumGroup p)
+		MomentumGroup group = Game.Instance.TurnController.MomentumController.GetGroup(caster);
+		if (group != null)
 		{
-			BlueprintMomentumRoot root = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
-			MomentumGroup group = Game.Instance.TurnController.MomentumController.GetGroup(caster);
-			if (group == null)
+			return group.Momentum >= GetAbilityCost(caster, group);
+		}
+		return false;
+	}
+
+	private int GetAbilityCost(MechanicEntity caster, MomentumGroup momentumGroup)
+	{
+		if (!HeroicAct)
+		{
+			if (!HasCostReducingFact || !caster.Facts.Contains(CostReducingFact))
 			{
-				return false;
+				return Cost;
 			}
-			int num = ((!HeroicAct) ? ((HasCostReducingFact && caster.Facts.Contains(CostReducingFact)) ? (Cost - CostReduction) : Cost) : ((!caster.Facts.GetComponents((WarhammerFreeUltimateBuff buff) => buff.NoMomentumCost).Any()) ? (group.Units.Count((EntityRef<MechanicEntity> r) => r.Entity?.Facts.Contains(root.HeroicActBuff) ?? false) * 25 + 75) : 0));
-			return p.Units.Contains(caster) && p.Momentum >= num;
-		});
+			return Cost - CostReduction;
+		}
+		if (caster.Facts.GetComponents((WarhammerFreeUltimateBuff buff) => buff.NoMomentumCost).Any())
+		{
+			return 0;
+		}
+		BlueprintBuff counter = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot.HeroicActBuffCounter;
+		int num = momentumGroup.Units.Sum((EntityRef<MechanicEntity> r) => (r.Entity?.Facts.Get(counter)?.GetRank()).GetValueOrDefault());
+		return 75 + num * 25;
 	}
 
 	public string GetAbilityCasterRestrictionUIText(MechanicEntity caster)

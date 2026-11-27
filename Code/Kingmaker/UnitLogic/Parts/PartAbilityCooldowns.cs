@@ -21,6 +21,7 @@ using Newtonsoft.Json;
 using StateHasher.Core;
 using StateHasher.Core.Hashers;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.UnitLogic.Parts;
 
@@ -279,52 +280,47 @@ public class PartAbilityCooldowns : MechanicEntityPart, IHashable
 
 	public void TickCooldowns(bool interrupt)
 	{
-		KeyValuePair<BlueprintAbility, CooldownData>[] array = m_AbilityCooldowns.ToArray();
-		for (int i = 0; i < array.Length; i++)
+		TickCooldowns(m_AbilityCooldowns, interrupt);
+		TickCooldowns(m_GroupCooldowns, interrupt);
+	}
+
+	private void TickCooldowns<TKey>(Dictionary<TKey, CooldownData> cooldowns, bool interrupt)
+	{
+		if (cooldowns.Count == 0)
 		{
-			KeyValuePair<BlueprintAbility, CooldownData> keyValuePair = array[i];
-			if (interrupt && !keyValuePair.Value.Interrupt)
+			return;
+		}
+		List<TKey> list = null;
+		foreach (KeyValuePair<TKey, CooldownData> cooldown in cooldowns)
+		{
+			if (interrupt && !cooldown.Value.Interrupt)
 			{
 				continue;
 			}
-			keyValuePair.Value.Interrupt = false;
-			if (keyValuePair.Value.UntilEndOfCombat)
+			cooldown.Value.Interrupt = false;
+			if (cooldown.Value.UntilEndOfCombat)
 			{
 				if (!base.Owner.IsInCombat)
 				{
-					m_AbilityCooldowns.Remove(keyValuePair.Key);
+					(list ?? (list = CollectionPool<List<TKey>, TKey>.Get())).Add(cooldown.Key);
 				}
 				continue;
 			}
-			keyValuePair.Value.Cooldown--;
-			if (keyValuePair.Value.Cooldown <= 0)
+			cooldown.Value.Cooldown--;
+			if (cooldown.Value.Cooldown <= 0)
 			{
-				m_AbilityCooldowns.Remove(keyValuePair.Key);
+				(list ?? (list = CollectionPool<List<TKey>, TKey>.Get())).Add(cooldown.Key);
 			}
 		}
-		KeyValuePair<BlueprintAbilityGroup, CooldownData>[] array2 = m_GroupCooldowns.ToArray();
-		for (int i = 0; i < array2.Length; i++)
+		if (list == null)
 		{
-			KeyValuePair<BlueprintAbilityGroup, CooldownData> keyValuePair2 = array2[i];
-			if (interrupt && !keyValuePair2.Value.Interrupt)
-			{
-				continue;
-			}
-			keyValuePair2.Value.Interrupt = false;
-			if (keyValuePair2.Value.UntilEndOfCombat)
-			{
-				if (!base.Owner.IsInCombat)
-				{
-					m_GroupCooldowns.Remove(keyValuePair2.Key);
-				}
-				continue;
-			}
-			keyValuePair2.Value.Cooldown--;
-			if (keyValuePair2.Value.Cooldown <= 0)
-			{
-				m_GroupCooldowns.Remove(keyValuePair2.Key);
-			}
+			return;
 		}
+		foreach (TKey item in list)
+		{
+			cooldowns.Remove(item);
+		}
+		CollectionPool<List<TKey>, TKey>.Release(list);
 	}
 
 	public void RemoveGroupCooldown(BlueprintAbilityGroup abilityGroup)
@@ -419,11 +415,28 @@ public class PartAbilityCooldowns : MechanicEntityPart, IHashable
 	{
 		if (ability == null)
 		{
-			PFLog.Default.Error("Ability group is null!");
+			PFLog.Default.Error("Ability is null!");
 		}
-		else
+		else if (m_AbilityCooldowns.Remove(ability))
 		{
-			m_AbilityCooldowns.Remove(ability);
+			EventBus.RaiseEvent((IMechanicEntity)base.Owner, (Action<IUnitAbilityCooldownHandler>)delegate(IUnitAbilityCooldownHandler h)
+			{
+				h.HandleAbilityCooldownRemoved(ability);
+			}, isCheckRuntime: true);
+		}
+	}
+
+	public void TransferAbilityCooldown(BlueprintAbility from, BlueprintAbility to)
+	{
+		CooldownData value;
+		if (from == null || to == null)
+		{
+			PFLog.Default.Error("TransferAbilityCooldown: from or to ability is null!");
+		}
+		else if (from != to && m_AbilityCooldowns.TryGetValue(from, out value))
+		{
+			m_AbilityCooldowns.Remove(from);
+			m_AbilityCooldowns[to] = value;
 		}
 	}
 

@@ -10,7 +10,7 @@ internal class CheatsRomance
 	{
 		if (BuildModeUtility.CheatsEnabled)
 		{
-			SmartConsole.RegisterCommand("romance_info", RomanceInfo);
+			SmartConsole.RegisterCommand("romance_info", "Logs each romance counter and its associated flag values.", RomanceInfo);
 		}
 	}
 

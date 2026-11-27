@@ -103,22 +103,20 @@ internal class CheatsCombat
 			});
 			keyboard.Bind("AllAudioMute", AudioMuteManager.ToggleAllMute);
 			keyboard.Bind("MusicMute", AudioMuteManager.ToggleMusicMute);
-			SmartConsole.RegisterCommand("attach_buff", AttachBuff);
-			SmartConsole.RegisterCommand("list_mobs", ListMobs);
-			SmartConsole.RegisterCommand("summon_zoo", SpawnInspectedEnemiesUnderCursor);
-			SmartConsole.RegisterCommand("iddqd", Iddqd);
-			SmartConsole.RegisterCommand("full_buff_please", FullBuffPlease);
-			SmartConsole.RegisterCommand("empowered", Empowered);
-			SmartConsole.RegisterCommand("damage_ability_score", DamageAbilityScore);
-			SmartConsole.RegisterCommand("drain_ability_score", DrainAbilityScore);
-			SmartConsole.RegisterCommand("info", Info);
-			SmartConsole.RegisterCommand("encounter_info", EncounterInfo);
-			SmartConsole.RegisterCommand("add_condition", AddCondition);
-			SmartConsole.RegisterCommand("remove_condition", RemoveCondition);
-			SmartConsole.RegisterCommand("manual_combat_begin", ManualCombatBegin);
-			SmartConsole.RegisterCommand("manual_combat_end", ManualCombatEnd);
-			SmartConsole.RegisterCommand("manual_combat_next_round", ManualCombatNextRound);
-			SmartConsole.RegisterCommand("end_preparation_turn", EndPreparationTurn);
+			SmartConsole.RegisterCommand("list_mobs", "Logs blueprint paths of all unit blueprints, optionally filtered by a name substring.", ListMobs);
+			SmartConsole.RegisterCommand("summon_zoo", "Legacy: spawns a hardcoded Pathfinder-era bestiary at the cursor. Most blueprints do not exist in WH and fall back to the default cheat enemy.", SpawnInspectedEnemiesUnderCursor);
+			SmartConsole.RegisterCommand("iddqd", "Toggles the god-mode (Iddqd) cheat buff on the selected units.", Iddqd);
+			SmartConsole.RegisterCommand("full_buff_please", "Applies the full cheat buff list to the whole party for 50 rounds.", FullBuffPlease);
+			SmartConsole.RegisterCommand("empowered", "Toggles the Empowered cheat buff on the selected units.", Empowered);
+			SmartConsole.RegisterCommand("damage_ability_score", "Adds ability-score damage to the selected units. Currently non-functional (stat parsing is disabled).", DamageAbilityScore);
+			SmartConsole.RegisterCommand("drain_ability_score", "Adds ability-score drain to the selected units. Currently non-functional (stat parsing is disabled).", DrainAbilityScore);
+			SmartConsole.RegisterCommand("encounter_info", "Logs the current encounter's total challenge rating and each hostile unit's blueprint path.", EncounterInfo);
+			SmartConsole.RegisterCommand("add_condition", "Not implemented (stub): logs a message only.", AddCondition);
+			SmartConsole.RegisterCommand("remove_condition", "Not implemented (stub): logs a message only.", RemoveCondition);
+			SmartConsole.RegisterCommand("manual_combat_begin", "Starts manual (forced) combat via the turn controller.", ManualCombatBegin);
+			SmartConsole.RegisterCommand("manual_combat_end", "Ends manual (forced) combat.", ManualCombatEnd);
+			SmartConsole.RegisterCommand("manual_combat_next_round", "Advances manual combat to the next round.", ManualCombatNextRound);
+			SmartConsole.RegisterCommand("end_preparation_turn", "Requests the end of the current preparation turn.", EndPreparationTurn);
 		}
 	}
 
@@ -209,16 +207,17 @@ internal class CheatsCombat
 			select u.Blueprint).ToList());
 	}
 
-	private static void Info(string parameters)
+	[Cheat(Name = "info", Description = "Logs the blueprint asset path of the picked unit (empty = unit under the cursor).", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void Info(BaseUnitEntity target = null)
 	{
-		BaseUnitEntity unitUnderMouse = Utilities.GetUnitUnderMouse();
-		if (unitUnderMouse == null)
+		BaseUnitEntity baseUnitEntity = target ?? Utilities.GetUnitUnderMouse();
+		if (baseUnitEntity == null)
 		{
 			PFLog.SmartConsole.Log("No unit under mouse");
 		}
 		else
 		{
-			PFLog.SmartConsole.Log("AssetPath: " + Utilities.GetBlueprintPath(unitUnderMouse.Blueprint));
+			PFLog.SmartConsole.Log("AssetPath: " + Utilities.GetBlueprintPath(baseUnitEntity.Blueprint));
 		}
 	}
 
@@ -235,7 +234,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "kill_all", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "kill_all", Description = "Kills all enemies currently in combat.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void KillAll()
 	{
 		foreach (BaseUnitEntity allBaseUnit in Game.Instance.State.AllBaseUnits)
@@ -251,7 +250,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "kill_all_boss_removeBuff", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "kill_all_boss_removeBuff", Description = "Kills all in-combat enemies after stripping their buffs (immortality left intact).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void KillAllBossRemoveBuff()
 	{
 		foreach (BaseUnitEntity allBaseUnit in Game.Instance.State.AllBaseUnits)
@@ -279,7 +278,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "kill_all_boss_removeImmortal", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "kill_all_boss_removeImmortal", Description = "Kills all in-combat enemies, stripping buffs and disabling immortality first.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void KillAllBossRemoveImmortal()
 	{
 		foreach (BaseUnitEntity allBaseUnit in Game.Instance.State.AllBaseUnits)
@@ -309,7 +308,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Description = "Kills the picked unit: strips non-death buffs, disables immortality, then applies lethal damage.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void Kill(BaseUnitEntity unit)
 	{
 		if (unit == null)
@@ -321,7 +320,7 @@ internal class CheatsCombat
 		{
 			foreach (Buff item in new List<Buff>(unit.Buffs.Enumerable))
 			{
-				if (!item.Blueprint.StayOnDeath)
+				if (!item.StayOnDeath)
 				{
 					unit.Facts.Remove(item);
 				}
@@ -336,7 +335,7 @@ internal class CheatsCombat
 		unit.LifeState.MarkedForDeath = true;
 	}
 
-	[Cheat(ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Description = "Deals test damage to the picked entity; set tryToKill to deal lethal (full-HP) damage.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void Damage(MechanicEntity entity, bool tryToKill = false)
 	{
 		if (entity == null)
@@ -354,7 +353,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Description = "Heals the picked entity by 10 points.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void Heal(MechanicEntity entity)
 	{
 		if (entity == null)
@@ -374,7 +373,7 @@ internal class CheatsCombat
 		unit.Health.LastHandledDamage = null;
 	}
 
-	[Cheat(Name = "list_buffs", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "list_buffs", Description = "Logs the buffs (with rounds left) on the picked unit, or on the current selection when none is picked.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ListBuffs(BaseUnitEntity targetUnit)
 	{
 		if (targetUnit != null)
@@ -398,7 +397,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "detach_all_buffs", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "detach_all_buffs", Description = "Removes every buff from the picked unit.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DetachAllBuffs(BaseUnitEntity unit)
 	{
 		if (unit == null)
@@ -412,7 +411,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "rest_all", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "rest_all", Description = "Rests all party characters and starships and restores item charges.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RestAll()
 	{
 		foreach (BaseUnitEntity allCharactersAndStarship in Game.Instance.Player.AllCharactersAndStarships)
@@ -425,7 +424,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Description = "Refills the in-UI selected unit's action points (combat only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetMP100()
 	{
 		if (Game.Instance.Player.IsInCombat)
@@ -434,35 +433,23 @@ internal class CheatsCombat
 		}
 	}
 
-	private static void AttachBuff(string parameters)
+	[Cheat(Name = "attach_buff", Description = "Adds a buff to the picked unit (empty = unit under the cursor).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[CheatTargetsUnit]
+	public static void AttachBuff(BlueprintBuff buff, BaseUnitEntity target = null)
 	{
-		string paramString = Utilities.GetParamString(parameters, 1, "Can't parse buff name from given parameters");
-		BlueprintBuff blueprint = Utilities.GetBlueprint<BlueprintBuff>(paramString);
-		if (blueprint == null)
+		if (buff == null)
 		{
-			PFLog.SmartConsole.Log("Cannot find buff by name: {0}", paramString);
+			PFLog.SmartConsole.Log("Cannot find buff from given parameters");
 		}
 		else
 		{
-			Utilities.GetUnitUnderMouse()?.AddFact(blueprint);
+			(target ?? Utilities.GetUnitUnderMouse())?.AddFact(buff);
 		}
 	}
 
-	[Cheat(Name = "detach_fact", ExecutionPolicy = ExecutionPolicy.PlayMode)]
-	public static void DetachFact(BlueprintUnitFact fact)
-	{
-		if (fact == null)
-		{
-			PFLog.SmartConsole.Log("Cannot find fact from given parameters");
-		}
-		else
-		{
-			Utilities.GetUnitUnderMouse()?.Facts.Remove(fact);
-		}
-	}
-
-	[Cheat(Name = "attach_fact", ExecutionPolicy = ExecutionPolicy.PlayMode)]
-	public static void AttachFact(BlueprintUnitFact fact)
+	[Cheat(Name = "detach_fact", Description = "Removes a fact (feature/buff/ability) from the picked unit (empty = unit under the cursor).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[CheatTargetsUnit]
+	public static void DetachFact(BlueprintUnitFact fact, BaseUnitEntity target = null)
 	{
 		if (fact == null)
 		{
@@ -470,11 +457,25 @@ internal class CheatsCombat
 		}
 		else
 		{
-			Utilities.GetUnitUnderMouse()?.AddFact(fact);
+			(target ?? Utilities.GetUnitUnderMouse())?.Facts.Remove(fact);
 		}
 	}
 
-	[Cheat(Name = "summon", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "attach_fact", Description = "Adds a fact (feature/buff/ability) to the picked unit (empty = unit under the cursor).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[CheatTargetsUnit]
+	public static void AttachFact(BlueprintUnitFact fact, BaseUnitEntity target = null)
+	{
+		if (fact == null)
+		{
+			PFLog.SmartConsole.Log("Cannot find fact from given parameters");
+		}
+		else
+		{
+			(target ?? Utilities.GetUnitUnderMouse())?.AddFact(fact);
+		}
+	}
+
+	[Cheat(Name = "summon", Description = "Spawns a unit (default: the cheat Enemy) at the given position or the cursor, optionally assigning a faction.", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static BaseUnitEntity SpawnEnemyUnderCursor(BlueprintUnit bp = null, BlueprintFaction factionBp = null, Vector3 position = default(Vector3))
 	{
 		Vector3 position2 = ((position != default(Vector3)) ? position : Game.Instance.ClickEventsController.WorldPosition);
@@ -491,7 +492,7 @@ internal class CheatsCombat
 		return baseUnitEntity;
 	}
 
-	[Cheat(Name = "summon_freezed", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "summon_freezed", Description = "Spawns a unit like summon, but frozen (unsimulated) while off-camera.", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnOptimizedEnemyUnderCursor(BlueprintUnit bp = null, BlueprintFaction factionBp = null, Vector3 position = default(Vector3))
 	{
 		SpawnEnemyUnderCursor(bp, factionBp, position).FreezeOutsideCamera = true;
@@ -549,55 +550,55 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "spawn_units_dense", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_units_dense", Description = "Perf test: spawns N peaceful test units clustered near the player (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnUnitsDense(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: true, CheatSpawnUnitType.Normal, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_units_sparse", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_units_sparse", Description = "Perf test: spawns N peaceful test units scattered across the area (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnUnitsSparse(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: false, CheatSpawnUnitType.Normal, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_extra_dense", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_extra_dense", Description = "Perf test: spawns N peaceful units marked 'extra' clustered near the player (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnExtraDense(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: true, CheatSpawnUnitType.Extra, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_extra_sparse", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_extra_sparse", Description = "Perf test: spawns N peaceful units marked 'extra' scattered across the area (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnExtraSparse(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: false, CheatSpawnUnitType.Extra, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_lightweight_dense", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_lightweight_dense", Description = "Perf test: spawns N lightweight peaceful units clustered near the player (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnLightweightDense(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: true, CheatSpawnUnitType.Lightweight, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_lightweight_sparse", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_lightweight_sparse", Description = "Perf test: spawns N lightweight peaceful units scattered across the area (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnLightweightSparse(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: false, CheatSpawnUnitType.Lightweight, freeze: false, roaming);
 	}
 
-	[Cheat(Name = "spawn_freeze_dense", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_freeze_dense", Description = "Perf test: spawns N off-camera-frozen 'extra' units clustered near the player (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnFreezeDense(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: true, CheatSpawnUnitType.Extra, freeze: true, roaming);
 	}
 
-	[Cheat(Name = "spawn_freeze_sparse", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_freeze_sparse", Description = "Perf test: spawns N off-camera-frozen 'extra' units scattered across the area (optionally roaming).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnFreezeSparse(int number, bool roaming = false)
 	{
 		SpawnFromList(peacefulUnitsGuids, number, nearPlayer: false, CheatSpawnUnitType.Extra, freeze: true, roaming);
 	}
 
-	[Cheat(Name = "spawn_enemies", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_enemies", Description = "Spawns N hostile test units near the player.", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnEnemies(int number)
 	{
 		SpawnFromList(enemyUnitsGuids, number, nearPlayer: true, CheatSpawnUnitType.Normal);
@@ -631,7 +632,7 @@ internal class CheatsCombat
 		PFLog.Default.Log("ALL DONE!");
 	}
 
-	[Cheat(Name = "spawn_test", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "spawn_test", Description = "Runs a spawn stress-test coroutine with profiler capture (writes profiler.raw).", Category = "Spawn", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SpawnTest()
 	{
 		Profiler.logFile = "profiler";
@@ -640,7 +641,7 @@ internal class CheatsCombat
 		MonoSingleton<CoroutineRunner>.Instance.StartCoroutine(SpawnTestCoroutine());
 	}
 
-	[Cheat(Name = "set_action_points_yellow", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_action_points_yellow", Description = "Sets the current turn unit's yellow (major) action points.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetActionPointsYellow(int yellow)
 	{
 		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
@@ -660,7 +661,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "set_action_points_blue", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_action_points_blue", Description = "Sets the current turn unit's blue (movement) action points.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetActionPointsBlue(float blue)
 	{
 		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
@@ -680,7 +681,7 @@ internal class CheatsCombat
 		}
 	}
 
-	[Cheat(Name = "add_bonus_ability_usage", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_bonus_ability_usage", Description = "Grants the current turn unit bonus ability uses (count, action-cost bonus, optional restrictions).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddBonusAbilityUsage(int count = 1, int costBonus = -5, RestrictionsHolder restrictions = null)
 	{
 		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;

@@ -36,6 +36,10 @@ public class ContextActionUseItemFromInventory : ContextAction
 	[SerializeField]
 	private bool m_UseFullAbilityCastCycle;
 
+	[Tooltip("The item is shot from the weapon of the ability running this action, the way a grenade launcher shoots a grenade: the item's own range and target checks are skipped, and the cast counts as part of that ability's cast. Direct cast only (Use Full Ability Cast Cycle off)")]
+	[SerializeField]
+	private bool m_LaunchFromCasterWeapon;
+
 	public override string GetCaption()
 	{
 		return $"Uses {m_SelectionMethod} item directly from Caster's inventory";
@@ -68,14 +72,23 @@ public class ContextActionUseItemFromInventory : ContextAction
 				return;
 			}
 		}
-		RulePerformAbility obj = new RulePerformAbility(abilityData, base.Target)
+		RulePerformAbility rulePerformAbility = new RulePerformAbility(abilityData, base.Target)
 		{
 			IgnoreCooldown = true,
-			ForceFreeAction = true
+			ForceFreeAction = true,
+			IsCutscene = m_LaunchFromCasterWeapon
 		};
-		Rulebook.Trigger(obj);
-		obj.Context.RewindActionIndex();
-		if (obj.Result != null)
+		if (m_LaunchFromCasterWeapon)
+		{
+			rulePerformAbility.Context.DoNotClearMovementPoints = true;
+			if (base.AbilityContext != null)
+			{
+				rulePerformAbility.Context.AttachToParentCast(base.AbilityContext);
+			}
+		}
+		Rulebook.Trigger(rulePerformAbility);
+		rulePerformAbility.Context.RewindActionIndex();
+		if (rulePerformAbility.Result != null)
 		{
 			abilityData.RollAndTrySpend();
 		}
@@ -114,7 +127,7 @@ public class ContextActionUseItemFromInventory : ContextAction
 			if (blueprintAbility != null && IsSuitableAbility(blueprintAbility))
 			{
 				AbilityData abilityData = GetAbilityData(item, blueprintAbility);
-				if (abilityData.IsAvailableForForcedUse && abilityData.CanTarget(base.Target))
+				if (abilityData.IsAvailableForForcedUse && (m_LaunchFromCasterWeapon || abilityData.CanTarget(base.Target)))
 				{
 					yield return abilityData;
 				}
@@ -124,6 +137,14 @@ public class ContextActionUseItemFromInventory : ContextAction
 
 	private AbilityData GetAbilityData(ItemEntity item, BlueprintAbility abilityBp)
 	{
+		if (m_LaunchFromCasterWeapon)
+		{
+			return new AbilityData(abilityBp, base.Caster)
+			{
+				OverrideSourceItem = item,
+				LaunchedFromWeapon = base.AbilityContext?.Ability.Weapon
+			};
+		}
 		return ((BaseUnitEntity)base.Caster).Abilities.Enumerable.Find((Ability fact) => fact.SourceItem == item && fact.Blueprint == abilityBp)?.Data ?? new AbilityData(abilityBp, base.Caster)
 		{
 			OverrideSourceItem = item

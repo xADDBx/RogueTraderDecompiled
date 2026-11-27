@@ -2,6 +2,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Designers.EventConditionActionSystem.ContextData;
 using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
@@ -50,6 +51,7 @@ public class TeleportParty : GameAction, IAreaEnterPointReference
 			if (AutoSaveMode == AutoSaveMode.BeforeExit)
 			{
 				Save();
+				ActionWithSaveNeedRerunAfterLoadContext.MarkToRerun();
 			}
 			Game.Instance.Teleport(exitPositon, includeFollowers: true);
 			if (AutoSaveMode == AutoSaveMode.AfterEntry)

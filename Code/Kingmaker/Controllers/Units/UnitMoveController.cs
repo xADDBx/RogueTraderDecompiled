@@ -6,6 +6,7 @@ using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Sound.Base;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.View;
 using Kingmaker.View.Mechanics.Entities;
@@ -129,18 +130,31 @@ public class UnitMoveController : IControllerEnable, IController, IControllerTic
 		{
 			return;
 		}
-		if (unit.Movable.PreviousSimulationTick.HasMotion || (view.AnimationManager != null && view.AnimationManager.IsGoingProne) || (bool)unit.Features.OnElevator)
+		if (IsMovingNotByAgent(unit))
 		{
-			if (Game.Instance.SceneControllables.HasAwaitingSettle)
+			UnitPartJump optional = unit.GetOptional<UnitPartJump>();
+			if (optional == null || !optional.IsFlying)
 			{
-				return;
+				if (Game.Instance.SceneControllables.HasAwaitingSettle)
+				{
+					return;
+				}
+				view.ForcePlaceAboveGround();
 			}
-			view.ForcePlaceAboveGround();
 		}
 		if (num >= 1f)
 		{
 			view.IkController?.GrounderIk?.ResetPosition();
 		}
+	}
+
+	private static bool IsMovingNotByAgent(AbstractUnitEntity unit)
+	{
+		if (!unit.Movable.PreviousSimulationTick.HasMotion && (!(unit.View.AnimationManager != null) || !unit.View.AnimationManager.IsGoingProne))
+		{
+			return unit.Features.OnElevator;
+		}
+		return true;
 	}
 
 	private static void TryUpdateTransformOrientation(AbstractUnitEntity unit)

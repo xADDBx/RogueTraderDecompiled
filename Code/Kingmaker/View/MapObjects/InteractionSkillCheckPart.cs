@@ -319,7 +319,7 @@ public class InteractionSkillCheckPart : InteractionPart<InteractionSkillCheckSe
 			if ((units.Count <= 1 || !item.IsPet) && (!m_InteractOnlyByNotInteractedUnit || !InteractedUnits.Contains(item.FromBaseUnitEntity())))
 			{
 				StatType skill = GetSkill();
-				int num2 = ((skill == StatType.Unknown) ? 1 : ((int)item.Stats.GetStat(skill)));
+				int num2 = ((skill == StatType.Unknown) ? 1 : ((int)item.Stats.GetStatRaw(skill)));
 				if (item.State.CanAct && item.State.CanMove && (baseUnitEntity == null || num2 > num))
 				{
 					baseUnitEntity = item;

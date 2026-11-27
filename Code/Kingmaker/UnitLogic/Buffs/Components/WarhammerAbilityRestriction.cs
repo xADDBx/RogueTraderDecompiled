@@ -3,6 +3,7 @@ using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Designers.Mechanics.Facts.Restrictions;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Properties;
 using Kingmaker.Localization;
 using Kingmaker.UI.Common;
@@ -25,8 +26,16 @@ public class WarhammerAbilityRestriction : UnitBuffComponentDelegate, IHashable
 	[Tooltip("Абилка блочится, если рестрикшн проходится.")]
 	private RestrictionCalculator m_AbilityRestrictions = new RestrictionCalculator();
 
+	[SerializeField]
+	[Tooltip("Не блокировать абилки, которые другой эффект применяет бесплатно (например, атака в конце рывка)")]
+	private bool m_IgnoreForcedFreeCasts;
+
 	public bool AbilityIsRestricted(AbilityData abilityData)
 	{
+		if (m_IgnoreForcedFreeCasts && (bool)ContextData<AbilityData.ForceFreeAction>.Current)
+		{
+			return false;
+		}
 		PropertyContext context = new PropertyContext(abilityData);
 		if (!Restrictions.IsPassed(context))
 		{

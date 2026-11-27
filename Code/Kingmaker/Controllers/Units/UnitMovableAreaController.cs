@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Controllers.Interfaces;
 using Kingmaker.Controllers.TurnBased;
+using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
@@ -20,15 +21,20 @@ using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.View.MapObjects.SriptZones;
 using Pathfinding;
 using UniRx;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.Controllers.Units;
 
-public class UnitMovableAreaController : IControllerDisable, IController, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IContinueTurnHandler, IInterruptTurnStartHandler, IUnitCommandStartHandler, IUnitCommandEndHandler, IUnitCommandActHandler, IUnitActionPointsHandler, IUnitSpentMovementPoints, IUnitGainMovementPoints, IPreparationTurnBeginHandler, IPreparationTurnEndHandler, INetRoleSetHandler, IDirectMovementHandler, IUnitGetAbilityJump, ISubscriber<IBaseUnitEntity>, IUnitMoveToProperHandler, IAbilityExecutionProcessHandler, IAbilityExecutionProcessClearedHandler, IInterruptTurnContinueHandler, ITurnEndHandler, IInterruptTurnEndHandler, IPlayerInputLockHandler
+public class UnitMovableAreaController : IControllerEnable, IController, IControllerDisable, IControllerTick, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IContinueTurnHandler, IInterruptTurnStartHandler, IUnitCommandStartHandler, IUnitCommandEndHandler, IUnitCommandActHandler, IUnitActionPointsHandler, IUnitSpentMovementPoints, IUnitGainMovementPoints, IPreparationTurnBeginHandler, IPreparationTurnEndHandler, INetRoleSetHandler, IDirectMovementHandler, IUnitGetAbilityJump, ISubscriber<IBaseUnitEntity>, IUnitGetAbilityPush, IUnitMoveToProperHandler, IAbilityExecutionProcessHandler, IAbilityExecutionProcessClearedHandler, IInterruptTurnContinueHandler, ITurnEndHandler, IInterruptTurnEndHandler, IPlayerInputLockHandler
 {
+	private const int DEFAULT_PET_BLUE_AP = 2;
+
 	private BaseUnitEntity m_CurrentUnit;
 
 	private bool m_DeploymentPhase;
@@ -37,17 +43,63 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 
 	private Dictionary<string, Vector3> m_InitialPositions = new Dictionary<string, Vector3>();
 
+	private int m_MovableAreaRequestId;
+
+	private bool m_CurrentUnitHasMovableCells;
+
+	private bool m_GraphChanged;
+
 	public BaseUnitEntity CurrentUnit => m_CurrentUnit;
 
 	public bool DeploymentPhase => m_DeploymentPhase;
 
-	public List<GraphNode> CurrentUnitMovableArea { get; private set; }
+	public Dictionary<GraphNode, WarhammerPathPlayerCell> CurrentUnitMovableArea { get; private set; }
+
+	public List<GraphNode> CurrentUnitMovableNodes { get; private set; }
 
 	public List<GraphNode> DeploymentForbiddenArea { get; private set; }
 
+	public bool HasMovableReachableCells(BaseUnitEntity unit)
+	{
+		if (unit != null && unit == m_CurrentUnit)
+		{
+			return m_CurrentUnitHasMovableCells;
+		}
+		return false;
+	}
+
+	public void OnEnable()
+	{
+		AstarPath.OnGraphsUpdated = (OnScanDelegate)Delegate.Combine(AstarPath.OnGraphsUpdated, new OnScanDelegate(OnGraphsUpdated));
+	}
+
 	public void OnDisable()
 	{
+		AstarPath.OnGraphsUpdated = (OnScanDelegate)Delegate.Remove(AstarPath.OnGraphsUpdated, new OnScanDelegate(OnGraphsUpdated));
+		m_GraphChanged = false;
 		Clear();
+	}
+
+	public TickType GetTickType()
+	{
+		return TickType.BeginOfFrame;
+	}
+
+	public void Tick()
+	{
+		if (m_GraphChanged)
+		{
+			m_GraphChanged = false;
+			if (m_CurrentUnit != null)
+			{
+				UpdateMovableAreaIfNeeded(m_CurrentUnit);
+			}
+		}
+	}
+
+	private void OnGraphsUpdated(AstarPath script)
+	{
+		m_GraphChanged = true;
 	}
 
 	public void HandleUnitCommandDidStart(AbstractUnitCommand command)
@@ -133,7 +185,7 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 
 	private void UpdateMovableAreaIfNeeded(AbstractUnitEntity unit)
 	{
-		if (ShouldHandle(unit))
+		if (unit != null && ShouldHandle(unit) && !unit.IsBusy)
 		{
 			UpdateMovableArea();
 		}
@@ -208,6 +260,23 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 
 	private void UpdateMovableArea()
 	{
+		if (m_CurrentUnit != null)
+		{
+			Vector3 currentStartPosition = GetCurrentStartPosition();
+			float num = CalculateBlueAp(m_CurrentUnit);
+			if (num <= 0f && !CanUseFreeMovement(m_CurrentUnit))
+			{
+				SetMovableAreaEmpty(m_CurrentUnit);
+			}
+			else
+			{
+				RequestMovableArea(m_CurrentUnit, currentStartPosition, num);
+			}
+		}
+	}
+
+	private Vector3 GetCurrentStartPosition()
+	{
 		Vector3 vector;
 		if (m_DeploymentPhase)
 		{
@@ -225,32 +294,107 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 		{
 			vector = m_CurrentUnit.Position;
 		}
-		CurrentUnitMovableArea = GetMovableArea(m_CurrentUnit, vector);
-		bool flag = m_CurrentUnit.HasMechanicFeature(MechanicsFeatureType.CanDeployNearEnemy);
-		DeploymentForbiddenArea = ((!m_DeploymentPhase) ? null : (flag ? new List<GraphNode>() : GetDeploymentForbiddenArea().ToList()));
-		EventBus.RaiseEvent((IMechanicEntity)m_CurrentUnit, (Action<IUnitMovableAreaHandler>)delegate(IUnitMovableAreaHandler h)
+		return vector;
+	}
+
+	private static float CalculateBlueAp(BaseUnitEntity unit)
+	{
+		if (unit.IsPet)
 		{
-			h.HandleSetUnitMovableArea(CurrentUnitMovableArea);
+			return 2f;
+		}
+		if (unit.HasMechanicFeature(MechanicsFeatureType.CantMove))
+		{
+			return 0f;
+		}
+		return unit.CombatState.ActionPointsBlue;
+	}
+
+	private static bool CanUseFreeMovement(BaseUnitEntity unit)
+	{
+		if (!unit.HasMechanicFeature(MechanicsFeatureType.CantMove))
+		{
+			return NodeTraverseCostHelper.HasZeroCostNodes(unit);
+		}
+		return false;
+	}
+
+	private void RequestMovableArea(BaseUnitEntity unit, Vector3 startPosition, float blueAP)
+	{
+		int currentRequestId = ++m_MovableAreaRequestId;
+		Vector3 start = (unit.IsPet ? unit.Master.Position : startPosition);
+		TurnBasedPathfindingService.Instance.FindAllReachableTiles_Delayed(unit.View.MovementAgent, start, blueAP, delegate(Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+		{
+			OnMovableAreaReceived(unit, currentRequestId, reachable);
+		});
+	}
+
+	private void OnMovableAreaReceived(BaseUnitEntity unit, int requestId, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		if (requestId == m_MovableAreaRequestId && reachable != null && unit == m_CurrentUnit)
+		{
+			CurrentUnitMovableArea = reachable;
+			CurrentUnitMovableNodes = reachable.Keys.ToList();
+			m_CurrentUnitHasMovableCells = HasAnyCellToStandOn(unit, reachable);
+			UpdateDeploymentForbiddenArea(unit);
+			NotifyMovableAreaUpdated(unit);
+		}
+	}
+
+	private static bool HasAnyCellToStandOn(BaseUnitEntity unit, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		CustomGridNode currentUnwalkableNode = unit.CurrentUnwalkableNode;
+		foreach (KeyValuePair<GraphNode, WarhammerPathPlayerCell> item in reachable)
+		{
+			if (item.Value.IsCanStand && item.Key != currentUnwalkableNode)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void SetMovableAreaEmpty(BaseUnitEntity unit)
+	{
+		CurrentUnitMovableArea = null;
+		CurrentUnitMovableNodes = null;
+		m_CurrentUnitHasMovableCells = false;
+		UpdateDeploymentForbiddenArea(unit);
+		NotifyMovableAreaUpdated(unit);
+	}
+
+	private void UpdateDeploymentForbiddenArea(BaseUnitEntity unit)
+	{
+		if (!m_DeploymentPhase)
+		{
+			DeploymentForbiddenArea = null;
+		}
+		else
+		{
+			DeploymentForbiddenArea = GetDeploymentForbiddenArea(unit, CurrentUnitMovableNodes).ToList();
+		}
+	}
+
+	private void NotifyMovableAreaUpdated(BaseUnitEntity unit)
+	{
+		EventBus.RaiseEvent((IMechanicEntity)unit, (Action<IUnitMovableAreaHandler>)delegate(IUnitMovableAreaHandler h)
+		{
+			h.HandleSetUnitMovableArea(CurrentUnitMovableNodes);
 		}, isCheckRuntime: true);
 	}
 
-	private List<GraphNode> GetMovableArea(BaseUnitEntity unit, Vector3 position)
-	{
-		float num = (unit.IsPet ? 2f : (unit.HasMechanicFeature(MechanicsFeatureType.CantMove) ? 0f : unit.CombatState.ActionPointsBlue));
-		if (!(num > 0f))
-		{
-			return null;
-		}
-		return PathfindingService.Instance.FindAllReachableTiles_Blocking(unit.View.MovementAgent, unit.IsPet ? unit.Master.Position : position, num).Keys.ToList();
-	}
-
-	private static IEnumerable<GraphNode> GetDeploymentForbiddenArea()
+	private static IEnumerable<GraphNode> GetDeploymentForbiddenArea(BaseUnitEntity unit, List<GraphNode> movableNodes)
 	{
 		if (Game.Instance.CurrentMode == GameModeType.SpaceCombat)
 		{
 			return Enumerable.Empty<GraphNode>();
 		}
 		HashSet<GraphNode> hashSet = TempHashSet.Get<GraphNode>();
+		AddNoDeploymentZoneNodes(hashSet, unit, movableNodes);
+		if (unit.HasMechanicFeature(MechanicsFeatureType.CanDeployNearEnemy))
+		{
+			return hashSet.ToArray();
+		}
 		foreach (BaseUnitEntity item in Game.Instance.State.AllBaseAwakeUnits.Where((BaseUnitEntity i) => i.IsInCombat && i.IsPlayerEnemy && !i.HasMechanicFeature(MechanicsFeatureType.CanDeployNearThisUnit)))
 		{
 			foreach (CustomGridNodeBase item2 in GridAreaHelper.GetNodesSpiralAround(item.Position.GetNearestNodeXZUnwalkable(), item.SizeRect, 1))
@@ -262,6 +406,64 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 			}
 		}
 		return hashSet.ToArray();
+	}
+
+	private static void AddNoDeploymentZoneNodes(HashSet<GraphNode> result, BaseUnitEntity unit, List<GraphNode> movableNodes)
+	{
+		if (movableNodes == null)
+		{
+			return;
+		}
+		List<ScriptZoneEntity> value;
+		using (CollectionPool<List<ScriptZoneEntity>, ScriptZoneEntity>.Get(out value))
+		{
+			foreach (ScriptZoneEntity scriptZone in Game.Instance.State.ScriptZones)
+			{
+				if (scriptZone.IsActive && scriptZone.IsInGame && scriptZone.View != null && scriptZone.Facts.HasComponent<ScriptZoneNoDeployment>())
+				{
+					value.Add(scriptZone);
+				}
+			}
+			if (value.Count == 0)
+			{
+				return;
+			}
+			BaseUnitEntity baseUnitEntity = unit.GetOptional<UnitPartPetOwner>()?.PetUnit;
+			foreach (GraphNode movableNode in movableNodes)
+			{
+				AddFootprintNodesInsideZones(result, value, movableNode, unit.SizeRect);
+				if (baseUnitEntity != null)
+				{
+					AddFootprintNodesInsideZones(result, value, movableNode, baseUnitEntity.SizeRect);
+				}
+			}
+		}
+	}
+
+	private static void AddFootprintNodesInsideZones(HashSet<GraphNode> result, List<ScriptZoneEntity> zones, GraphNode origin, IntRect sizeRect)
+	{
+		foreach (CustomGridNodeBase node in GridAreaHelper.GetNodes(origin, sizeRect))
+		{
+			if (!result.Contains(node) && IsInsideAnyZone(zones, node.Vector3Position))
+			{
+				result.Add(node);
+			}
+		}
+	}
+
+	private static bool IsInsideAnyZone(List<ScriptZoneEntity> zones, Vector3 position)
+	{
+		foreach (ScriptZoneEntity zone in zones)
+		{
+			foreach (IScriptZoneShape shape in zone.View.Shapes)
+			{
+				if (shape.Contains(position))
+				{
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	private void HideMovableArea()
@@ -317,6 +519,7 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 		UnitPathManager.Instance.RemoveAllPaths();
 		UnitCommandsRunner.CancelMoveCommand();
 		m_CurrentUnit = null;
+		m_CurrentUnitHasMovableCells = false;
 	}
 
 	public bool TryGetInitialPosition(BaseUnitEntity unit, out Vector3 initialPosition)
@@ -353,6 +556,19 @@ public class UnitMovableAreaController : IControllerDisable, IController, ITurnB
 
 	public void HandleUnitJumpRequested(int distanceInCells, Vector3 targetPoint, bool directJump, MechanicEntity unit, bool skipAnimation, float speed)
 	{
+	}
+
+	public void HandleUnitResultPush(int distanceInCells, MechanicEntity caster, MechanicEntity target, Vector3 fromPoint)
+	{
+	}
+
+	public void HandleUnitResultPush(int distanceInCells, Vector3 targetPoint, MechanicEntity target, MechanicEntity caster)
+	{
+	}
+
+	public void HandleUnitAbilityPushDidActed(int distanceInCells)
+	{
+		UpdateMovableAreaIfNeeded(m_CurrentUnit);
 	}
 
 	public void HandleUnitEndTurn(bool isTurnBased)

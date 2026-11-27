@@ -24,21 +24,9 @@ public abstract class OvertipEntityVM : BaseDisposable, IViewModel, IBaseDisposa
 
 	public bool IsInDialog => Game.Instance.CurrentMode == GameModeType.Dialog;
 
-	protected virtual bool IsBarkingNow => false;
+	protected virtual bool UpdateEnabled => !IsCutscene;
 
-	public virtual bool ForceOnScreen => IsBarkingNow;
-
-	protected virtual bool UpdateEnabled
-	{
-		get
-		{
-			if (IsCutscene)
-			{
-				return IsBarkingNow;
-			}
-			return true;
-		}
-	}
+	public virtual bool ForceOnScreen => false;
 
 	protected abstract Vector3 GetEntityPosition();
 

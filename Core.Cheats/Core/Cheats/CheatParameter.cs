@@ -7,4 +7,6 @@ public struct CheatParameter
 	public string Type { get; set; }
 
 	public bool HasDefaultValue { get; set; }
+
+	public object DefaultValue { get; set; }
 }

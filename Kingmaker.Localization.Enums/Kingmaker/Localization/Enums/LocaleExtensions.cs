@@ -37,6 +37,16 @@ public static class LocaleExtensions
 		};
 	}
 
+	public static string GetListSeparator(this Locale locale)
+	{
+		return locale switch
+		{
+			Locale.zhCN => "、", 
+			Locale.jaJP => "、", 
+			_ => ", ", 
+		};
+	}
+
 	public static CultureInfo GetCulture(this Locale locale)
 	{
 		return locale switch

@@ -13,7 +13,7 @@ internal static class CheatsHelper
 
 	private const string RelativeConfigPath = "..\\Config";
 
-	[Cheat]
+	[Cheat(Description = "Runs cheat commands line-by-line from a config file under the Config folder (silent skips a missing file).", Category = "Debug")]
 	public static async Task Exec(string path, bool silent = false)
 	{
 		string text = Path.Combine(Application.dataPath, "..\\Config", path);

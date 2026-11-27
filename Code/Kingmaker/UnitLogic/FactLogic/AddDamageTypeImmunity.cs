@@ -32,7 +32,11 @@ public class AddDamageTypeImmunity : MechanicEntityFactComponentDelegate, ITarge
 		if (Types.Contains(evt.DamageType))
 		{
 			evt.ValueModifiers.Add(ModifierType.PctMul_Extra, 0, base.Fact, ModifierDescriptor.Immunity);
-			base.Fact.RunActionInContext(m_ActionsOnImmunity, base.Owner.ToITargetWrapper());
+			ActionList actionsOnImmunity = m_ActionsOnImmunity;
+			if (actionsOnImmunity != null && actionsOnImmunity.HasActions)
+			{
+				base.Fact.RunActionInContext(m_ActionsOnImmunity, base.Owner.ToITargetWrapper());
+			}
 		}
 	}
 

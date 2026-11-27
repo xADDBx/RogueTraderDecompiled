@@ -8,6 +8,7 @@ using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Mechanics.Entities;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
@@ -93,7 +94,7 @@ public class ContextActionOnAllUnitsInCombat : ContextAction
 		{
 			return;
 		}
-		List<BaseUnitEntity> list = ((!OnlyParty) ? Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => (IncludeUntargetable || !p.Features.IsUntargetable) && (IncludeDead || !p.LifeState.IsDead) && p.IsInCombat).ToList() : (WithoutPets ? Game.Instance.State.PlayerState.Party.ToList() : Game.Instance.State.PlayerState.PartyAndPets.ToList()));
+		List<BaseUnitEntity> list = ((!OnlyParty) ? Game.Instance.State.AllBaseUnitsIncludingSpawning.Where((BaseUnitEntity p) => (IncludeUntargetable || !p.IsUntargetableFor(caster)) && (IncludeDead || !p.LifeState.IsDead) && p.IsInCombat).ToList() : (WithoutPets ? Game.Instance.State.PlayerState.Party.ToList() : Game.Instance.State.PlayerState.PartyAndPets.ToList()));
 		if (OnlyEnemies)
 		{
 			list.RemoveAll((BaseUnitEntity p) => !p.CombatGroup.IsEnemy(base.Context.MaybeCaster));
@@ -131,6 +132,7 @@ public class ContextActionOnAllUnitsInCombat : ContextAction
 		{
 			return;
 		}
+		list.Sort(MechanicEntityHelper.ByIdComparison);
 		if (ActionsOnRandomTarget)
 		{
 			BaseUnitEntity entity = list.Random(PFStatefulRandom.Mechanics);
@@ -158,13 +160,13 @@ public class ContextActionOnAllUnitsInCombat : ContextAction
 			int lowest = int.MaxValue;
 			foreach (BaseUnitEntity target in targets)
 			{
-				int num2 = target.Stats.GetStat(Stat);
+				int num2 = target.Stats.GetStatRaw(Stat);
 				if (num2 < lowest)
 				{
 					lowest = num2;
 				}
 			}
-			targets.RemoveAll((BaseUnitEntity p) => (int)p.Stats.GetStat(Stat) > lowest);
+			targets.RemoveAll((BaseUnitEntity p) => (int)p.Stats.GetStatRaw(Stat) > lowest);
 			break;
 		}
 		case StatFilterTypeEnum.Highest:
@@ -172,13 +174,13 @@ public class ContextActionOnAllUnitsInCombat : ContextAction
 			int highest = 0;
 			foreach (BaseUnitEntity target2 in targets)
 			{
-				int num = target2.Stats.GetStat(Stat);
+				int num = target2.Stats.GetStatRaw(Stat);
 				if (num > highest)
 				{
 					highest = num;
 				}
 			}
-			targets.RemoveAll((BaseUnitEntity p) => (int)p.Stats.GetStat(Stat) < highest);
+			targets.RemoveAll((BaseUnitEntity p) => (int)p.Stats.GetStatRaw(Stat) < highest);
 			break;
 		}
 		}

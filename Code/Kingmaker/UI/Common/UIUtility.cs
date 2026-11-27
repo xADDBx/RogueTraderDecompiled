@@ -145,6 +145,10 @@ public static class UIUtility
 
 	public static float DefaultBarkTime = 5f;
 
+	private const string PrerequisiteHeaderSeparator = "\n";
+
+	private const string PrerequisiteItemSeparator = ".\n";
+
 	public static string DefaultSaveName
 	{
 		get
@@ -157,6 +161,11 @@ public static class UIUtility
 	public static BaseUnitEntity GetCurrentSelectedUnit()
 	{
 		return Game.Instance.SelectionCharacter.SelectedUnitInUI.Value;
+	}
+
+	public static float GetTotalHitChance(float hitRollChance, float dodge, float parry, float cover, float block, float projectileRedirection)
+	{
+		return hitRollChance * (1f - dodge / 100f) * (1f - parry / 100f) * (1f - cover / 100f) * (1f - block / 100f) * (1f - projectileRedirection / 100f);
 	}
 
 	public static Bounds GetMaxBounds(GameObject g, Renderer[] rend)
@@ -384,7 +393,7 @@ public static class UIUtility
 						flag2 = false;
 					}
 				}
-				else if (flag)
+				else if (char.IsLetterOrDigit(c) && flag)
 				{
 					stringBuilder.Append(c);
 					stringBuilder.Append(" ");
@@ -837,8 +846,9 @@ public static class UIUtility
 
 	private static PrerequisiteEntryVM UnpackPrerequisiteComposite(CalculatedPrerequisiteComposite prerequisiteComposite, bool addTooltip)
 	{
-		StringBuilder stringBuilder = new StringBuilder(GetPrerequisiteFactName(prerequisiteComposite.Prerequisites.First() as CalculatedPrerequisiteFact) + ".");
-		string separator = ((prerequisiteComposite.Composition == FeaturePrerequisiteComposition.Or) ? (" " + UIStrings.Instance.Tooltips.or.Text + " ") : (" " + UIStrings.Instance.Tooltips.and.Text + " "));
+		StringBuilder stringBuilder = new StringBuilder(GetPrerequisiteFactName(prerequisiteComposite.Prerequisites.First() as CalculatedPrerequisiteFact) + "\n");
+		bool flag = prerequisiteComposite.Composition == FeaturePrerequisiteComposition.Or;
+		string separator = (flag ? (" " + UIStrings.Instance.Tooltips.or.Text + " ") : ".\n");
 		List<string> list = new List<string>();
 		foreach (CalculatedPrerequisite prerequisite in prerequisiteComposite.Prerequisites)
 		{
@@ -847,11 +857,7 @@ public static class UIUtility
 				if (!calculatedPrerequisiteFact.IsDlcRestrictedContent)
 				{
 					string text = (calculatedPrerequisiteFact.Not ? UIStrings.Instance.Tooltips.notSimple.Text : "{0}");
-					if (prerequisiteComposite.Composition == FeaturePrerequisiteComposition.And)
-					{
-						separator = ".\n";
-					}
-					else
+					if (flag)
 					{
 						text = text.ToLower();
 					}

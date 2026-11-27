@@ -33,9 +33,9 @@ public class IngameMenuVM : IngameMenuBaseVM, ICanAccessStarshipInventoryHandler
 
 	public bool IsInSpace()
 	{
-		if (!Game.Instance.IsModeActive(GameModeType.SpaceCombat) && !Game.Instance.IsModeActive(GameModeType.StarSystem))
+		if (!Game.Instance.IsModeActive(GameModeType.SpaceCombat) && !Game.Instance.IsModeActive(GameModeType.StarSystem) && !Game.Instance.IsModeActive(GameModeType.GlobalMap))
 		{
-			return Game.Instance.IsModeActive(GameModeType.GlobalMap);
+			return Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
 		}
 		return true;
 	}

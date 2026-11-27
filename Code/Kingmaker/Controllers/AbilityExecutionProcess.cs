@@ -21,6 +21,7 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
+using Owlcat.Runtime.Core.Utility;
 
 namespace Kingmaker.Controllers;
 
@@ -38,7 +39,7 @@ public class AbilityExecutionProcess : IDisposable
 
 	public bool IsEnded { get; private set; }
 
-	public bool IsEngageUnit => Context.AbilityBlueprint.GetComponent<AbilityDeliverEffect>()?.IsEngageUnit ?? false;
+	public bool IsEngageUnit => Context.AbilityBlueprint.GetEnabledComponent<AbilityDeliverEffect>()?.IsEngageUnit ?? false;
 
 	public AbilityExecutionProcess(AbilityExecutionContext context)
 	{
@@ -57,18 +58,21 @@ public class AbilityExecutionProcess : IDisposable
 		}
 		using (ContextData<GameLogDisabled>.RequestIf(Context.DisableLog))
 		{
-			try
+			using (ContextScope<AbilityData.ExecutingCast, AbilityExecutionContext>.Enter(Context))
 			{
-				IsEnded = !m_Process.MoveNext();
-			}
-			catch (Exception ex)
-			{
-				PFLog.Default.Exception(ex);
-				IsEnded = true;
-			}
-			finally
-			{
-				Game.Instance.Player.GameTime = gameTime;
+				try
+				{
+					IsEnded = !m_Process.MoveNext();
+				}
+				catch (Exception ex)
+				{
+					PFLog.Default.Exception(ex);
+					IsEnded = true;
+				}
+				finally
+				{
+					Game.Instance.Player.GameTime = gameTime;
+				}
 			}
 		}
 		if (IsEnded)
@@ -87,21 +91,18 @@ public class AbilityExecutionProcess : IDisposable
 			return;
 		}
 		m_IsDisposed = true;
-		Context.ClearBlockedNodes();
 		if (IsStarted && !IsEnded)
 		{
 			if (Context.MaybeCaster != null)
 			{
-				EventBus.RaiseEvent((IMechanicEntity)Context.Caster, (Action<IAbilityExecutionProcessHandler>)delegate(IAbilityExecutionProcessHandler h)
-				{
-					h.HandleExecutionProcessEnd(Context);
-				}, isCheckRuntime: true);
+				RaiseAbilityExecutionProcessEnd();
 			}
 			Context.AbilityBlueprint.CallComponents(delegate(AbilityCustomLogic c)
 			{
 				c.Cleanup(Context);
 			});
 		}
+		Context.ReleaseSubCasts();
 		IsEnded = true;
 		if (Context.MaybeCaster != null)
 		{
@@ -143,8 +144,8 @@ public class AbilityExecutionProcess : IDisposable
 		try
 		{
 			context.DisableFx = true;
-			AbilityApplyEffect component = context.AbilityBlueprint.GetComponent<AbilityApplyEffect>();
-			DoApplyEffect(context, new AbilityDeliveryTarget(unit), component);
+			AbilityApplyEffect enabledComponent = context.AbilityBlueprint.GetEnabledComponent<AbilityApplyEffect>();
+			DoApplyEffect(context, new AbilityDeliveryTarget(unit), enabledComponent);
 		}
 		finally
 		{
@@ -159,8 +160,8 @@ public class AbilityExecutionProcess : IDisposable
 		{
 			h.HandleExecutionProcessStart(Context);
 		}, isCheckRuntime: true);
-		AbilityDeliverEffect component = Context.AbilityBlueprint.GetComponent<AbilityDeliverEffect>();
-		BlueprintComponentsEnumerator<AbilityApplyEffect> applyEffectComponents = Context.AbilityBlueprint.GetComponents<AbilityApplyEffect>();
+		AbilityDeliverEffect enabledComponent = Context.AbilityBlueprint.GetEnabledComponent<AbilityDeliverEffect>();
+		IEnumerable<AbilityApplyEffect> applyEffectComponents = Context.AbilityBlueprint.GetEnabledComponents<AbilityApplyEffect>();
 		AbilitySelectTarget selectTargets = Context.AbilityBlueprint.GetComponent<AbilitySelectTarget>();
 		PrepareCast(Context);
 		SpawnFxs(Context, AbilitySpawnFxTime.OnStart);
@@ -168,9 +169,13 @@ public class AbilityExecutionProcess : IDisposable
 		{
 			h.OnDeliverAbilityEffect(Context, Context.ClickedTarget);
 		});
-		if (component != null && !m_InstantDeliver)
+		if (enabledComponent != null && !m_InstantDeliver)
 		{
-			IEnumerator<AbilityDeliveryTarget> deliverProcess = component.Deliver(Context, Context.ClickedTarget);
+			IEnumerator<AbilityDeliveryTarget> deliverProcess;
+			using (ContextData<AbilityData.IgnoreAmmo>.RequestIf(Context.IgnoreAmmo))
+			{
+				deliverProcess = enabledComponent.Deliver(Context, Context.ClickedTarget);
+			}
 			IEnumerable<AbilityApplyEffect> applyEffects = ((!Context.RedirectActive) ? applyEffectComponents.AsEnumerable() : null);
 			while (TickDeliveryProcess(deliverProcess, Context, selectTargets, applyEffects, isInRedirectProcess: false))
 			{
@@ -226,7 +231,7 @@ public class AbilityExecutionProcess : IDisposable
 				yield return null;
 			}
 		}
-		if (Context.Ability.IsWeaponAttackThatRequiresAmmo)
+		if (!Context.IgnoreAmmo && Context.Ability.IsWeaponAttackThatRequiresAmmo)
 		{
 			ItemEntityWeapon sourceWeapon = Context.Ability.SourceWeapon;
 			sourceWeapon.CurrentAmmo = Math.Max(sourceWeapon.CurrentAmmo - Context.Ability.AmmoRequired, 0);
@@ -244,7 +249,17 @@ public class AbilityExecutionProcess : IDisposable
 			Context.CleanupApproachingEffects();
 			yield return null;
 		}
+		while (Context.HasLiveSubCasts)
+		{
+			yield return null;
+		}
 		Context.Caster.GetOptional<UnitPartStatsOverride>()?.Remove();
+		RaiseAbilityExecutionProcessEnd();
+		Context.ReleaseSubCasts();
+	}
+
+	private void RaiseAbilityExecutionProcessEnd()
+	{
 		EventBus.RaiseEvent((IMechanicEntity)Context.Caster, (Action<IAbilityExecutionProcessHandler>)delegate(IAbilityExecutionProcessHandler h)
 		{
 			h.HandleExecutionProcessEnd(Context);
@@ -260,47 +275,57 @@ public class AbilityExecutionProcess : IDisposable
 			{
 				using (ContextData<DamagePolicyContextData>.Request().Setup(context.DamagePolicy))
 				{
-					while (true)
+					using (ContextData<AbilityData.IgnoreAmmo>.RequestIf(context.IgnoreAmmo))
 					{
-						TimeSpan? delayBetweenActions = context.DelayBetweenActions;
-						if (delayBetweenActions.HasValue)
+						int? num = null;
+						while (true)
 						{
-							double totalSeconds = delayBetweenActions.GetValueOrDefault().TotalSeconds;
-							if (totalSeconds >= 0.001)
+							TimeSpan? delayBetweenActions = context.DelayBetweenActions;
+							if (delayBetweenActions.HasValue)
 							{
-								double totalSeconds2 = (Game.Instance.TimeController.GameTime - context.CastTime).TotalSeconds;
-								int num = Math.Clamp(max: context.Ability.ActionsCount, value: (int)(totalSeconds2 / totalSeconds) + 1, min: 1);
-								while (context.ActionIndex < num)
+								double totalSeconds = delayBetweenActions.GetValueOrDefault().TotalSeconds;
+								if (totalSeconds >= 0.001)
 								{
-									context.NextAction();
+									double totalSeconds2 = (Game.Instance.TimeController.GameTime - context.CastTime).TotalSeconds;
+									int valueOrDefault = num.GetValueOrDefault();
+									if (!num.HasValue)
+									{
+										valueOrDefault = context.Ability.ActionsCount;
+										num = valueOrDefault;
+									}
+									int num2 = Math.Clamp((int)(totalSeconds2 / totalSeconds) + 1, 1, num.Value);
+									while (context.ActionIndex < num2)
+									{
+										context.NextAction();
+									}
 								}
 							}
-						}
-						using (context.GetDataScope())
-						{
-							using (ProfileScope.New("TickDelivery"))
+							using (context.GetDataScope())
 							{
-								flag = deliveryProcess.MoveNext();
+								using (ProfileScope.New("TickDelivery"))
+								{
+									flag = deliveryProcess.MoveNext();
+								}
 							}
-						}
-						if (flag && deliveryProcess.Current != null)
-						{
-							if (!isInRedirectProcess && context.RedirectActive && deliveryProcess.Current.Target == context.ClickedTarget)
+							if (flag && deliveryProcess.Current != null)
 							{
-								flag = false;
-								break;
+								if (!isInRedirectProcess && context.RedirectActive && deliveryProcess.Current.Target == context.ClickedTarget)
+								{
+									flag = false;
+									break;
+								}
+								using (ProfileScope.New("ApplyEffect"))
+								{
+									ApplyEffect(context, deliveryProcess.Current, effects, selectTargets);
+								}
+								EventBus.RaiseEvent(delegate(IDeliverAbilityEffectHandler h)
+								{
+									h.OnDeliverAbilityEffect(context, deliveryProcess.Current.Target);
+								});
+								continue;
 							}
-							using (ProfileScope.New("ApplyEffect"))
-							{
-								ApplyEffect(context, deliveryProcess.Current, effects, selectTargets);
-							}
-							EventBus.RaiseEvent(delegate(IDeliverAbilityEffectHandler h)
-							{
-								h.OnDeliverAbilityEffect(context, deliveryProcess.Current.Target);
-							});
-							continue;
+							break;
 						}
-						break;
 					}
 				}
 			}
@@ -365,9 +390,18 @@ public class AbilityExecutionProcess : IDisposable
 		});
 	}
 
+	public static void ApplyEffectHit(MechanicEntity caster, BlueprintAbility ability, TargetWrapper target, bool instant = true)
+	{
+		if (caster != null && ability != null && !(target == null))
+		{
+			AbilityExecutionContext abilityExecutionContext = (caster.Facts.Get<Ability>(ability)?.Data ?? new AbilityData(ability, caster)).CreateExecutionContext(target);
+			ApplyEffectHit(abilityExecutionContext, new AbilityDeliveryTarget(target), abilityExecutionContext.AbilityBlueprint.GetEnabledComponents<AbilityApplyEffect>(), abilityExecutionContext.AbilityBlueprint.GetComponent<AbilitySelectTarget>(), instant);
+		}
+	}
+
 	private static void ScheduleEffect(AbilityExecutionContext context, AbilityDeliveryTarget deliveryTarget, AbilityDeliveryTarget effectTarget, IEnumerable<AbilityApplyEffect> applyEffects, float? spreadSpeedMps)
 	{
-		if (!spreadSpeedMps.HasValue || (deliveryTarget.Target.Point - effectTarget.Target.Point).sqrMagnitude <= 0.0001f)
+		if (!spreadSpeedMps.HasValue || (deliveryTarget.Target.Point - effectTarget.Target.Point).To2D().sqrMagnitude <= 0.0001f)
 		{
 			DoApplyEffect(context, effectTarget, applyEffects);
 			return;
@@ -397,43 +431,49 @@ public class AbilityExecutionProcess : IDisposable
 		if (context.MaybeCaster == null)
 		{
 			PFLog.Default.Error(context.AbilityBlueprint, "Caster is missing");
-			return;
 		}
-		using (ContextData<DamagePolicyContextData>.Request().Setup(context.DamagePolicy))
+		else
 		{
-			EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
+			if (target.Target.HasEntity && TargetingRestrictionHelper.IsForbiddenForInteractor(context.MaybeCaster, target.Target.Entity))
 			{
-				h.OnTryToApplyAbilityEffect(context, target);
-			});
-			using (context.GetDataScope(target.Target))
+				return;
+			}
+			using (ContextData<DamagePolicyContextData>.Request().Setup(context.DamagePolicy))
 			{
-				using (AbilityExecutionContext.GetAbilityDataScope(target.AttackRule, target.Projectile, context.ClickedTarget))
+				EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
 				{
-					if (!target.Target.HasEntity || !target.Target.Entity.HasAbilityImmunity(context.AbilityBlueprint))
+					h.OnTryToApplyAbilityEffect(context, target);
+				});
+				using (context.GetDataScope(target.Target))
+				{
+					using (AbilityExecutionContext.GetAbilityDataScope(target.AttackRule, target.Projectile, context.ClickedTarget))
 					{
-						applyEffect?.Apply(context, target.Target);
-						foreach (BlueprintAbilityAdditionalEffect additionalEffect in context.Ability.AdditionalEffects)
+						if (!target.Target.HasEntity || !target.Target.Entity.HasAbilityImmunity(context.AbilityBlueprint))
 						{
-							using (new MechanicsContext(context.Caster, context.MaybeOwner, additionalEffect, context, context.MainTarget).GetDataScope(target.Target))
+							applyEffect?.Apply(context, target.Target);
+							foreach (BlueprintAbilityAdditionalEffect additionalEffect in context.Ability.AdditionalEffects)
 							{
-								additionalEffect.OnHitActions.Run();
+								using (new MechanicsContext(context.Caster, context.MaybeOwner, additionalEffect, context, context.MainTarget).GetDataScope(target.Target))
+								{
+									additionalEffect.OnHitActions.Run();
+								}
 							}
 						}
 					}
 				}
+				try
+				{
+					SpawnFxs(context, AbilitySpawnFxTime.OnApplyEffect, target.Target);
+				}
+				catch (Exception ex)
+				{
+					PFLog.Ability.Exception(ex);
+				}
+				EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
+				{
+					h.OnAbilityEffectAppliedToTarget(context, target);
+				});
 			}
-			try
-			{
-				SpawnFxs(context, AbilitySpawnFxTime.OnApplyEffect, target.Target);
-			}
-			catch (Exception ex)
-			{
-				PFLog.Ability.Exception(ex);
-			}
-			EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
-			{
-				h.OnAbilityEffectAppliedToTarget(context, target);
-			});
 		}
 	}
 

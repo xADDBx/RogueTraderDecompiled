@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
-using Kingmaker.Controllers;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.Controllers.Projectiles;
 using Kingmaker.Designers.EventConditionActionSystem.ContextData;
@@ -13,8 +13,6 @@ using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Pathfinding;
-using Kingmaker.PubSubSystem;
-using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
@@ -23,7 +21,6 @@ using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using Kingmaker.View;
-using Pathfinding;
 using UnityEngine;
 
 namespace Kingmaker.UnitLogic.Abilities.Components;
@@ -32,29 +29,6 @@ namespace Kingmaker.UnitLogic.Abilities.Components;
 [TypeId("c71ac31a363bb1746a29153ebb240395")]
 public class AbilitySpawnAreaBetweenTwoPoints : AbilityCustomLogic, IAbilityMultiTarget, IAbilityAoEPatternProvider
 {
-	private readonly struct CollectLineNodesCallback : Linecast.ICanTransitionBetweenCells
-	{
-		private readonly List<CustomGridNodeBase> m_Nodes;
-
-		private readonly int m_MaxSize;
-
-		public CollectLineNodesCallback(List<CustomGridNodeBase> nodes, int maxSize)
-		{
-			m_Nodes = nodes;
-			m_MaxSize = maxSize;
-		}
-
-		public bool CanTransitionBetweenCells(CustomGridNodeBase nodeFrom, CustomGridNodeBase nodeTo, Vector3 transitionPosition, float distanceFactor)
-		{
-			if (m_MaxSize > 0 && m_Nodes.Count >= m_MaxSize)
-			{
-				return false;
-			}
-			m_Nodes.Add(nodeFrom);
-			return true;
-		}
-	}
-
 	[KDB("Паттерн указанной зоны будет перезаписан на линию между двумя точками.")]
 	[SerializeField]
 	private BlueprintAbilityAreaEffectReference m_AreaEffect;
@@ -104,9 +78,22 @@ public class AbilitySpawnAreaBetweenTwoPoints : AbilityCustomLogic, IAbilityMult
 			PFLog.Default.Error(context.AbilityBlueprint, "Two target points are required.");
 			yield break;
 		}
+		BlueprintAbilityAreaEffect areaEffect = AreaEffect;
+		if (areaEffect == null)
+		{
+			PFLog.Default.Error(context.AbilityBlueprint, "No area effect is set.");
+			yield break;
+		}
+		CustomGridNodeBase nearestNode = allTargets[0].NearestNode;
+		CustomGridNodeBase nearestNode2 = allTargets[1].NearestNode;
+		if (nearestNode == null || nearestNode2 == null)
+		{
+			PFLog.Default.Error(context.AbilityBlueprint, "No grid node under one of the two selected points, cannot lay the line.");
+			yield break;
+		}
 		Vector3 point = allTargets[0].Point;
 		Vector3 point2 = allTargets[1].Point;
-		SpawnAreaEffect(context, allTargets[0], allTargets[0].NearestNode, allTargets[1].NearestNode);
+		SpawnAreaEffect(context, areaEffect, allTargets[0], nearestNode, nearestNode2);
 		HashSet<TargetWrapper> targetsBetween = GetTargetsBetween(context, point, point2);
 		foreach (TargetWrapper item in targetsBetween)
 		{
@@ -133,32 +120,8 @@ public class AbilitySpawnAreaBetweenTwoPoints : AbilityCustomLogic, IAbilityMult
 
 	private List<CustomGridNodeBase> GetNodesAlongLine(CustomGridNodeBase startNode, CustomGridNodeBase endNode, bool forceCardinal, MechanicsContext context)
 	{
-		Vector3 vector = endNode.Vector3Position;
-		CustomGridNodeBase item = endNode;
-		if (forceCardinal)
-		{
-			Vector3 vector2 = endNode.Vector3Position - startNode.Vector3Position;
-			if (Mathf.Abs(vector2.x) > Mathf.Abs(vector2.z))
-			{
-				vector2.z = 0f;
-			}
-			else
-			{
-				vector2.x = 0f;
-			}
-			vector = startNode.Vector3Position + vector2;
-			item = (CustomGridNodeBase)ObstacleAnalyzer.GetNearestNode(vector).node;
-		}
 		List<CustomGridNodeBase> list = new List<CustomGridNodeBase>();
-		Vector3 vector3Position = startNode.Vector3Position;
-		int num = m_MaxRange.Calculate(context);
-		CollectLineNodesCallback condition = new CollectLineNodesCallback(list, num);
-		NNConstraint constraint = (m_IgnoreLos ? NNConstraint.None : NNConstraint.Default);
-		Linecast.LinecastGrid2(startNode.Graph, vector3Position, vector, startNode, out var _, constraint, ref condition);
-		if (list.Count < num)
-		{
-			list.Add(item);
-		}
+		LineAreaHelper.CollectLineNodes(startNode, endNode, forceCardinal, m_IgnoreLos, m_MaxRange.Calculate(context), list);
 		return list;
 	}
 
@@ -180,29 +143,16 @@ public class AbilitySpawnAreaBetweenTwoPoints : AbilityCustomLogic, IAbilityMult
 		return new OrientedPatternData(GetNodesAlongLine(startNode, endNode, m_ForceCardinal, context), startNode);
 	}
 
-	private void SpawnAreaEffect(AbilityExecutionContext context, TargetWrapper target, CustomGridNodeBase startNode, CustomGridNodeBase endNode)
+	private void SpawnAreaEffect(AbilityExecutionContext context, [NotNull] BlueprintAbilityAreaEffect areaEffect, TargetWrapper target, [NotNull] CustomGridNodeBase startNode, [NotNull] CustomGridNodeBase endNode)
 	{
 		TimeSpan seconds = DurationValue.Calculate(context).Seconds;
 		List<CustomGridNodeBase> nodesAlongLine = GetNodesAlongLine(startNode, endNode, m_ForceCardinal, context);
-		OrientedPatternData pattern = new OrientedPatternData(nodesAlongLine, startNode);
-		AreaEffectEntity areaEffectEntity = AreaEffectsController.Spawn(overridenPattern: new OverrideAreaEffectPatternData(pattern, overridePatternWithAttackPattern: true), parentContext: context, blueprint: AreaEffect, target: target, duration: seconds);
+		AreaEffectEntity areaEffectEntity = LineAreaHelper.SpawnLineArea(context, areaEffect, target, nodesAlongLine, startNode, seconds);
 		if (areaEffectEntity != null && ContextData<FactData>.Current?.Fact is UnitFact { SourceFact: { } sourceFact } unitFact && sourceFact.Owner is Entity)
 		{
 			areaEffectEntity.SourceFact = new EntityFactRef(unitFact.SourceFact);
 		}
-		if (areaEffectEntity != null && context != null)
-		{
-			foreach (BaseUnitEntity u in Game.Instance.State.AllBaseUnits)
-			{
-				if (!u.LifeState.IsDead && u.IsInGame && !areaEffectEntity.Blueprint.IsAllArea && areaEffectEntity.Contains(u) && (areaEffectEntity.AffectEnemies || !context.Caster.IsEnemy(u)))
-				{
-					EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
-					{
-						h.OnTryToApplyAbilityEffect(context, new AbilityDeliveryTarget(u));
-					});
-				}
-			}
-		}
+		LineAreaHelper.RaiseApplyEffectForUnitsInside(context, areaEffectEntity);
 		LaunchLineProjectile(context, nodesAlongLine);
 	}
 

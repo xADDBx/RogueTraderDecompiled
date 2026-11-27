@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.Cheats;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.Enums.Helper;
 using Kingmaker.Code.View.Mechanics.Entities.Covers;
@@ -22,6 +23,7 @@ using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.Utility;
 using Kingmaker.View;
+using Kingmaker.View.Mechanics.Entities;
 using Kingmaker.Visual;
 using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
@@ -78,6 +80,9 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 
 	private readonly IClickEventHandler[] m_ClickHandlers;
 
+	[CanBeNull]
+	private readonly ClickDestructibleAutoAttackHandler m_AutoAttackHandler;
+
 	private bool m_IsTurnBased;
 
 	private RaycastHit[] m_Hits = new RaycastHit[16];
@@ -106,7 +111,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 
 	private Camera MainCamera => CameraStackManager.Instance.ActiveMainCamera;
 
-	[Cheat(Name = "pointer_debug")]
+	[Cheat(Name = "pointer_debug", Description = "Toggles collection of pointer raycast/hit debug info.", Category = "Debug")]
 	public static bool PointerDebug { get; set; }
 
 	public string UIObjectsRaycasts { get; private set; }
@@ -126,6 +131,18 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 		}
 	}
 
+	private bool IsAbilityAutoSelected
+	{
+		get
+		{
+			if (m_AutoAttackHandler != null && Mode == PointerMode.Ability)
+			{
+				return Game.Instance.SelectedAbilityHandler.IsAutoSelected;
+			}
+			return false;
+		}
+	}
+
 	public PointerController(params IClickEventHandler[] clickHandlers)
 	{
 		string[] array = (from pair in (from c in clickHandlers
@@ -137,6 +154,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			throw new Exception(string.Format("Found more then one instances of clickHandlers: " + string.Join(", ", array)));
 		}
 		m_ClickHandlers = clickHandlers;
+		m_AutoAttackHandler = GetHandler<ClickDestructibleAutoAttackHandler>();
 	}
 
 	public TickType GetTickType()
@@ -176,6 +194,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			{
 				WorldPosition = worldPosition;
 			}
+			TryAutoSelectAbility(resultHandler, resultGameObject, worldPosition);
 		}
 		if (!((!isControllerGamepad) ? Input.GetMouseButton(m_MouseDownButton) : ((m_MouseDownButton == 0) ? GamePadConfirm : GamePadDecline)) && m_MouseDown)
 		{
@@ -228,7 +247,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 				PointerOn = resultGameObject;
 			}
 		}
-		if (!isControllerGamepad && m_MouseDown && Vector2.Distance(m_MouseDownCoord, pointerPosition) > 4f && !m_MouseDrag && Mode == PointerMode.Default)
+		if (!isControllerGamepad && m_MouseDown && Vector2.Distance(m_MouseDownCoord, pointerPosition) > 4f && !m_MouseDrag && (Mode == PointerMode.Default || IsAbilityAutoSelected))
 		{
 			if (Time.unscaledTime - m_MouseButtonTime >= 0.07f)
 			{
@@ -236,6 +255,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			}
 			if (m_DragFrames > 2)
 			{
+				ClearPointerMode();
 				m_MouseDrag = true;
 				m_DragFrames = 0;
 				if (m_MouseDownButton == 0)
@@ -262,7 +282,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			{
 				if (!Input.GetMouseButtonDown(0) && !Input.GetMouseButtonDown(1))
 				{
-					goto IL_03cc;
+					goto IL_03f9;
 				}
 				num = !InGui;
 			}
@@ -270,17 +290,36 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			{
 				if (GamePadConfirm)
 				{
-					goto IL_0374;
+					goto IL_038d;
 				}
 				num = GamePadDecline;
 			}
 			if (num)
 			{
-				goto IL_0374;
+				goto IL_038d;
 			}
 		}
-		goto IL_03cc;
-		IL_03cc:
+		goto IL_03f9;
+		IL_038d:
+		m_MouseDownButton = (((!isControllerGamepad) ? (!Input.GetMouseButtonDown(0)) : (!GamePadConfirm)) ? 1 : 0);
+		m_MouseDown = true;
+		m_MouseDownOn = resultGameObject;
+		IClickEventHandler mouseDownHandler;
+		if (!IsAbilityAutoSelected)
+		{
+			mouseDownHandler = resultHandler;
+		}
+		else
+		{
+			IClickEventHandler autoAttackHandler = m_AutoAttackHandler;
+			mouseDownHandler = autoAttackHandler;
+		}
+		m_MouseDownHandler = mouseDownHandler;
+		m_MouseDownCoord = pointerPosition;
+		m_MouseDownWorldPosition = WorldPosition;
+		m_MouseButtonTime = Time.unscaledTime;
+		goto IL_03f9;
+		IL_03f9:
 		if (!isControllerGamepad && m_MouseDown && m_MouseDownButton == 1 && !TurnController.IsInTurnBasedCombat() && m_MouseDownHandler is IDragClickEventHandler dragClickEventHandler3 && m_MouseDownOn != null)
 		{
 			dragClickEventHandler3.OnDrag(m_MouseDownOn, m_MouseDownWorldPosition, worldPosition);
@@ -289,16 +328,6 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 		{
 			UIAccess.MultiSelection?.Cancel();
 		}
-		return;
-		IL_0374:
-		m_MouseDownButton = (((!isControllerGamepad) ? (!Input.GetMouseButtonDown(0)) : (!GamePadConfirm)) ? 1 : 0);
-		m_MouseDown = true;
-		m_MouseDownOn = resultGameObject;
-		m_MouseDownHandler = resultHandler;
-		m_MouseDownCoord = pointerPosition;
-		m_MouseDownWorldPosition = WorldPosition;
-		m_MouseButtonTime = Time.unscaledTime;
-		goto IL_03cc;
 	}
 
 	private void Switch2MouseUITickHandler()
@@ -328,8 +357,9 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			{
 				WorldPosition = worldPosition;
 			}
+			TryAutoSelectAbility(resultHandler, resultGameObject, worldPosition);
 		}
-		if (!((!isControllerGamepad) ? PCCursor.Instance.RewiredMouse.GetButtonDown(m_MouseDownButton) : ((m_MouseDownButton == 0) ? GamePadConfirm : GamePadDecline)) && m_MouseDown)
+		if (!PCCursor.Instance.RewiredMouse.GetButton(m_MouseDownButton) && m_MouseDown)
 		{
 			try
 			{
@@ -380,7 +410,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 				PointerOn = resultGameObject;
 			}
 		}
-		if (!isControllerGamepad && m_MouseDown && Vector2.Distance(m_MouseDownCoord, pointerPosition) > 4f && !m_MouseDrag && Mode == PointerMode.Default)
+		if (m_MouseDown && Vector2.Distance(m_MouseDownCoord, pointerPosition) > 4f && !m_MouseDrag && (Mode == PointerMode.Default || IsAbilityAutoSelected))
 		{
 			if (Time.unscaledTime - m_MouseButtonTime >= 0.07f)
 			{
@@ -388,6 +418,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			}
 			if (m_DragFrames > 2)
 			{
+				ClearPointerMode();
 				m_MouseDrag = true;
 				m_DragFrames = 0;
 				if (m_MouseDownButton == 0)
@@ -407,18 +438,28 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 		{
 			UIAccess.MultiSelection.DragBoxSelection();
 		}
-		if (!m_MouseDown && (PCCursor.Instance.RewiredMouse.GetButtonDown(0) || (PCCursor.Instance.RewiredMouse.GetButtonDown(1) && !InGui)))
+		if (!m_MouseDown && (PCCursor.Instance.RewiredMouse.GetButtonDown(0) || PCCursor.Instance.RewiredMouse.GetButtonDown(1)) && !InGui)
 		{
 			m_MouseDownButton = (((!isControllerGamepad) ? (!Input.GetMouseButtonDown(0)) : (!GamePadConfirm)) ? 1 : 0);
 			m_MouseDownButton = ((!PCCursor.Instance.RewiredMouse.GetButtonDown(0)) ? 1 : 0);
 			m_MouseDown = true;
 			m_MouseDownOn = resultGameObject;
-			m_MouseDownHandler = resultHandler;
+			IClickEventHandler mouseDownHandler;
+			if (!IsAbilityAutoSelected)
+			{
+				mouseDownHandler = resultHandler;
+			}
+			else
+			{
+				IClickEventHandler autoAttackHandler = m_AutoAttackHandler;
+				mouseDownHandler = autoAttackHandler;
+			}
+			m_MouseDownHandler = mouseDownHandler;
 			m_MouseDownCoord = pointerPosition;
 			m_MouseDownWorldPosition = WorldPosition;
 			m_MouseButtonTime = Time.unscaledTime;
 		}
-		if (!isControllerGamepad && m_MouseDown && m_MouseDownButton == 1 && !TurnController.IsInTurnBasedCombat() && m_MouseDownHandler is IDragClickEventHandler dragClickEventHandler3 && m_MouseDownOn != null)
+		if (m_MouseDown && m_MouseDownButton == 1 && !TurnController.IsInTurnBasedCombat() && m_MouseDownHandler is IDragClickEventHandler dragClickEventHandler3 && m_MouseDownOn != null)
 		{
 			dragClickEventHandler3.OnDrag(m_MouseDownOn, m_MouseDownWorldPosition, worldPosition);
 		}
@@ -506,6 +547,7 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 
 	private void OnHoverChanged(GameObject oldHover, GameObject newHover)
 	{
+		DropAutoSelectedAbilityOnLeave(newHover);
 		EventBus.RaiseEvent(delegate(IMouseHoverHandler h)
 		{
 			h.OnHoverObjectChanged(oldHover, newHover);
@@ -526,6 +568,29 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 		foreach (IDetectHover hoverComponent2 in m_HoverComponents)
 		{
 			hoverComponent2.HandleHoverChange(isHover: true);
+		}
+	}
+
+	private void TryAutoSelectAbility(IClickEventHandler handler, GameObject hoverObj, Vector3 worldPosition)
+	{
+		if (m_AutoAttackHandler != null && !m_MouseDown)
+		{
+			if (Mode == PointerMode.Default && handler == m_AutoAttackHandler)
+			{
+				m_AutoAttackHandler.TryAutoSelect(hoverObj, worldPosition);
+			}
+			else if (IsAbilityAutoSelected && !m_AutoAttackHandler.IsAutoSelectionValid(worldPosition))
+			{
+				ClearPointerMode();
+			}
+		}
+	}
+
+	private void DropAutoSelectedAbilityOnLeave(GameObject newHover)
+	{
+		if (IsAbilityAutoSelected && Game.Instance.SelectedAbilityHandler.AutoSelectedOn != newHover)
+		{
+			ClearPointerMode();
 		}
 	}
 
@@ -720,9 +785,42 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 		return go.GetComponentInParent<CoverEntityView>() != null;
 	}
 
+	private static bool IsDestructibleEntity(GameObject go)
+	{
+		return go.GetComponentInParent<DestructibleEntityView>() != null;
+	}
+
 	private static bool HasClickComponents(GameObject go)
 	{
 		return go.GetComponentNonAlloc<IDetectClicks>() != null;
+	}
+
+	private static bool SelectedUnitCanPassDestructibleCovers()
+	{
+		return Game.Instance.SelectionCharacter.SelectedUnit.Value.CanPassCovers();
+	}
+
+	private static bool IsObjectAttackSelected()
+	{
+		AbilityData abilityData = Game.Instance.SelectedAbilityHandler?.Ability;
+		bool flag;
+		if ((object)abilityData != null)
+		{
+			AbilityTargetAnchor targetAnchor = abilityData.TargetAnchor;
+			if ((uint)(targetAnchor - 1) <= 1u)
+			{
+				flag = true;
+				goto IL_002d;
+			}
+		}
+		flag = false;
+		goto IL_002d;
+		IL_002d:
+		if (flag)
+		{
+			return abilityData.CanTargetCovers();
+		}
+		return false;
 	}
 
 	private float CalcColliderPriority(RaycastHit h)
@@ -732,6 +830,10 @@ public class PointerController : IControllerEnable, IController, IControllerDisa
 			return float.MinValue;
 		}
 		GameObject gameObject = h.collider.gameObject;
+		if (SelectedUnitCanPassDestructibleCovers() && IsDestructibleEntity(gameObject) && !IsObjectAttackSelected())
+		{
+			return float.MinValue;
+		}
 		if (IsGround(gameObject))
 		{
 			return 0.2f - h.distance * 0.0001f;

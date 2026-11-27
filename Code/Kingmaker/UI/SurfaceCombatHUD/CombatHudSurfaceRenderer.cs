@@ -63,6 +63,8 @@ public sealed class CombatHudSurfaceRenderer : MonoBehaviour
 
 	public IAreaSource SecondaryAreaSource { get; set; }
 
+	public IAreaSource ContourAreaSource { get; set; }
+
 	public List<AreaSourceData> AllyStratagemAreaDataList { get; } = new List<AreaSourceData>();
 
 
@@ -173,6 +175,10 @@ public sealed class CombatHudSurfaceRenderer : MonoBehaviour
 		{
 			surfaceServiceRequest.Areas.Add(new AreaData(256u, SecondaryAreaSource));
 		}
+		if (ContourAreaSource != null)
+		{
+			surfaceServiceRequest.Areas.Add(new AreaData(8192u, ContourAreaSource));
+		}
 		if (SpaceCombatMovementAreaPhaseOne != null)
 		{
 			surfaceServiceRequest.Areas.Add(new AreaData(8192u, SpaceCombatMovementAreaPhaseOne));
@@ -197,7 +203,7 @@ public sealed class CombatHudSurfaceRenderer : MonoBehaviour
 		bool flag = MovementAreaSource != null;
 		bool flag2 = SpaceCombatMovementAreaPhaseOne != null || SpaceCombatMovementAreaPhaseTwo != null || SpaceCombatMovementAreaPhaseThree != null;
 		bool flag3 = MinRangeAreaSource != null || MaxRangeAreaSource != null || EffectiveRangeAreaSource != null;
-		bool flag4 = PrimaryAreaSource != null || SecondaryAreaSource != null;
+		bool flag4 = PrimaryAreaSource != null || SecondaryAreaSource != null || ContourAreaSource != null;
 		CombatHudCommand[] array = (num ? combatHudSurfaceRendererAsset.deploymentCommands : (flag ? combatHudSurfaceRendererAsset.movementCommands : ((flag4 && flag3) ? ((AbilityCommandsOverride != null) ? AbilityCommandsOverride.Commands : combatHudSurfaceRendererAsset.abilityPatternRangeCommands) : (flag3 ? ((AbilityCommandsOverride != null) ? AbilityCommandsOverride.Commands : combatHudSurfaceRendererAsset.abilityRangeCommands) : (flag4 ? ((AbilityCommandsOverride != null) ? AbilityCommandsOverride.Commands : combatHudSurfaceRendererAsset.abilityPatternCommands) : ((!flag2) ? null : combatHudSurfaceRendererAsset.spaceMovementCommands))))));
 		if (array != null)
 		{

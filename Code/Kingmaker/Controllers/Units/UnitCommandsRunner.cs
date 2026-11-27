@@ -8,6 +8,7 @@ using Kingmaker.Code.Enums.Helper;
 using Kingmaker.Code.UI.MVVM.VM.WarningNotification;
 using Kingmaker.Controllers.Clicks.Handlers;
 using Kingmaker.Controllers.StarSystem;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Formations;
 using Kingmaker.GameCommands;
@@ -27,6 +28,7 @@ using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View;
@@ -34,6 +36,7 @@ using Kingmaker.View.MapObjects.InteractionComponentBase;
 using Owlcat.Runtime.Core.Logging;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
+using UnityEngine.Pool;
 using Warhammer.SpaceCombat.Blueprints;
 using Warhammer.SpaceCombat.StarshipLogic;
 
@@ -42,6 +45,8 @@ namespace Kingmaker.Controllers.Units;
 public static class UnitCommandsRunner
 {
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("UnitCommandsRunner");
+
+	private const float AttackNodeApproachRadius = 0.3f;
 
 	private static readonly List<BaseUnitEntity> UnitWaitAgentList = new List<BaseUnitEntity>();
 
@@ -130,7 +135,7 @@ public static class UnitCommandsRunner
 
 	private static void TryApproachAndInteractRT(BaseUnitEntity unit, InteractionPart interaction)
 	{
-		PathfindingService.Instance.FindPathRT(unit.MovementAgent, interaction.Owner.Position, interaction.ApproachRadius, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT(unit.MovementAgent, interaction.Owner.Position, interaction.ApproachRadius, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{
@@ -165,7 +170,7 @@ public static class UnitCommandsRunner
 						unitMoveToParams.OverrideSpeed = num / StarSystemTimeController.TimeMultiplier;
 					}
 					unit.Commands.Run(unitMoveToParams);
-					unit.Commands.AddToQueueFirst(new UnitInteractWithObjectParams(interaction)
+					unit.Commands.AddToQueue(new UnitInteractWithObjectParams(interaction)
 					{
 						IsSynchronized = true
 					});
@@ -202,7 +207,19 @@ public static class UnitCommandsRunner
 			{
 				if (shouldApproach)
 				{
-					PathfindingService.Instance.FindPathRT(caster.MovementAgent, target.Entity.Position, abilityData.RangeCells, delegate(ForcedPath path)
+					Vector3 destination = target.Entity.Position;
+					float approachRadius = abilityData.RangeCells;
+					if (target.Entity is DestructibleEntity)
+					{
+						if (!TryFindAttackNode(abilityData, caster, target, out var attackNode))
+						{
+							Logger.Error($"{abilityData.Blueprint.name}: no walkable cell to hit {target} from, " + $"the approach is cancelled. Cast by {caster}");
+							return;
+						}
+						destination = attackNode.Vector3Position;
+						approachRadius = 0.3f;
+					}
+					RealTimePathfindingService.Instance.FindPathRT(caster.MovementAgent, destination, approachRadius, delegate(ForcedPath path)
 					{
 						if (path.error)
 						{
@@ -214,7 +231,7 @@ public static class UnitCommandsRunner
 						}
 						else
 						{
-							UnitMoveToParams cmdParams = new UnitMoveToParams(path, target.Entity.Position, abilityData.RangeCells)
+							UnitMoveToParams cmdParams = new UnitMoveToParams(path, destination, approachRadius)
 							{
 								IsSynchronized = true
 							};
@@ -233,6 +250,80 @@ public static class UnitCommandsRunner
 		PFLog.Default.ErrorWithReport($"{abilityData.Caster} can't execute cast command");
 	}
 
+	private static bool TryFindAttackNode(AbilityData ability, BaseUnitEntity caster, TargetWrapper target, out CustomGridNodeBase attackNode)
+	{
+		attackNode = null;
+		CustomGridNodeBase nearestNode = target.NearestNode;
+		if (!(nearestNode?.Graph is CustomGridGraph customGridGraph))
+		{
+			return false;
+		}
+		int num = nearestNode.XCoordinateInGrid;
+		int num2 = num;
+		int num3 = nearestNode.ZCoordinateInGrid;
+		int num4 = num3;
+		if (target.Entity != null)
+		{
+			foreach (CustomGridNodeBase occupiedNode in target.Entity.GetOccupiedNodes())
+			{
+				num = Math.Min(num, occupiedNode.XCoordinateInGrid);
+				num2 = Math.Max(num2, occupiedNode.XCoordinateInGrid);
+				num3 = Math.Min(num3, occupiedNode.ZCoordinateInGrid);
+				num4 = Math.Max(num4, occupiedNode.ZCoordinateInGrid);
+			}
+		}
+		int num5 = ability.RangeCells + 1;
+		List<CustomGridNodeBase> value;
+		using (CollectionPool<List<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
+		{
+			for (int i = num - num5; i <= num2 + num5; i++)
+			{
+				for (int j = num3 - num5; j <= num4 + num5; j++)
+				{
+					CustomGridNodeBase node = customGridGraph.GetNode(i, j);
+					if (node != null && node.Walkable && (!node.TryGetUnit(out var unit) || unit == caster))
+					{
+						value.Add(node);
+					}
+				}
+			}
+			Vector3 casterPosition = caster.Position;
+			value.Sort((CustomGridNodeBase a, CustomGridNodeBase b) => (a.Vector3Position - casterPosition).sqrMagnitude.CompareTo((b.Vector3Position - casterPosition).sqrMagnitude));
+			int num6 = num2 - num + 1 + 2 * num5;
+			int num7 = num4 - num3 + 1 + 2 * num5;
+			int num8 = 2 * (num6 + num7);
+			using (ContextData<MechanicsContext.Data>.Request().Setup(ability.CreateExecutionContext(target), target))
+			{
+				foreach (CustomGridNodeBase item in value)
+				{
+					if (ability.CanTargetFromNode(item, null, target, out var _, out var _, out var unavailabilityReason))
+					{
+						attackNode = item;
+						return true;
+					}
+					bool flag;
+					if (unavailabilityReason.HasValue)
+					{
+						AbilityData.UnavailabilityReasonType valueOrDefault = unavailabilityReason.GetValueOrDefault();
+						if ((uint)(valueOrDefault - 16) <= 1u)
+						{
+							flag = true;
+							goto IL_01e3;
+						}
+					}
+					flag = false;
+					goto IL_01e3;
+					IL_01e3:
+					if (!flag && --num8 <= 0)
+					{
+						break;
+					}
+				}
+				return false;
+			}
+		}
+	}
+
 	public static void MoveSelectedUnitsToPoint(Vector3 worldPosition)
 	{
 		if (Game.Instance.TurnController.TurnBasedModeActive)
@@ -248,7 +339,7 @@ public static class UnitCommandsRunner
 	private static void MoveSelectedUnitToPointTB(Vector3 worldPosition)
 	{
 		CustomGridNodeBase customGridNodeBase = UnitPathManager.Instance?.CurrentNode ?? worldPosition.GetNearestNodeXZUnwalkable();
-		if (customGridNodeBase == null || !customGridNodeBase.Walkable)
+		if ((customGridNodeBase == null || !customGridNodeBase.Walkable) && !Game.Instance.SelectionCharacter.SelectedUnit.Value.CanEnterUnwalkableNode(customGridNodeBase))
 		{
 			Logger.Log("Cant move to coord {0}, node {1}", worldPosition, customGridNodeBase?.ToString() ?? "<null>");
 			return;
@@ -283,9 +374,16 @@ public static class UnitCommandsRunner
 		}
 		baseUnitEntity.TryCreateMoveCommandTB(new MoveCommandSettings
 		{
-			Destination = customGridNodeBase.Vector3Position,
+			Destination = customGridNodeBase.GetStandPosition(baseUnitEntity),
 			DisableApproachRadius = true
-		}, showMovePrediction: true, out var status);
+		}, showMovePrediction: true, delegate(UnitHelper.MoveCommandStatus status)
+		{
+			OnMoveCommandStatusUpdated(status);
+		});
+	}
+
+	private static void OnMoveCommandStatusUpdated(UnitHelper.MoveCommandStatus status)
+	{
 		switch (status)
 		{
 		case UnitHelper.MoveCommandStatus.SamePath:
@@ -353,7 +451,7 @@ public static class UnitCommandsRunner
 		IPartyFormation currentFormation = Game.Instance.Player.FormationManager.CurrentFormation;
 		if (selectedUnits == null)
 		{
-			selectedUnits = Game.Instance.SelectionCharacter.SelectedUnits.Except((BaseUnitEntity u) => u.MovementAgent.IsTraverseInProgress).ToList();
+			selectedUnits = Game.Instance.SelectionCharacter.SelectedUnits.ToList();
 		}
 		if (allUnits == null)
 		{
@@ -495,7 +593,7 @@ public static class UnitCommandsRunner
 			return;
 		}
 		UnitWaitAgentList.Add(unit);
-		PathfindingService.Instance.FindPathRT(unit.MovementAgent, point, 0.3f, delegate(ForcedPath p)
+		RealTimePathfindingService.Instance.FindPathRT(unit.MovementAgent, point, 0.3f, delegate(ForcedPath p)
 		{
 			if (p.error)
 			{
@@ -575,7 +673,7 @@ public static class UnitCommandsRunner
 			return;
 		}
 		unit.View.TryShowPointer(settings.Destination);
-		PathfindingService.Instance.FindPathRT(unit.MovementAgent, settings.Destination, 0.3f, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT(unit.MovementAgent, settings.Destination, 0.3f, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{

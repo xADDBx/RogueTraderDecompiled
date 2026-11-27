@@ -197,7 +197,8 @@ public class IngameMenuNewPCView : IngameMenuBasePCView<IngameMenuVM>, IAugmenta
 	{
 		bool canAccessStarshipInventory = Game.Instance.Player.CanAccessStarshipInventory;
 		bool flag = Game.Instance.Player.ColoniesState.ForbidColonization;
-		m_ColonyManagement.gameObject.SetActive(canAccessStarshipInventory && !flag);
+		bool flag2 = Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
+		m_ColonyManagement.gameObject.SetActive(canAccessStarshipInventory && !flag && !flag2);
 	}
 
 	private void CheckServiceWindowsBlocked()
@@ -255,6 +256,7 @@ public class IngameMenuNewPCView : IngameMenuBasePCView<IngameMenuVM>, IAugmenta
 	public void OnGameModeStart(GameModeType gameMode)
 	{
 		UIConfig.Instance.UIAugmentationsBarkBanters.IsFirstLaunchInSpace();
+		CheckEnabledColonizationButton();
 	}
 
 	public void OnGameModeStop(GameModeType gameMode)

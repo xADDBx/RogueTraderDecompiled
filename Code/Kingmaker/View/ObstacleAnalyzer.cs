@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.Utility.CodeTimer;
 using Owlcat.Runtime.Core.Logging;
@@ -69,7 +70,7 @@ public struct ObstacleAnalyzer
 		{
 			if ((bool)WarhammerBlockManager.Instance)
 			{
-				return WarhammerBlockManager.Instance.NodeContainsAnyExcept(nodeTo, m_CallerNodeBlocker);
+				return WarhammerBlockManager.Instance.NodeContainsAnyExcept((GraphNode)nodeTo, m_CallerNodeBlocker);
 			}
 			return true;
 		}
@@ -114,7 +115,7 @@ public struct ObstacleAnalyzer
 		UnwalkableXZConstraint = NNConstraint.Default;
 		UnwalkableXZConstraint.distanceXZ = (DefaultXZConstraint.distanceXZ = true);
 		UnwalkableXZConstraint.constrainTags = (DefaultXZConstraint.constrainTags = true);
-		UnwalkableXZConstraint.tags = (DefaultXZConstraint.tags = -2147483647);
+		UnwalkableXZConstraint.tags = (DefaultXZConstraint.tags = -1073741823);
 		UnwalkableXZConstraint.constrainWalkability = false;
 	}
 
@@ -569,21 +570,37 @@ public struct ObstacleAnalyzer
 	public static Vector3 FindClosestPointToStandOn(Vector3 pos, float corpulence, CustomGridNodeBase hint = null)
 	{
 		NNInfo nearestNode = GetNearestNode(pos, hint);
-		CustomGridNode customGridNode = (CustomGridNode)nearestNode.node;
-		pos = nearestNode.position;
+		return FindClosestPointToStandOn(nearestNode.node as CustomGridNodeBase, nearestNode.position, corpulence);
+	}
+
+	public static Vector3 FindClosestPointToStandOn(Vector3 pos, float corpulence, [CanBeNull] MechanicEntity requesterEntity, CustomGridNodeBase hint = null)
+	{
+		if (DestructibleCoverPassabilityUtils.TryGetWalkableCoverNodeFor(requesterEntity, pos, out var coverNode))
+		{
+			return FindClosestPointToStandOn(coverNode, pos, corpulence, requesterEntity);
+		}
+		return FindClosestPointToStandOn(pos, corpulence, hint);
+	}
+
+	private static Vector3 FindClosestPointToStandOn([CanBeNull] CustomGridNodeBase node, Vector3 pos, float corpulence, [CanBeNull] MechanicEntity requesterEntity = null)
+	{
+		if (node == null)
+		{
+			return pos;
+		}
 		for (int i = 0; i < 8; i++)
 		{
-			if (!customGridNode.HasConnectionInDirection(i))
+			if (!GridAreaHelper.HasConnectionInDirection(node, i, requesterEntity))
 			{
 				Vector3 vector = CustomGraphHelper.GetVector3Direction(i) * 1.35f;
-				CustomGridNode customGridNode2 = (CustomGridNode)customGridNode.GetNeighbourAlongDirection(i);
-				if (customGridNode2 != null)
+				CustomGridNode customGridNode = (CustomGridNode)node.GetNeighbourAlongDirection(i);
+				if (customGridNode != null)
 				{
-					vector = (customGridNode2.Vector3Position - customGridNode.Vector3Position).To2D().To3D();
+					vector = (customGridNode.Vector3Position - node.Vector3Position).To2D().To3D();
 				}
 				float magnitude = vector.magnitude;
 				Vector3 vector2 = vector / magnitude;
-				Vector3 rhs = (pos - customGridNode.Vector3Position).To2D().To3D();
+				Vector3 rhs = (pos - node.Vector3Position).To2D().To3D();
 				float num = Vector3.Dot(vector2, rhs);
 				if (num > magnitude / 2f - corpulence)
 				{

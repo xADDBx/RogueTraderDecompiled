@@ -14,6 +14,7 @@ public class SingleTargetSelectorByDistance : SingleTargetSelector
 
 	public override TargetWrapper SelectTarget(DecisionContext context, CustomGridNodeBase casterNode)
 	{
+		base.AffectedTargets.Clear();
 		MechanicEntity mechanicEntity = null;
 		foreach (TargetInfo availableTarget in context.GetAvailableTargets(AbilityInfo.ability))
 		{
@@ -30,7 +31,7 @@ public class SingleTargetSelectorByDistance : SingleTargetSelector
 			}
 		}
 		base.AffectedTargets.Clear();
-		base.AffectedTargets.Add(mechanicEntity);
+		base.AffectedTargets.Add(new AffectedTarget(mechanicEntity));
 		base.SelectedTarget = ((mechanicEntity != null) ? new TargetWrapper(mechanicEntity) : null);
 		return base.SelectedTarget;
 	}

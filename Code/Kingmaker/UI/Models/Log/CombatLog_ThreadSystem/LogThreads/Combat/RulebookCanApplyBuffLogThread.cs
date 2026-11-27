@@ -26,7 +26,7 @@ public class RulebookCanApplyBuffLogThread : LogThreadBase, IGameLogRuleHandler<
 		{
 			return null;
 		}
-		if (!rule.AppliedBuff.IsTraumas && (rule.Blueprint.IsHiddenInUI || ShowInLogOnlyOnYourself(rule)))
+		if (!rule.AppliedBuff.IsTraumas && (rule.AppliedBuff.IsHiddenInUI || ShowInLogOnlyOnYourself(rule)))
 		{
 			return null;
 		}
@@ -62,7 +62,7 @@ public class RulebookCanApplyBuffLogThread : LogThreadBase, IGameLogRuleHandler<
 	private static bool ShowInLogOnlyOnYourself(RuleCalculateCanApplyBuff rule)
 	{
 		MechanicsContext maybeContext = rule.AppliedBuff.MaybeContext;
-		if (rule.Blueprint.ShowInLogOnlyOnYourself && maybeContext != null && maybeContext.MaybeOwner != null && maybeContext.MaybeCaster != null)
+		if (rule.AppliedBuff.ShowInLogOnlyOnYourself && maybeContext != null && maybeContext.MaybeOwner != null && maybeContext.MaybeCaster != null)
 		{
 			return maybeContext.MaybeOwner != maybeContext.MaybeCaster;
 		}

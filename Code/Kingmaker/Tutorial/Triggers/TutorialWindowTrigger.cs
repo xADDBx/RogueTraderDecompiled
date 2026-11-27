@@ -18,7 +18,17 @@ public class TutorialWindowTrigger : TutorialTrigger, ITutorialWindowClosedHandl
 
 	public void HandleHideTutorial(TutorialData data)
 	{
-		if (base.Fact.Blueprint != data.Blueprint || !m_ActionsOnHide.HasActions || m_ActionsDone)
+		if (m_ActionsDone || data == null)
+		{
+			return;
+		}
+		ActionList actionsOnHide = m_ActionsOnHide;
+		if (actionsOnHide == null || !actionsOnHide.HasActions)
+		{
+			return;
+		}
+		Tutorial fact = base.Fact;
+		if (fact == null || fact.Blueprint != data.Blueprint)
 		{
 			return;
 		}

@@ -3,7 +3,6 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.UI.MVVM.VM.CharGen;
-using Kingmaker.View;
 using Kingmaker.Visual.Sound;
 
 namespace Kingmaker.Designers.EventConditionActionSystem.Actions;
@@ -30,11 +29,7 @@ public class ChangeAppearance : GameAction
 		}
 		static void OnComplete(BaseUnitEntity unit)
 		{
-			UnitEntityView view = unit.CreateView();
-			UnitEntityView view2 = unit.View;
-			unit.DetachView();
-			view2.DestroyViewObject();
-			unit.AttachView(view);
+			unit.ReplaceView(unit.CreateView());
 			Game.Instance.Player.UpdateClaimedDlcRewardsByChosenAppearance(unit);
 		}
 		static void UpdateSoundState(MusicStateHandler.MusicState state)

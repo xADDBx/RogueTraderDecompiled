@@ -43,7 +43,7 @@ public class RankEntrySelectionStatVM : RankEntrySelectionFeatureVM
 			StatDisplayName = LocalizedTexts.Instance.Stats.GetText(blueprintStatAdvancement.Stat);
 			ShortName = UIUtilityTexts.GetStatShortName(blueprintStatAdvancement.Stat);
 			m_StatAdvancement = blueprintStatAdvancement;
-			m_UnitStat = owner.UnitProgressionVM.Unit.Value.Stats.GetStat(blueprintStatAdvancement.Stat);
+			m_UnitStat = owner.UnitProgressionVM.Unit.Value.Stats.GetStatRaw(blueprintStatAdvancement.Stat);
 			AddDisposable(OnUpdateState.Subscribe(delegate
 			{
 				UpdateIncreaseLabel();
@@ -59,9 +59,9 @@ public class RankEntrySelectionStatVM : RankEntrySelectionFeatureVM
 		LevelUpManager levelUpManager = Owner.UnitProgressionVM.LevelUpManager;
 		BaseUnitEntity obj = levelUpManager?.TargetUnit ?? Owner.UnitProgressionVM.Unit.Value;
 		BaseUnitEntity baseUnitEntity = levelUpManager?.PreviewUnit;
-		ModifiableValue stat = obj.Stats.GetStat(m_StatAdvancement.Stat);
-		ModifiableValue obj2 = baseUnitEntity?.Stats?.GetStat(m_StatAdvancement.Stat);
-		SummaryStatIncreaseLabel.Value = $"{stat.ModifiedValue} > {obj2?.ModifiedValue}";
+		ModifiableValue statRaw = obj.Stats.GetStatRaw(m_StatAdvancement.Stat);
+		ModifiableValue obj2 = baseUnitEntity?.Stats?.GetStatRaw(m_StatAdvancement.Stat);
+		SummaryStatIncreaseLabel.Value = $"{statRaw.ModifiedValue} > {obj2?.ModifiedValue}";
 	}
 
 	private void SetTooltip()

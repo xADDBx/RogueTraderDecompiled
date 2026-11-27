@@ -1,14 +1,17 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes.Experience;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Bricks;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
+using Kingmaker.Controllers.TurnBased;
+using Kingmaker.Designers.Mechanics.Starships;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Inspect;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules.Starships;
@@ -165,9 +168,40 @@ public class TooltipTemplateSpaceUnitInspect : TooltipBaseTemplate
 
 	private void AddEvasion(List<ITooltipBrick> bricks)
 	{
-		string text = UIStrings.Instance.Inspect.Evasion.Text;
-		int value = m_Ship.GetStatBaseValue(StatType.Evasion).Value;
-		bricks.Add(new TooltipBrickIconStatValue(value: value + "%", addValue: null, tooltip: new TooltipTemplateGlossary("EvasionSpace"), name: text, icon: UIConfig.Instance.UIIcons.TooltipInspectIcons.Evasion));
+		StarshipEntity evasionAttacker = GetEvasionAttacker();
+		int num = ((evasionAttacker != null) ? Rulebook.Trigger(new RuleStarshipCalculateHitChances(evasionAttacker, m_Ship, GetEvasionNeutralWeapon(evasionAttacker))).ResultEvasionChance : Math.Clamp(Mathf.RoundToInt((float)m_Ship.Starship.Evasion * SpacecombatDifficultyHelper.StarshipAvoidanceMod(m_Ship)), 0, 100));
+		bricks.Add(new TooltipBrickIconStatValue(UIStrings.Instance.Inspect.Evasion.Text, num + "%", null, tooltip: new TooltipTemplateGlossary("EvasionSpace"), icon: UIConfig.Instance.UIIcons.TooltipInspectIcons.Evasion));
+	}
+
+	[CanBeNull]
+	private StarshipEntity GetEvasionAttacker()
+	{
+		StarshipEntity playerShip = Game.Instance.Player.PlayerShip;
+		if (playerShip != null && m_Ship.IsEnemy(playerShip))
+		{
+			return playerShip;
+		}
+		TurnController turnController = Game.Instance.TurnController;
+		if (turnController.CurrentUnit is StarshipEntity starshipEntity && IsEvasionAttacker(starshipEntity))
+		{
+			return starshipEntity;
+		}
+		return turnController.AllUnits.OfType<StarshipEntity>().FirstOrDefault(IsEvasionAttacker);
+	}
+
+	private bool IsEvasionAttacker(StarshipEntity ship)
+	{
+		if (!ship.IsSoftUnit && !ship.IsDeadOrUnconscious)
+		{
+			return ship.IsEnemy(m_Ship);
+		}
+		return false;
+	}
+
+	[CanBeNull]
+	private static ItemEntityStarshipWeapon GetEvasionNeutralWeapon(StarshipEntity attacker)
+	{
+		return attacker.Hull.Weapons.FirstOrDefault((ItemEntityStarshipWeapon w) => !w.IsAEAmmo && !w.Ammo.Blueprint.IsIgnoreEvasion);
 	}
 
 	private void HitAndCritChance(List<ITooltipBrick> bricks)

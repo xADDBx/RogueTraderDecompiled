@@ -71,7 +71,7 @@ public sealed class UnitInteractWithObject : UnitCommand<UnitInteractWithObjectP
 		}
 		if (!Game.Instance.TurnController.TurnBasedModeActive)
 		{
-			PathfindingService.Instance.FindPathRT(unit.MovementAgent, interaction.Owner.Position, interaction.ApproachRadius, delegate(ForcedPath path)
+			RealTimePathfindingService.Instance.FindPathRT(unit.MovementAgent, interaction.Owner.Position, interaction.ApproachRadius, delegate(ForcedPath path)
 			{
 				if (path.error)
 				{
@@ -95,7 +95,7 @@ public sealed class UnitInteractWithObject : UnitCommand<UnitInteractWithObjectP
 						unitMoveToParams.OverrideSpeed = num / StarSystemTimeController.TimeMultiplier;
 					}
 					unit.Commands.Run(unitMoveToParams);
-					unit.Commands.AddToQueueFirst(new UnitInteractWithObjectParams(interaction, variantActor)
+					unit.Commands.AddToQueue(new UnitInteractWithObjectParams(interaction, variantActor)
 					{
 						IsSynchronized = true
 					});

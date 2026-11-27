@@ -11,7 +11,6 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UI.PathRenderer;
-using Kingmaker.UI.SurfaceCombatHUD;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
@@ -55,6 +54,8 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 
 	private MechanicEntity m_HoveredUnit;
 
+	private bool m_HitChanceDirty = true;
+
 	private LineOfSightVM(Vector3 start, Vector3 endPosition, MechanicEntity currentUnit, MechanicEntity owner)
 	{
 		StartPos.Value = start;
@@ -80,7 +81,10 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 			UpdatePosition();
 		}));
 		UpdatePosition();
-		UpdateHitChance();
+		if (!base.IsDisposed)
+		{
+			UpdateVisibility();
+		}
 	}
 
 	protected override void DisposeImplementation()
@@ -94,24 +98,27 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 	public void HandleAbilityTargetSelectionStart(AbilityData ability)
 	{
 		m_CurrentAbility = ability;
-		UpdateHitChance();
+		MarkHitChanceDirty();
 	}
 
 	public void HandleAbilityTargetSelectionEnd(AbilityData ability)
 	{
 		m_CurrentAbility = null;
-		UpdateHitChance();
+		MarkHitChanceDirty();
 	}
 
 	public void HandleVirtualPositionChanged(Vector3? position)
 	{
 		UpdatePosition();
-		UpdateHitChance();
+		if (!base.IsDisposed)
+		{
+			MarkHitChanceDirty();
+		}
 	}
 
 	public void HandleUnitChangeActiveEquipmentSet()
 	{
-		UpdateHitChance();
+		MarkHitChanceDirty();
 	}
 
 	public void HandleHoverChange(AbstractUnitEntityView unitEntityView, bool isHover)
@@ -136,7 +143,7 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 				{
 					if (!LoadingProcess.Instance.IsLoadingInProcess)
 					{
-						if (UnitPredictionManager.Instance.IsRicochetPreview && m_HoveredUnit != null)
+						if (UnitPredictionManager.Instance.IsIndirectPreview && m_HoveredUnit != null)
 						{
 							StartPos.Value = m_HoveredUnit.Position;
 						}
@@ -156,33 +163,40 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 		Dispose();
 	}
 
+	private void MarkHitChanceDirty()
+	{
+		m_HitChanceDirty = true;
+		UpdateVisibility();
+	}
+
 	private void UpdateVisibility()
 	{
-		ItemEntityWeapon itemEntityWeapon = TryGetCurrentWeapon();
-		AbilityData obj = m_CurrentAbility ?? itemEntityWeapon?.Abilities.FirstOrDefault()?.Data;
-		bool flag = itemEntityWeapon?.Blueprint.IsMelee ?? false;
-		bool flag2 = obj?.IsCharge ?? false;
-		bool flag3 = m_CurrentAbility != null || m_UnitState.IsMouseOverUnit.Value || m_UnitState.IsAoETarget.Value || (Game.Instance.VirtualPositionController?.HasVirtualPosition ?? false);
-		bool isPlayerEnemy = Owner.IsPlayerEnemy;
-		if (UnitPredictionManager.Instance.IsRicochetPreview)
+		if (!Owner.IsDisposed)
 		{
-			bool flag4 = UnitPredictionManager.Instance.IsUnitRicochetTarget(Owner);
-			IsVisible.Value = !flag && !flag2 && flag3 && flag4;
-		}
-		else
-		{
-			IsVisible.Value = !flag && isPlayerEnemy && !flag2 && flag3 && HitChance.Value > 0f;
+			ItemEntityWeapon itemEntityWeapon = TryGetCurrentWeapon();
+			AbilityData abilityData = m_CurrentAbility ?? itemEntityWeapon?.Abilities.FirstOrDefault()?.Data;
+			bool num = itemEntityWeapon?.Blueprint.IsMelee ?? false;
+			bool flag = abilityData?.IsCharge ?? false;
+			bool flag2 = m_CurrentAbility != null || m_UnitState.IsMouseOverUnit.Value || m_UnitState.IsAoETarget.Value || (Game.Instance.VirtualPositionController?.HasVirtualPosition ?? false);
+			bool isIndirectPreview = UnitPredictionManager.Instance.IsIndirectPreview;
+			bool flag3 = !num && !flag;
+			bool flag4 = flag3 && flag2 && (isIndirectPreview ? UnitPredictionManager.Instance.IsUnitIndirectPreviewTarget(Owner) : Owner.IsPlayerEnemy);
+			if (m_HitChanceDirty && (flag4 || (flag3 && m_CurrentAbility != null)))
+			{
+				UpdateHitChance(abilityData);
+			}
+			IsVisible.Value = (isIndirectPreview ? flag4 : (flag4 && HitChance.Value > 0f));
 		}
 	}
 
-	private void UpdateHitChance()
+	private void UpdateHitChance(AbilityData abilityData)
 	{
+		m_HitChanceDirty = UnitPredictionManager.Instance.IsUnitIndirectPreviewTarget(Owner);
 		float value = 0f;
-		ItemEntityWeapon itemEntityWeapon = TryGetCurrentWeapon();
-		AbilityData abilityData = ((!(m_CurrentAbility == null)) ? m_CurrentAbility : itemEntityWeapon?.Abilities.FirstOrDefault()?.Data);
+		Vector3 vector = Game.Instance.VirtualPositionController?.GetDesiredPosition(m_CurrentUnit) ?? m_CurrentUnit.Position;
 		if (abilityData != null)
 		{
-			CustomGridNodeBase gridNode = AoEPatternHelper.GetGridNode(StartPos.Value);
+			CustomGridNodeBase gridNode = AoEPatternHelper.GetGridNode(vector);
 			if (abilityData.CanTargetFromNode(gridNode, null, Owner, out var _, out var _))
 			{
 				CustomGridNodeBase bestShootingPositionForDesiredPosition = abilityData.GetBestShootingPositionForDesiredPosition(EndPos.Value);
@@ -190,24 +204,29 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 				if (abilityData.IsScatter && !abilityData.IsMelee)
 				{
 					CustomGridNodeBase gridNode2 = AoEPatternHelper.GetGridNode(EndPos.Value);
-					OrientedPatternData orientedPattern = abilityData.GetPatternSettings().GetOrientedPattern(abilityData, bestShootingPositionForDesiredPosition, gridNode2);
+					OrientedPatternData pattern = abilityData.GetPatternSettings().GetOrientedPattern(abilityData, bestShootingPositionForDesiredPosition, gridNode2);
 					List<AbilityTargetUIData> value2;
 					using (CollectionPool<List<AbilityTargetUIData>, AbilityTargetUIData>.Get(out value2))
 					{
-						abilityData.GatherAffectedTargetsData(orientedPattern, bestShootingPositionForDesiredPosition.Vector3Position, Owner, in value2, Owner);
+						abilityData.GatherAffectedTargetsData(in pattern, bestShootingPositionForDesiredPosition.Vector3Position, Owner, in value2, Owner);
 						abilityTargetUIData = value2.FirstOrDefault((AbilityTargetUIData t) => t.Target == Owner);
 					}
 				}
 				else
 				{
-					abilityTargetUIData = AbilityTargetUIDataCache.Instance.GetOrCreate(abilityData, Owner, bestShootingPositionForDesiredPosition.Vector3Position);
+					OverpenetrationUIData overpenetrationUIData = default(OverpenetrationUIData);
+					overpenetrationUIData.CountOverpenetration = false;
+					overpenetrationUIData.OverpenetrationDamagePercent = 100;
+					overpenetrationUIData.OverpenetrationHitChance = 100f;
+					OverpenetrationUIData overpenetrationData = overpenetrationUIData;
+					abilityTargetUIData = new AbilityTargetUIData(abilityData, Owner, bestShootingPositionForDesiredPosition.Vector3Position, ref overpenetrationData, isAbilityRedirected: false, 100, hitChanceOnly: true);
 				}
 				value = abilityTargetUIData.HitWithAvoidanceChance;
 			}
 		}
 		else
 		{
-			value = LosCalculations.GetWarhammerLos(StartPos.Value, m_CurrentUnit.SizeRect, Owner).CoverType switch
+			value = LosCalculations.GetWarhammerLos(vector, m_CurrentUnit.SizeRect, Owner).CoverType switch
 			{
 				LosCalculations.CoverType.None => 80f, 
 				LosCalculations.CoverType.Half => 50f, 
@@ -217,7 +236,6 @@ public class LineOfSightVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 			};
 		}
 		HitChance.Value = value;
-		UpdateVisibility();
 	}
 
 	private ItemEntityWeapon TryGetCurrentWeapon()

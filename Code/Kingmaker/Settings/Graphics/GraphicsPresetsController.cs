@@ -256,7 +256,7 @@ public class GraphicsPresetsController
 
 		public ConsoleImplementation(GraphicsPresetsList graphicsPresetsList)
 		{
-			m_UserControlledValues = graphicsPresetsList.ConsoleUserControlledValues;
+			m_UserControlledValues = (ApplicationHelper.IsRunningOnSwitch2 ? graphicsPresetsList.Switch2UserControlledValues : graphicsPresetsList.ConsoleUserControlledValues);
 		}
 
 		public void Initialize()

@@ -288,12 +288,7 @@ public abstract class EntityViewBase : MonoBehaviour, IEntityViewBase, IFadeOutA
 			m_VisibilitySet = true;
 			force = true;
 		}
-		bool flag = false;
-		if (visible && revealVisible && !m_Data.IsRevealed)
-		{
-			m_Data.IsRevealed = true;
-			flag = true;
-		}
+		bool flag = visible && revealVisible && !m_Data.IsRevealed;
 		bool flag2 = IsVisible != visible;
 		bool num = force || flag2;
 		bool flag3 = force || flag2 || flag;
@@ -328,7 +323,7 @@ public abstract class EntityViewBase : MonoBehaviour, IEntityViewBase, IFadeOutA
 		}
 		if (flag3)
 		{
-			bool flag5 = (IsSelectableInFogOfWar ? m_Data.IsRevealed : visible);
+			bool flag5 = (IsSelectableInFogOfWar ? (m_Data.IsRevealed || flag) : visible);
 			foreach (Collider collider in m_Colliders)
 			{
 				if (collider != null && collider.gameObject.layer == 10)
@@ -340,7 +335,15 @@ public abstract class EntityViewBase : MonoBehaviour, IEntityViewBase, IFadeOutA
 		if (flag4 && IsVisible != visible)
 		{
 			IsVisible = visible;
+			if (flag)
+			{
+				m_Data.IsRevealed = true;
+			}
 			OnVisibilityChanged();
+		}
+		else if (flag)
+		{
+			m_Data.IsRevealed = true;
 		}
 	}
 

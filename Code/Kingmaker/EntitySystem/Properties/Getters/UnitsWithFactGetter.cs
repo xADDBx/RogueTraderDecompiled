@@ -33,9 +33,9 @@ public class UnitsWithFactGetter : PropertyGetter, PropertyContextAccessor.IOpti
 	protected override int GetBaseValue()
 	{
 		int num = 0;
-		foreach (AbstractUnitEntity allUnit in Game.Instance.State.AllUnits)
+		foreach (AbstractUnitEntity item in Game.Instance.State.AllUnitsIncludingSpawning)
 		{
-			if (allUnit.IsInCombat && (!InMaximumDistance || base.CurrentEntity.DistanceToInCells(allUnit) <= MaximumDistance) && allUnit.Facts.Contains(Fact))
+			if (item.IsInCombat && (!InMaximumDistance || base.CurrentEntity.DistanceToInCells(item) <= MaximumDistance) && item.Facts.Contains(Fact))
 			{
 				num++;
 			}

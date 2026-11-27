@@ -6,6 +6,7 @@ using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
+using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Mechanics.Facts;
 using StateHasher.Core;
 using UnityEngine;
@@ -22,7 +23,7 @@ public class OwnerJoinTBCombatTrigger : MechanicEntityFactComponentDelegate, IEn
 
 	public void HandleEntityJoinTBCombat()
 	{
-		if (Restriction.IsPassed(base.Fact))
+		if (!base.Owner.IsInSuppressedUnitReplacement() && Restriction.IsPassed(base.Fact))
 		{
 			base.Fact.RunActionInContext(Action);
 		}

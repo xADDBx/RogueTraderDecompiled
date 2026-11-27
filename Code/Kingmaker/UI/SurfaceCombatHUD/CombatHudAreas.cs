@@ -20,5 +20,6 @@ public enum CombatHudAreas : ushort
 	StratagemHostileIntersection = 0x1000,
 	SpaceMovement1 = 0x2000,
 	SpaceMovement2 = 0x4000,
-	SpaceMovement3 = 0x8000
+	SpaceMovement3 = 0x8000,
+	AbilityContour = 0x2000
 }

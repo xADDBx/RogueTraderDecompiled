@@ -39,7 +39,7 @@ public class AddContextAllSkillBonus : UnitFactComponentDelegate, IHashable
 		{
 			StatType statTypeBySkill = BlueprintSkillAdvancement.GetStatTypeBySkill(item);
 			int value = CalculateValue(base.Context, statTypeBySkill);
-			base.Owner.Stats.GetStat(statTypeBySkill, canBeNull: true)?.AddModifier(value, base.Runtime, Descriptor);
+			base.Owner.Stats.GetStatRaw(statTypeBySkill, canBeNull: true)?.AddModifier(value, base.Runtime, Descriptor);
 		}
 	}
 
@@ -48,7 +48,7 @@ public class AddContextAllSkillBonus : UnitFactComponentDelegate, IHashable
 		foreach (BlueprintSkillAdvancement.SkillType item in Enum.GetValues(typeof(BlueprintSkillAdvancement.SkillType)).Cast<BlueprintSkillAdvancement.SkillType>())
 		{
 			StatType statTypeBySkill = BlueprintSkillAdvancement.GetStatTypeBySkill(item);
-			base.Owner.Stats.GetStat(statTypeBySkill, canBeNull: true)?.RemoveModifiersFrom(base.Runtime);
+			base.Owner.Stats.GetStatRaw(statTypeBySkill, canBeNull: true)?.RemoveModifiersFrom(base.Runtime);
 		}
 	}
 

@@ -10,5 +10,7 @@ public enum VisualStateEffectType
 	Hallucinations,
 	Darkness,
 	HallucinationsNoSound,
-	PainNoSound
+	PainNoSound,
+	Insanity,
+	PascalInfluence
 }

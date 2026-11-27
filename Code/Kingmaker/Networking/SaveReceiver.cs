@@ -29,4 +29,11 @@ public class SaveReceiver : DataReceiver
 	{
 		m_OnReceived(bytes);
 	}
+
+	protected override bool SendAcknowledge(PhotonActorNumber player, int currentLength)
+	{
+		bool fallbackRequired = !m_Sender.IsSaveTransferAckPumpHealthy;
+		var (bytes, length) = AckPacketHelper.MakeSave(SenderUniqueNumber, currentLength, fallbackRequired);
+		return m_Sender.SendMessageTo(player, 30, bytes, 0, length);
+	}
 }

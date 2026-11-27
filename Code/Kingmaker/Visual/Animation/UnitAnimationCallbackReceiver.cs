@@ -10,12 +10,15 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Sound;
 using Kingmaker.Sound.Base;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.UnityExtensions;
 using Kingmaker.View;
 using Kingmaker.View.Animation;
+using Kingmaker.View.Equipment;
 using Kingmaker.View.Mechanics.Entities;
+using Kingmaker.Visual.Animation.Events;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Kingmaker.Visual.HitSystem;
 using Kingmaker.Visual.Particles;
@@ -113,7 +116,8 @@ public class UnitAnimationCallbackReceiver : MonoBehaviour
 		}
 		if (blueprintAbility != null)
 		{
-			BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = (unitEntityView.Data.Abilities.GetAbility(blueprintAbility)?.Data.FXSettings ?? blueprintAbility.FXSettings)?.SoundFXSettings;
+			AbilityData abilityData = unitEntityView.Data.Abilities.GetAbility(blueprintAbility)?.Data;
+			BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = ((abilityData != null) ? abilityData.SoundFXSettings : blueprintAbility.FXSettings?.SoundFXSettings);
 			if (blueprintAbilitySoundFXSettings != null && unitEntityView.Data.Context.MaybeCaster != null)
 			{
 				SoundEventPlayer.Play(blueprintAbilitySoundFXSettings, unitEntityView.Data.Context.MaybeCaster, eventType);
@@ -308,9 +312,41 @@ public class UnitAnimationCallbackReceiver : MonoBehaviour
 
 	public void ChangeShowingWeapon(bool isVisible)
 	{
-		if (!(m_UnitView == null) && m_UnitView is UnitEntityView unitEntityView)
+		ChangeShowingWeapon(isVisible, WeaponVisibilityHand.MainHand);
+	}
+
+	public void ChangeShowingWeapon(bool isVisible, WeaponVisibilityHand hand)
+	{
+		ChangeShowingWeapon(isVisible, hand, destroyWeaponFxImmediately: false);
+	}
+
+	public void ChangeShowingWeapon(bool isVisible, WeaponVisibilityHand hand, bool destroyWeaponFxImmediately)
+	{
+		if (m_UnitView == null || !(m_UnitView is UnitEntityView unitEntityView))
 		{
-			unitEntityView.HandsEquipment?.GetSelectedWeaponSet()?.MainHand?.ShowItem(isVisible);
+			return;
+		}
+		WeaponSet weaponSet = unitEntityView.HandsEquipment?.GetSelectedWeaponSet();
+		if (weaponSet == null)
+		{
+			return;
+		}
+		bool flag = !isVisible && destroyWeaponFxImmediately;
+		if (hand == WeaponVisibilityHand.MainHand || hand == WeaponVisibilityHand.Both)
+		{
+			if (flag)
+			{
+				weaponSet.MainHand?.DestroyAttachedFxImmediately();
+			}
+			weaponSet.MainHand?.ShowItem(isVisible);
+		}
+		if (hand == WeaponVisibilityHand.OffHand || hand == WeaponVisibilityHand.Both)
+		{
+			if (flag)
+			{
+				weaponSet.OffHand?.DestroyAttachedFxImmediately();
+			}
+			weaponSet.OffHand?.ShowItem(isVisible);
 		}
 	}
 

@@ -94,7 +94,7 @@ public abstract class OvertipDestructibleObjectView : BaseOvertipView<OvertipDes
 	{
 		get
 		{
-			if (base.ViewModel.UnitState.IsTBM.Value && base.ViewModel.IsVisibleForPlayer.Value && base.ViewModel.UnitState.IsInCombat.Value && !base.ViewModel.MapObjectEntity.Suppressed)
+			if (base.ViewModel.IsVisibleForPlayer.Value && base.ViewModel.UnitState.IsInCombat.Value && !base.ViewModel.MapObjectEntity.Suppressed)
 			{
 				return !base.ViewModel.IsCutscene;
 			}
@@ -109,6 +109,18 @@ public abstract class OvertipDestructibleObjectView : BaseOvertipView<OvertipDes
 			if (!base.ViewModel.UnitState.IsMouseOverUnit.Value)
 			{
 				return m_CombatTextBlockPCView.HasActiveCombatText.Value;
+			}
+			return true;
+		}
+	}
+
+	private bool CheckCoverVisibleTrigger
+	{
+		get
+		{
+			if (!CheckVisibleTrigger)
+			{
+				return base.ViewModel.UnitState.ForceHotKeyPressed.Value;
 			}
 			return true;
 		}
@@ -194,7 +206,7 @@ public abstract class OvertipDestructibleObjectView : BaseOvertipView<OvertipDes
 		}
 		if (base.ViewModel.UnitState.IsCover.Value)
 		{
-			if (CheckVisibleTrigger)
+			if (CheckCoverVisibleTrigger)
 			{
 				m_Visibility.Value = (flag ? UnitOvertipVisibility.NotFull : UnitOvertipVisibility.Near);
 			}

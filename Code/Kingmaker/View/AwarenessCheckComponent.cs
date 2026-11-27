@@ -1,4 +1,5 @@
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.View.MapObjects;
@@ -18,6 +19,9 @@ public class AwarenessCheckComponent : MonoBehaviour
 	private int DC;
 
 	public float Radius = 7f;
+
+	[KDB("Проверка бросается как обычно, но всегда проходит и выглядит в логе как обычный успех.")]
+	public bool FakeSuccess;
 
 	private bool ShowDC => Difficulty == SkillCheckDifficulty.Custom;
 

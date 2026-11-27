@@ -55,6 +55,8 @@ public static class GridAreaHelper
 
 	private static readonly StaticCache<OffsetsKey, PatternGridData> NodeBorderOffsets = new StaticCache<OffsetsKey, PatternGridData>(CalcBorderOffsets);
 
+	private const int DiagonalDirectionsOffset = 4;
+
 	private static readonly ThreadLocal<HashSet<Vector2Int>> RectCache = new ThreadLocal<HashSet<Vector2Int>>(() => new HashSet<Vector2Int>());
 
 	public static Int2 GetNearestNodeCoords(this Vector3 position)
@@ -74,6 +76,16 @@ public static class GridAreaHelper
 		return ObstacleAnalyzer.GetNearestNodeXZUnwalkable(position);
 	}
 
+	[CanBeNull]
+	public static CustomGridNodeBase GetNearestNodeXZ(this Vector3 position, [CanBeNull] MechanicEntity entity)
+	{
+		if (!DestructibleCoverPassabilityUtils.TryGetWalkableCoverNodeFor(entity, position, out var coverNode))
+		{
+			return position.GetNearestNodeXZ();
+		}
+		return coverNode;
+	}
+
 	public static Int2 GetNearestNodeCoords(this MechanicEntity entity)
 	{
 		return entity.Position.GetNearestNodeCoords();
@@ -82,7 +94,7 @@ public static class GridAreaHelper
 	[CanBeNull]
 	public static CustomGridNodeBase GetNearestNodeXZ(this MechanicEntity entity)
 	{
-		return entity.Position.GetNearestNodeXZ();
+		return entity.Position.GetNearestNodeXZ(entity);
 	}
 
 	public static CustomGridNodeBase GetInnerNodeNearestToTarget(this MechanicEntity unit, Vector3 targetPosition)
@@ -393,6 +405,43 @@ public static class GridAreaHelper
 		return NodeOffsets.Get(new OffsetsKey(rect, direction));
 	}
 
+	public static IntRect GetCellsUnderBounds(CustomGridGraph graph, Rect bounds)
+	{
+		Vector3 vector = graph.transform.InverseTransform(bounds.min.To3D());
+		Vector3 vector2 = graph.transform.InverseTransform(bounds.max.To3D());
+		GraphCollision collision = graph.collision;
+		float radius = ((collision.collisionCheck && collision.type != ColliderType.Ray) ? (collision.diameter / 2f) : 0f);
+		var (xmin, xmax) = GetCellRange(Mathf.Min(vector.x, vector2.x), Mathf.Max(vector.x, vector2.x), radius);
+		var (ymin, ymax) = GetCellRange(Mathf.Min(vector.z, vector2.z), Mathf.Max(vector.z, vector2.z), radius);
+		return new IntRect(xmin, ymin, xmax, ymax);
+	}
+
+	private static (int First, int Last) GetCellRange(float min, float max, float radius)
+	{
+		int num = Mathf.CeilToInt(min - radius - 0.5f);
+		int num2 = Mathf.FloorToInt(max + radius - 0.5f);
+		if (num <= num2)
+		{
+			return (First: num, Last: num2);
+		}
+		int num3 = Mathf.FloorToInt((min + max) / 2f);
+		return (First: num3, Last: num3);
+	}
+
+	public static bool IsFootprintWalkable(GraphNode node, IntRect rect, int direction)
+	{
+		int num = 0;
+		foreach (CustomGridNodeBase node2 in GetNodes(node, rect, direction))
+		{
+			if (!node2.Walkable)
+			{
+				return false;
+			}
+			num++;
+		}
+		return num == GetOffsets(rect, direction).Count;
+	}
+
 	public static NodeList GetBorderNodes(GraphNode node, IntRect rect)
 	{
 		if (!(node?.Graph is CustomGridGraph graph) || !(node is CustomGridNodeBase customGridNodeBase))
@@ -415,18 +464,24 @@ public static class GridAreaHelper
 		return new NodeList(graph, in pattern);
 	}
 
+	private static Vector2Int GetRectOffset(IntRect rect)
+	{
+		return new Vector2Int(rect.xmin, rect.ymin);
+	}
+
 	private static HashSet<Vector2Int> GetNodesOrthogonalAngles(IntRect rect, int direction)
 	{
 		HashSet<Vector2Int> value = RectCache.Value;
 		int num = rect.Height / 2 - 1;
+		Vector2Int rectOffset = GetRectOffset(rect);
 		int num2 = 0;
 		int num3 = -1;
 		for (int i = 0; i < rect.Width; i++)
 		{
 			for (int j = 0; j < rect.Height; j++)
 			{
-				Vector2Int item = RotateNode(direction, num2 * num3, num - j);
-				value.Add(item);
+				Vector2Int vector2Int = RotateNode(direction, num2 * num3, num - j);
+				value.Add(vector2Int + rectOffset);
 			}
 			if (num3 < 0)
 			{
@@ -442,15 +497,16 @@ public static class GridAreaHelper
 		HashSet<Vector2Int> value = RectCache.Value;
 		int num = rect.Height / 2 - 1;
 		int num2 = num;
+		Vector2Int rectOffset = GetRectOffset(rect);
 		for (int i = 0; i < rect.Width; i++)
 		{
 			for (int j = 0; j < rect.Height - i; j++)
 			{
-				Vector2Int item = RotateNode(direction, num2 - j, num - j);
-				value.Add(item);
+				Vector2Int vector2Int = RotateNode(direction, num2 - j, num - j);
+				value.Add(vector2Int + rectOffset);
 				if (i != 0)
 				{
-					value.Add((direction == 5 || direction == 7) ? new Vector2Int(item.y, item.x) : new Vector2Int(-item.y, -item.x));
+					value.Add(rectOffset + ((direction == 5 || direction == 7) ? new Vector2Int(vector2Int.y, vector2Int.x) : new Vector2Int(-vector2Int.y, -vector2Int.x)));
 				}
 			}
 			num--;
@@ -627,7 +683,7 @@ public static class GridAreaHelper
 		return 7;
 	}
 
-	public static bool AllNodesConnectedToNeighbours(IntRect rect, GraphNode node, ILinkTraversalProvider linkTraversalProvider = null)
+	public static bool AllNodesConnectedToNeighbours(IntRect rect, GraphNode node, [CanBeNull] MechanicEntity requesterEntity = null, ILinkTraversalProvider linkTraversalProvider = null)
 	{
 		if (rect.Width == 1 && rect.Height == 1)
 		{
@@ -640,11 +696,11 @@ public static class GridAreaHelper
 			for (int j = rect.ymin; j <= rect.ymax; j++)
 			{
 				CustomGridNodeBase node2 = customGridGraph.GetNode(coordinatesInGrid.x + i, coordinatesInGrid.y + j);
-				if (i != rect.xmax && !HasConnectionInDirection(node2, 1, linkTraversalProvider))
+				if (i != rect.xmax && !HasConnectionInDirection(node2, 1, requesterEntity, linkTraversalProvider))
 				{
 					return false;
 				}
-				if (j != rect.ymax && !HasConnectionInDirection(node2, 2, linkTraversalProvider))
+				if (j != rect.ymax && !HasConnectionInDirection(node2, 2, requesterEntity, linkTraversalProvider))
 				{
 					return false;
 				}
@@ -653,13 +709,37 @@ public static class GridAreaHelper
 		return true;
 	}
 
-	public static bool HasConnectionInDirection(CustomGridNodeBase node, int direction, ILinkTraversalProvider linkTraversalProvider)
+	public static bool HasConnectionInDirection(CustomGridNodeBase node, int direction, [CanBeNull] MechanicEntity requesterEntity = null, ILinkTraversalProvider linkTraversalProvider = null)
 	{
-		if (!node.HasConnectionInDirection(direction))
+		if (!node.HasConnectionInDirection(direction) && !HasCustomConnectionInDirection(node, direction, linkTraversalProvider))
 		{
-			return HasCustomConnectionInDirection(node, direction, linkTraversalProvider);
+			return HasPassableCoverConnectionInDirection(node, direction, requesterEntity, linkTraversalProvider);
 		}
 		return true;
+	}
+
+	private static bool HasPassableCoverConnectionInDirection(CustomGridNodeBase node, int direction, [CanBeNull] MechanicEntity requesterEntity, [CanBeNull] ILinkTraversalProvider linkTraversalProvider)
+	{
+		if (!requesterEntity.CanPassCovers())
+		{
+			return false;
+		}
+		CustomGridNodeBase neighbourAlongDirection = node.GetNeighbourAlongDirection(direction, checkConnectivity: false);
+		if (!node.IsConnectionPassableOnDestructibleCover(neighbourAlongDirection, requesterEntity))
+		{
+			return false;
+		}
+		if (direction < 4)
+		{
+			return true;
+		}
+		int num = direction - 4;
+		int direction2 = (num + 1) % 4;
+		if (HasConnectionInDirection(node, num, requesterEntity, linkTraversalProvider))
+		{
+			return HasConnectionInDirection(node, direction2, requesterEntity, linkTraversalProvider);
+		}
+		return false;
 	}
 
 	private static bool HasCustomConnectionInDirection(CustomGridNodeBase node, int direction, ILinkTraversalProvider linkTraversalProvider)
@@ -686,7 +766,7 @@ public static class GridAreaHelper
 		using (ProfileScope.NewScope("TryGetStandableNode"))
 		{
 			targetNode = null;
-			if (WarhammerBlockManager.Instance.CanUnitStandOnNode(targetEntity, endPoint) && endPoint.Walkable)
+			if (WarhammerBlockManager.Instance.CanUnitStandOnNode(targetEntity, endPoint) && (endPoint.Walkable || targetEntity.CanEnterUnwalkableNode(endPoint)))
 			{
 				targetNode = endPoint;
 			}
@@ -697,7 +777,7 @@ public static class GridAreaHelper
 				CustomGridNodeBase nearestNodeXZ = targetEntity.GetNearestNodeXZ();
 				foreach (CustomGridNodeBase item in nodesSpiralAround)
 				{
-					if (item.Walkable)
+					if (item.Walkable || targetEntity.CanEnterUnwalkableNode(item))
 					{
 						int num2 = item.CellDistanceTo(endPoint);
 						if (num2 < num && item.CellDistanceTo(nearestNodeXZ) <= maxDistance && WarhammerBlockManager.Instance.CanUnitStandOnNode(targetEntity, item))

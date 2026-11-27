@@ -122,7 +122,7 @@ public class NewGamePhaseStoryVM : NewGamePhaseBaseVm, INewGameChangeDlcHandler,
 	private void SetStory(BlueprintCampaign campaign, BlueprintDlc blueprintDlc = null)
 	{
 		CampaignName.Value = campaign.Title;
-		Video.Value = ((blueprintDlc != null) ? blueprintDlc.DefaultVideo : campaign.Video);
+		Video.Value = ((blueprintDlc != null) ? blueprintDlc.GetVideo() : campaign.Video);
 		SoundStart.Value = ((blueprintDlc != null) ? blueprintDlc.SoundStartEvent : campaign.SoundStartEvent);
 		SoundStop.Value = ((blueprintDlc != null) ? blueprintDlc.SoundStopEvent : campaign.SoundStopEvent);
 		Art.Value = ((blueprintDlc != null) ? blueprintDlc.GetKeyArt() : campaign.KeyArt);

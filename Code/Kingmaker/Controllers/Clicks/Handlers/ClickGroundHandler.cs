@@ -1,15 +1,22 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker.Controllers.Optimization;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.Controllers.Units;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Networking;
+using Kingmaker.PubSubSystem;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Settings;
 using Kingmaker.UI.Common;
 using Kingmaker.UI.InputSystems;
+using Kingmaker.UI.Pointer;
 using Kingmaker.UI.Sound;
 using Kingmaker.Utility.Random;
 using Kingmaker.View;
+using Kingmaker.View.MapObjects;
 using Owlcat.Runtime.Core.Utility;
 using UniRx;
 using UnityEngine;
@@ -19,6 +26,8 @@ namespace Kingmaker.Controllers.Clicks.Handlers;
 public class ClickGroundHandler : IClickEventHandler, IDragClickEventHandler
 {
 	private static Vector3 s_Direction;
+
+	private const float TransitionClickRadius = 2.5f;
 
 	public PointerMode GetMode()
 	{
@@ -82,12 +91,56 @@ public class ClickGroundHandler : IClickEventHandler, IDragClickEventHandler
 				}
 				return false;
 			case 0:
+				if (TryActivateTransitionUnderCursor(worldPosition))
+				{
+					return true;
+				}
 				UnitCommandsRunner.MoveSelectedUnitsToPoint(worldPosition);
 				return true;
 			default:
 				return false;
 			}
 		}
+	}
+
+	private static bool TryActivateTransitionUnderCursor(Vector3 worldPosition)
+	{
+		if (!Game.Instance.IsControllerGamepad)
+		{
+			return false;
+		}
+		ConsoleCursor consoleCursor = ConsoleCursor.Instance.Or(null);
+		if ((object)consoleCursor == null || !consoleCursor.IsActive)
+		{
+			return false;
+		}
+		if (Game.Instance.Player.IsInCombat)
+		{
+			return false;
+		}
+		MapObjectEntity mapObjectEntity = null;
+		float num = 6.25f;
+		foreach (Entity item in EntityBoundsHelper.FindEntitiesInRange(worldPosition, 2.5f))
+		{
+			if (item is MapObjectEntity mapObjectEntity2 && mapObjectEntity2.GetOptional<AreaTransitionPart>() != null && mapObjectEntity2.IsRevealed && mapObjectEntity2.IsInGame)
+			{
+				float sqrMagnitude = (mapObjectEntity2.Position - worldPosition).sqrMagnitude;
+				if (sqrMagnitude <= num)
+				{
+					num = sqrMagnitude;
+					mapObjectEntity = mapObjectEntity2;
+				}
+			}
+		}
+		if (mapObjectEntity == null)
+		{
+			return false;
+		}
+		EventBus.RaiseEvent((IMapObjectEntity)mapObjectEntity, (Action<IInteractionObjectUIHandler>)delegate(IInteractionObjectUIHandler h)
+		{
+			h.HandleObjectInteract();
+		}, isCheckRuntime: true);
+		return true;
 	}
 
 	public bool OnClick(GameObject gameObject, Vector3 startDrag, Vector3 endDrag)

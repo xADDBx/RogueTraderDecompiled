@@ -146,7 +146,7 @@ public class TaskNodeSelectAbilityToEscapeFromThreat : TaskNode
 			for (int j = unitNode.ZCoordinateInGrid - ability.RangeCells; j <= unitNode.ZCoordinateInGrid + ability.RangeCells; j++)
 			{
 				CustomGridNodeBase node = customGridGraph.GetNode(i, j);
-				if (node != null && !engagedNodes.Contains(node) && WarhammerGeometryUtils.DistanceToInCells(unitNode.Vector3Position, default(IntRect), node.Vector3Position, default(IntRect)) <= ability.RangeCells && WarhammerGeometryUtils.DistanceToInCells(unitNode.Vector3Position, default(IntRect), node.Vector3Position, default(IntRect)) >= ability.MinRangeCells)
+				if (node != null && !engagedNodes.Contains(node) && WarhammerGeometryUtils.DistanceToInCells(unitNode.Vector3Position, default(IntRect), node.Vector3Position, default(IntRect)) <= ability.RangeCells && WarhammerGeometryUtils.DistanceToInCells(unitNode.Vector3Position, default(IntRect), node.Vector3Position, default(IntRect)) >= ability.MinRangeCells && CanRetreatTo(context, ability, node))
 				{
 					float distanceSum = 0f;
 					list.ForEach(delegate(MechanicEntity enemy)
@@ -166,6 +166,17 @@ public class TaskNodeSelectAbilityToEscapeFromThreat : TaskNode
 			return null;
 		}
 		return new TargetWrapper(graphNode.Vector3Position);
+	}
+
+	private static bool CanRetreatTo(DecisionContext context, AbilityData ability, CustomGridNodeBase node)
+	{
+		BaseUnitEntity unit = context.Unit;
+		AbilityData.UnavailabilityReasonType unavailabilityReason;
+		if (unit.CanStandHere(node))
+		{
+			return ability.CalculateIsValid(new TargetWrapper(node.Vector3Position), unit.Position, out unavailabilityReason);
+		}
+		return false;
 	}
 
 	private TargetWrapper FindAppropriateTargetForPush(DecisionContext context, AbilityData ability)

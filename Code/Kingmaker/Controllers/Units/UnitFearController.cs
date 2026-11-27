@@ -64,7 +64,7 @@ public class UnitFearController : BaseUnitController
 				if ((currentMoveTo == null || currentMoveTo != value.MoveCmdHandle?.Cmd || currentMoveTo.IsFinished) && !TurnController.IsInTurnBasedCombat())
 				{
 					Vector3 pointForMove = GetPointForMove(unit);
-					ForcedPath forcedPath = PathfindingService.Instance.FindPathRT_Blocking(unit.MovementAgent, pointForMove, 0.3f);
+					ForcedPath forcedPath = RealTimePathfindingService.Instance.FindPathRT_Blocking(unit.MovementAgent, pointForMove, 0.3f);
 					if (!forcedPath.error)
 					{
 						UnitMoveToParams cmdParams = new UnitMoveToParams(forcedPath, pointForMove);

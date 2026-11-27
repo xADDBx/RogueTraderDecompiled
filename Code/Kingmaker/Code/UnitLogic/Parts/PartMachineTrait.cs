@@ -22,7 +22,7 @@ public class PartMachineTrait : MechanicEntityPart, IHashable
 
 	private StatsContainer StatsContainer => base.Owner.GetRequired<PartStatsContainer>().Container;
 
-	public ModifiableValue MachineTrait => StatsContainer.GetStat(StatType.MachineTrait);
+	public ModifiableValue MachineTrait => StatsContainer.GetStatRaw(StatType.MachineTrait);
 
 	public static int GetBaseStatValue(MechanicEntity unit)
 	{

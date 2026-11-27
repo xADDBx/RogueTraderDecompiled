@@ -195,7 +195,7 @@ public class DialogVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 	{
 		if (fullScreenUIType == FullScreenUIType.EscapeMenu)
 		{
-			bool num = Game.Instance.CurrentMode == GameModeType.Cutscene || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap;
+			bool num = Game.Instance.CurrentMode == GameModeType.Cutscene || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap || Game.Instance.CurrentMode == GameModeType.CutsceneProcessionalMap;
 			CutscenePlayerData cutscenePlayerData = Game.Instance.State?.Cutscenes?.LastOrDefault();
 			bool flag = false;
 			if (num && cutscenePlayerData != null)
@@ -208,7 +208,7 @@ public class DialogVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap || Game.Instance.IsPaused)
+		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap || Game.Instance.IsPaused)
 		{
 			IsVisible.Value = false;
 		}

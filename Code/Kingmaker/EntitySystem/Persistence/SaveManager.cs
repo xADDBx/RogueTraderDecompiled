@@ -134,7 +134,7 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 
 	public List<SaveInfo> SavesQueuedForDeletion => m_SavesToDelete.ToList();
 
-	[Cheat(Name = "allow_save_in_cutscenes_and_dialogs")]
+	[Cheat(Name = "allow_save_in_cutscenes_and_dialogs", Description = "Toggles allowing manual saves during cutscenes and dialogs.", Category = "Saves")]
 	public static bool AllowSaveInCutscenesAndDialogs { get; set; }
 
 	public SteamSavesReplicator SteamSavesReplicator { get; } = new SteamSavesReplicator();
@@ -671,7 +671,8 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 
 	private async Task DeleteSavesAsync()
 	{
-		if (m_SavesToDelete.Count > 0)
+		bool flag = false;
+		while (m_SavesToDelete.Count > 0)
 		{
 			while (!AreSavesUpToDate)
 			{
@@ -679,6 +680,22 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 			}
 			SaveInfo saveInfo = m_SavesToDelete.Dequeue();
 			DeleteSave(saveInfo);
+			flag = true;
+		}
+		if (!flag)
+		{
+			return;
+		}
+		try
+		{
+			EventBus.RaiseEvent(delegate(ISavesUpdatedHandler h)
+			{
+				h.OnSaveListUpdated();
+			});
+		}
+		catch (Exception ex)
+		{
+			Logger.Error(ex);
 		}
 	}
 
@@ -691,6 +708,7 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 		lock (m_Lock)
 		{
 			Logger.Log("Deleting Save: " + saveInfo.FolderName + "..");
+			string folderName = saveInfo.FolderName;
 			if (saveInfo.IsActuallySaved)
 			{
 				saveInfo.Saver.Clear();
@@ -698,7 +716,15 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 			}
 			saveInfo.FolderName = null;
 			saveInfo.Dispose();
-			m_SavedGames.Remove(saveInfo);
+			RemoveDeletedFromList(saveInfo, folderName);
+		}
+	}
+
+	private void RemoveDeletedFromList(SaveInfo saveInfo, string folderName)
+	{
+		if (!m_SavedGames.Remove(saveInfo) && !string.IsNullOrEmpty(folderName))
+		{
+			m_SavedGames.RemoveAll((SaveInfo s) => s.FolderName == folderName && s.OperationState == SaveInfo.StateType.None);
 		}
 	}
 
@@ -788,7 +814,7 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 	private void GenerateTempFolderName(SaveInfo save)
 	{
 		FindUnusedSaveNumber(save.Type);
-		save.FolderName = Path.Combine(ApplicationPaths.temporaryCachePath, save.SaveId);
+		save.FolderName = SafeSaveUtils.GetSafePath(ApplicationPaths.temporaryCachePath, save.SaveId);
 	}
 
 	private static void SetUpSaver(SaveInfo save)
@@ -899,7 +925,11 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 				return false;
 			}
 		}
-		if (Game.Instance.IsModeActive(GameModeType.Dialog) || Game.Instance.IsModeActive(GameModeType.Cutscene))
+		if (Game.Instance.ProcessionalMapTravelController.IsFlightInProgress)
+		{
+			return false;
+		}
+		if (Game.Instance.IsModeActive(GameModeType.Dialog) || Game.Instance.IsModeActive(GameModeType.Cutscene) || Game.Instance.IsModeActive(GameModeType.CutsceneProcessionalMap))
 		{
 			return AllowSaveInCutscenesAndDialogs;
 		}
@@ -1421,9 +1451,11 @@ public class SaveManager : IEnumerable<SaveInfo>, IEnumerable, ISaveManagerPostS
 						string source = saveInfo.Saver.ReadHeader();
 						ISaver saver = saveInfo.Saver.Clone();
 						string folderName = saveInfo.FolderName;
+						bool isReceivedFromOtherPlayer = saveInfo.IsReceivedFromOtherPlayer;
 						saveInfo = SaveSystemJsonSerializer.Serializer.DeserializeObject<SaveInfo>(source);
 						saveInfo.Saver = saver;
 						saveInfo.FolderName = folderName;
+						saveInfo.IsReceivedFromOtherPlayer = isReceivedFromOtherPlayer;
 					}
 				}
 				using (saveInfo.GetReadScope(upgradeable: true))

@@ -25,7 +25,7 @@ public class StarSystemAiController : BaseUnitController
 			{
 				return;
 			}
-			PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, Game.Instance.Player.PlayerShip.Position, 0.3f, 1, delegate(ForcedPath path)
+			RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, Game.Instance.Player.PlayerShip.Position, 0.3f, 1, delegate(ForcedPath path)
 			{
 				if (path.error)
 				{

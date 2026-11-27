@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
@@ -10,6 +11,7 @@ using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
+using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Enums;
 using Kingmaker.GameCommands;
 using Kingmaker.Items.Slots;
@@ -47,6 +49,9 @@ public class CareerPathVM : SelectionGroupEntityVM, ILevelUpManagerUIHandler, IS
 	public readonly BaseUnitEntity Unit;
 
 	public readonly ReactiveProperty<BaseUnitEntity> TooltipsPreviewUnit = new ReactiveProperty<BaseUnitEntity>();
+
+	[CanBeNull]
+	private TooltipTemplatePetKeystone m_ShownPetKeystoneTooltip;
 
 	public readonly BlueprintCareerPath CareerPath;
 
@@ -273,6 +278,8 @@ public class CareerPathVM : SelectionGroupEntityVM, ILevelUpManagerUIHandler, IS
 		m_AddedOnLevelUpFeatures = null;
 		TooltipsPreviewUnit.Value?.Dispose();
 		TooltipsPreviewUnit.Value = null;
+		m_ShownPetKeystoneTooltip?.DisposePet();
+		m_ShownPetKeystoneTooltip = null;
 	}
 
 	public void SetupFeaturesFromSelected()
@@ -756,17 +763,19 @@ public class CareerPathVM : SelectionGroupEntityVM, ILevelUpManagerUIHandler, IS
 
 	private IEnumerable<T> GetStatAdvancements<T>() where T : BlueprintStatAdvancement
 	{
-		return (from selectionItem in CareerPath.RankEntries.SelectMany((BlueprintPath.RankEntry rankEntry) => rankEntry.Selections).Cast<BlueprintSelectionFeature>().SelectMany(delegate(BlueprintSelectionFeature selectionFeature)
-			{
-				if (selectionFeature != null)
+		return from T advancement in from selectionItem in CareerPath.RankEntries.SelectMany((BlueprintPath.RankEntry rankEntry) => rankEntry.Selections).Cast<BlueprintSelectionFeature>().SelectMany(delegate(BlueprintSelectionFeature selectionFeature)
 				{
-					return selectionFeature.GetSelectionItems(Unit, CareerPath);
-				}
-				throw new ArgumentNullException(CareerPath.name, "Selections contains NULL");
-			})
-			select selectionItem.Feature into blueprintFeature
-			where blueprintFeature is T
-			select blueprintFeature).Cast<T>().Distinct();
+					if (selectionFeature != null)
+					{
+						return selectionFeature.GetSelectionItems(Unit, CareerPath);
+					}
+					throw new ArgumentNullException(CareerPath.name, "Selections contains NULL");
+				})
+				select selectionItem.Feature into blueprintFeature
+				where blueprintFeature is T
+				select blueprintFeature
+			group advancement by advancement.Stat into @group
+			select @group.First();
 	}
 
 	public void HandleCreateLevelUpManager(LevelUpManager manager)
@@ -843,7 +852,7 @@ public class CareerPathVM : SelectionGroupEntityVM, ILevelUpManagerUIHandler, IS
 			TooltipBaseTemplate tooltipBaseTemplate = templates.LastOrDefault((TooltipBaseTemplate t) => t != null);
 			if (tooltipBaseTemplate != null)
 			{
-				SelectedItemInfoSectionVM.SetTemplate(tooltipBaseTemplate);
+				SetSelectedItemTemplate(tooltipBaseTemplate);
 			}
 		}
 		else
@@ -855,7 +864,17 @@ public class CareerPathVM : SelectionGroupEntityVM, ILevelUpManagerUIHandler, IS
 	private void UpdateCareerTooltip()
 	{
 		UpdateTabSectionTooltip(IsInLevelupProcess ? CareerProgressionTooltip : CareerTooltip);
-		SelectedItemInfoSectionVM.SetTemplate((!IsInLevelupProcess) ? CareerProgressionTooltip : CareerProgressionDesc);
+		SetSelectedItemTemplate((!IsInLevelupProcess) ? CareerProgressionTooltip : CareerProgressionDesc);
+	}
+
+	private void SetSelectedItemTemplate(TooltipBaseTemplate template)
+	{
+		SelectedItemInfoSectionVM.SetTemplate(template);
+		if (template != m_ShownPetKeystoneTooltip)
+		{
+			m_ShownPetKeystoneTooltip?.DisposePet();
+			m_ShownPetKeystoneTooltip = template as TooltipTemplatePetKeystone;
+		}
 	}
 
 	public void SwitchDescriptionShowed(bool? state = null)

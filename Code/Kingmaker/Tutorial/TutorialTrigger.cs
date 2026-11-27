@@ -53,7 +53,7 @@ public abstract class TutorialTrigger : EntityFactComponentDelegate<TutorialSyst
 		setupContext?.Invoke(tutorialContext);
 		if (base.Owner.OnTryToTrigger(Fact, tutorialContext) && (Fact.Blueprint.VisibilitySetting != UISettingsEntityBase.UISettingsPlatform.Console || IsConsole) && (Fact.Blueprint.VisibilitySetting != UISettingsEntityBase.UISettingsPlatform.PC || !IsConsole))
 		{
-			base.Owner.Trigger(Fact.Blueprint, this);
+			base.Owner.Trigger(Fact.Blueprint.GetTutorial() ?? Fact.Blueprint, this);
 		}
 	}
 

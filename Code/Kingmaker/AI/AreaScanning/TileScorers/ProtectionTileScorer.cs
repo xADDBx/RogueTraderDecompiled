@@ -39,11 +39,12 @@ public class ProtectionTileScorer : TileScorer
 	protected override Score CalculateThreatsScore(DecisionContext context, CustomGridNodeBase node)
 	{
 		AiBrainHelper.ThreatsInfo threatsInfo = context.FindThreats(context.Unit, node);
-		context.UnitMoveVariants.cells.TryGetValue(node, out var value);
+		WarhammerPathAiCell value = default(WarhammerPathAiCell);
+		context.UnitMoveVariants.cells?.TryGetValue(node, out value);
 		int num = value.ProvokedAttacks;
 		int num2 = threatsInfo.aes.Count + value.EnteredAoE + value.StepsInsideDamagingAoE;
 		int count = threatsInfo.aooUnits.Count;
-		AbilityData abilityData = context.ConsideringAbility ?? context.Ability;
+		AbilityData abilityData = GetAbilityInfo(context)?.ability;
 		if (abilityData != null && abilityData.UsingInThreateningArea == BlueprintAbility.UsingInThreateningAreaType.WillCauseAOO)
 		{
 			num += count;

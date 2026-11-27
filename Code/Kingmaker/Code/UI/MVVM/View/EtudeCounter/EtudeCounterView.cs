@@ -24,6 +24,13 @@ public class EtudeCounterView : ViewBase<EtudeCounterVM>
 	[SerializeField]
 	private TextMeshProUGUI m_LabelRed;
 
+	[FormerlySerializedAs("m_AdditionalLabel")]
+	[SerializeField]
+	private TextMeshProUGUI m_AdditionalLabelGreen;
+
+	[SerializeField]
+	private TextMeshProUGUI m_AdditionalLabelRed;
+
 	[SerializeField]
 	private CanvasGroup m_CounterContainer;
 
@@ -71,6 +78,21 @@ public class EtudeCounterView : ViewBase<EtudeCounterVM>
 		{
 			m_Label.text = text;
 			m_LabelRed.text = text;
+		}));
+		AddDisposable(base.ViewModel.AdditionalLabel.Subscribe(delegate(string text)
+		{
+			if (m_AdditionalLabelGreen != null)
+			{
+				m_AdditionalLabelGreen.text = text;
+			}
+			if (m_AdditionalLabelRed != null)
+			{
+				m_AdditionalLabelRed.text = text;
+			}
+		}));
+		AddDisposable(base.ViewModel.ShowAdditionalLabel.CombineLatest(base.ViewModel.IsSystemFailEnabled, (bool show, bool fail) => (show: show, fail: fail)).Subscribe(delegate((bool show, bool fail) state)
+		{
+			SetAdditionalLabelState(state.show, state.fail);
 		}));
 		AddDisposable(base.ViewModel.Counter.Subscribe(delegate(string text)
 		{
@@ -158,6 +180,18 @@ public class EtudeCounterView : ViewBase<EtudeCounterVM>
 		m_Label.gameObject.SetActive(isGreen);
 		m_RedBackground.SetActive(!isGreen);
 		m_LabelRed.gameObject.SetActive(!isGreen);
+	}
+
+	private void SetAdditionalLabelState(bool show, bool isRed)
+	{
+		if (m_AdditionalLabelGreen != null)
+		{
+			m_AdditionalLabelGreen.gameObject.SetActive(show && !isRed);
+		}
+		if (m_AdditionalLabelRed != null)
+		{
+			m_AdditionalLabelRed.gameObject.SetActive(show && isRed);
+		}
 	}
 
 	protected virtual void OnShow()

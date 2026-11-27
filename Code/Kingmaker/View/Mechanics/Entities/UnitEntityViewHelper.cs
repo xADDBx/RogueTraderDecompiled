@@ -1,5 +1,6 @@
 using JetBrains.Annotations;
 using Kingmaker.Code.Enums.Helper;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.CharactersRigidbody;
 using UnityEngine;
@@ -24,6 +25,12 @@ public static class UnitEntityViewHelper
 		{
 			return SizePathfindingHelper.FromMechanicsToViewPosition(view.EntityData, mechanicsPosition);
 		}
-		return view.GetViewPositionOnGround(mechanicsPosition);
+		Vector3 viewPositionOnGround = view.GetViewPositionOnGround(mechanicsPosition);
+		UnitPartJump unitPartJump = view.EntityData?.GetOptional<UnitPartJump>();
+		if (unitPartJump != null && unitPartJump.TryGetMinFlightHeight(out var minHeight))
+		{
+			viewPositionOnGround.y = Mathf.Max(viewPositionOnGround.y, minHeight + view.EntityData.FlyHeight);
+		}
+		return viewPositionOnGround;
 	}
 }

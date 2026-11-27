@@ -30,7 +30,11 @@ public class TurnTimerVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 
 	public readonly BoolReactiveProperty IsFiveSecsLeft = new BoolReactiveProperty();
 
+	public readonly ReactiveCommand<int> SecondChanged = new ReactiveCommand<int>();
+
 	private readonly Dictionary<string, TimerShowCounterUIStruct> m_Timers = new Dictionary<string, TimerShowCounterUIStruct>();
+
+	private int m_LastSeconds = -1;
 
 	public TurnTimerVM()
 	{
@@ -48,6 +52,7 @@ public class TurnTimerVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 		{
 			IsFiveSecsLeft.Value = false;
 			IsShowing.Value = false;
+			m_LastSeconds = -1;
 			return;
 		}
 		TimerShowCounterUIStruct timerShowCounterUIStruct = m_Timers.Values.Last();
@@ -61,6 +66,11 @@ public class TurnTimerVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 		Progress.Value = (float)((double)timeLeft / num);
 		ProgressChanged.Execute();
 		IsShowing.Value = true;
+		if (num2 != m_LastSeconds)
+		{
+			m_LastSeconds = num2;
+			SecondChanged.Execute(num2);
+		}
 	}
 
 	public void ShowTimerCounter(TimerShowCounterUIStruct counterUIStruct)
@@ -93,5 +103,6 @@ public class TurnTimerVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 		m_Timers.Clear();
 		IsShowing.Value = false;
 		IsFiveSecsLeft.Value = false;
+		m_LastSeconds = -1;
 	}
 }

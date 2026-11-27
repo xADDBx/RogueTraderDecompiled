@@ -11,10 +11,13 @@ using Kingmaker.Blueprints.Items.Ecnchantments;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Cheats;
+using Kingmaker.Controllers.TurnBased;
+using Kingmaker.Designers;
 using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Enums;
@@ -47,6 +50,7 @@ using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.GuidUtility;
 using Kingmaker.Utility.StatefulRandom;
+using Kingmaker.Utility.UnityExtensions;
 using Kingmaker.View;
 using Kingmaker.View.Covers;
 using Kingmaker.Visual.CharacterSystem;
@@ -77,6 +81,10 @@ public static class UnitHelper
 	}
 
 	public class UnitBeingDestroyed : ContextFlag<UnitBeingDestroyed>
+	{
+	}
+
+	public class SuppressedUnitReplacement : ContextFlag<SuppressedUnitReplacement>
 	{
 	}
 
@@ -234,9 +242,9 @@ public static class UnitHelper
 
 	private static BaseUnitEntity CopyInternal(BaseUnitEntity unit, bool createView, bool preview, bool copyItems, bool forceEnableBuffs = false)
 	{
-		BaseUnitEntity baseUnitEntity;
 		using (ContextData<DisableStatefulRandomContext>.RequestIf(preview))
 		{
+			BaseUnitEntity baseUnitEntity;
 			using (ContextData<PreviewUnit>.RequestIf(preview))
 			{
 				using (ContextData<DoNotCreateItems>.Request())
@@ -247,30 +255,30 @@ public static class UnitHelper
 					}
 				}
 			}
+			baseUnitEntity.CopyOf = unit;
+			baseUnitEntity.Unsubscribe();
+			baseUnitEntity.Description.SetName(unit.Description.CustomName);
+			baseUnitEntity.UISettings.SetPortrait(unit.Portrait);
+			baseUnitEntity.ViewSettings.SetDoll(unit.ViewSettings.Doll);
+			baseUnitEntity.Inventory.EnsureOwn();
+			if (preview && !forceEnableBuffs)
+			{
+				baseUnitEntity.Facts.EnsureFactProcessor<BuffCollection>().SetupPreview(baseUnitEntity);
+			}
+			baseUnitEntity.Progression.CopyFrom(unit.Progression);
+			CopyFacts(unit, baseUnitEntity);
+			if (copyItems)
+			{
+				CopyItems(unit, baseUnitEntity);
+			}
+			if (createView)
+			{
+				UnitEntityView view = baseUnitEntity.CreateView();
+				baseUnitEntity.AttachView(view);
+			}
+			baseUnitEntity.Subscribe();
+			return baseUnitEntity;
 		}
-		baseUnitEntity.CopyOf = unit;
-		baseUnitEntity.Unsubscribe();
-		baseUnitEntity.Description.SetName(unit.Description.CustomName);
-		baseUnitEntity.UISettings.SetPortrait(unit.Portrait);
-		baseUnitEntity.ViewSettings.SetDoll(unit.ViewSettings.Doll);
-		baseUnitEntity.Inventory.EnsureOwn();
-		if (preview && !forceEnableBuffs)
-		{
-			baseUnitEntity.Facts.EnsureFactProcessor<BuffCollection>().SetupPreview(baseUnitEntity);
-		}
-		baseUnitEntity.Progression.CopyFrom(unit.Progression);
-		CopyFacts(unit, baseUnitEntity);
-		if (copyItems)
-		{
-			CopyItems(unit, baseUnitEntity);
-		}
-		if (createView)
-		{
-			UnitEntityView view = baseUnitEntity.CreateView();
-			baseUnitEntity.AttachView(view);
-		}
-		baseUnitEntity.Subscribe();
-		return baseUnitEntity;
 	}
 
 	private static void CopyFacts(BaseUnitEntity original, BaseUnitEntity target)
@@ -730,7 +738,7 @@ public static class UnitHelper
 				if (customGridNodeBase != null)
 				{
 					item.Movable.ForceHasMotion = true;
-					item.Position = customGridNodeBase.Vector3Position;
+					item.Position = customGridNodeBase.GetStandPosition(item);
 				}
 			}
 			catch (Exception exception)
@@ -762,7 +770,7 @@ public static class UnitHelper
 			if (customGridNodeBase != null)
 			{
 				unit.Movable.ForceHasMotion = true;
-				unit.Position = customGridNodeBase.Vector3Position;
+				unit.Position = customGridNodeBase.GetStandPosition(unit);
 			}
 		}
 		catch (Exception exception)
@@ -804,7 +812,7 @@ public static class UnitHelper
 		bool result = true;
 		foreach (CustomGridNodeBase item in nodes)
 		{
-			if (item == null || !item.Walkable || WarhammerBlockManager.Instance.NodeContainsAnyExcept(item, maybeMovementAgent.Blocker) || !IsNodeConnected(item, nodes))
+			if (((item == null || !item.Walkable) && !unit.CanEnterUnwalkableNode(item)) || WarhammerBlockManager.Instance.NodeContainsAnyExcept((GraphNode)item, maybeMovementAgent.Blocker) || !IsNodeConnected(item, in nodes, unit))
 			{
 				result = false;
 				break;
@@ -813,7 +821,7 @@ public static class UnitHelper
 		return result;
 	}
 
-	public static bool IsNodeConnected(CustomGridNodeBase node, IEnumerable<CustomGridNodeBase> nodes)
+	public static bool IsNodeConnected(CustomGridNodeBase node, in NodeList nodes, [CanBeNull] MechanicEntity unit = null)
 	{
 		if (!(node.Graph is CustomGridGraph customGridGraph))
 		{
@@ -826,7 +834,7 @@ public static class UnitHelper
 				if (i != node.XCoordinateInGrid || j != node.ZCoordinateInGrid)
 				{
 					CustomGridNodeBase node2 = customGridGraph.GetNode(i, j);
-					if (nodes.Contains(node2) && !node.ContainsConnection(node2))
+					if (node2 != null && nodes.Contains(node2) && !node.ContainsConnection(node2) && !node.IsConnectionPassableOnDestructibleCover(node2, unit))
 					{
 						return false;
 					}
@@ -839,7 +847,8 @@ public static class UnitHelper
 	[CanBeNull]
 	public static CustomGridNodeBase FindPositionForUnit(MechanicEntity unit, float? orientation = null)
 	{
-		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)(GraphNode)unit.CurrentNode;
+		CustomGridNodeBase coverNode;
+		CustomGridNodeBase customGridNodeBase = (DestructibleCoverPassabilityUtils.TryGetWalkableCoverNodeFor(unit, unit.Position, out coverNode) ? coverNode : ((CustomGridNodeBase)(GraphNode)unit.CurrentNode));
 		if (customGridNodeBase == null)
 		{
 			PFLog.Default.ErrorWithReport($"UnitHelper.FindPositionForUnit: can't find origin node for {unit}");
@@ -869,90 +878,136 @@ public static class UnitHelper
 		return customGridNodeBase;
 	}
 
-	public static UnitMoveToProperParams TryCreateMoveCommandTB(this BaseUnitEntity unit, MoveCommandSettings settings, bool showMovePrediction)
-	{
-		MoveCommandStatus status;
-		return unit.TryCreateMoveCommandTB(settings, showMovePrediction, out status);
-	}
-
-	public static UnitMoveToProperParams TryCreateMoveCommandTB(this BaseUnitEntity unit, MoveCommandSettings settings, bool showMovePrediction, out MoveCommandStatus status)
+	public static UnitMoveToProperParams TryCreateMoveCommandTB(this BaseUnitEntity unit, MoveCommandSettings settings, bool showMovePrediction, Action<MoveCommandStatus> statusCallback = null)
 	{
 		if (unit is StarshipEntity starship)
 		{
 			if (UINetUtility.IsControlMainCharacter())
 			{
-				return TryCreateMoveCommandTBShip(starship, settings, showMovePrediction, out status);
+				MoveCommandStatus status;
+				UnitMoveToProperParams result = TryCreateMoveCommandTBShip(starship, settings, showMovePrediction, out status);
+				statusCallback?.Invoke(status);
+				return result;
 			}
-			status = MoveCommandStatus.NoForcedPath;
+			statusCallback?.Invoke(MoveCommandStatus.NoForcedPath);
 			return null;
 		}
-		return TryCreateMoveCommandTBUnit(unit, settings, showMovePrediction, out status);
+		return TryCreateMoveCommandTBUnit(unit, settings, showMovePrediction, statusCallback);
 	}
 
-	private static UnitMoveToProperParams TryCreateMoveCommandTBUnit(BaseUnitEntity unit, MoveCommandSettings settings, bool showMovePrediction, out MoveCommandStatus status)
+	private static UnitMoveToProperParams TryCreateMoveCommandTBUnit(BaseUnitEntity unit, MoveCommandSettings settings, bool showMovePrediction, Action<MoveCommandStatus> statusCallback)
 	{
 		if (!unit.CanMove)
 		{
-			status = MoveCommandStatus.CannotMove;
+			statusCallback?.Invoke(MoveCommandStatus.CannotMove);
 			return null;
 		}
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(unit.View.MovementAgent, settings.Destination, limitRangeByActionPoints: false);
-		using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, unit))
+		Dictionary<GraphNode, WarhammerPathPlayerCell> currentUnitMovableArea = Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea;
+		CustomGridNodeBase nearestNodeXZUnwalkable = settings.Destination.GetNearestNodeXZUnwalkable();
+		if (nearestNodeXZUnwalkable != null && currentUnitMovableArea != null && currentUnitMovableArea.ContainsKey(nearestNodeXZUnwalkable))
 		{
-			NodeList nodes = GridAreaHelper.GetNodes(settings.Destination, unit.SizeRect);
-			if (!nodes.Contains(warhammerPathPlayer.CalculatedPath[^1].Node))
+			MoveCommandStatus status;
+			UnitMoveToProperParams result = TryCreateMoveCommandFromMovableArea(unit, settings, nearestNodeXZUnwalkable, showMovePrediction, out status);
+			Action<MoveCommandStatus> action = statusCallback;
+			if (action != null)
 			{
-				status = MoveCommandStatus.DestinationUnreachable;
-				return null;
+				action(status);
+				return result;
 			}
-			object obj;
-			if (unit != null)
+			return result;
+		}
+		TurnBasedPathfindingService.Instance.FindPathTB_Delayed(unit.View.MovementAgent, settings.Destination, limitRangeByActionPoints: false, delegate(WarhammerPathPlayer path)
+		{
+			InvokeBadStatusOnPathCalculated(unit, settings, path, statusCallback);
+		});
+		return null;
+	}
+
+	private static UnitMoveToProperParams TryCreateMoveCommandFromMovableArea(BaseUnitEntity unit, MoveCommandSettings settings, CustomGridNodeBase positionNode, bool showMovePrediction, out MoveCommandStatus status)
+	{
+		ForcedPath forcedPath;
+		using (ProfileScope.New("TryCreateMoveCommandTBUnit.ConstructPathTo"))
+		{
+			forcedPath = WarhammerPathHelper.ConstructPathTo(positionNode, Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea);
+		}
+		RuleCalculateMovementCost ruleCalculateMovementCost = Rulebook.Trigger(new RuleCalculateMovementCost(unit, forcedPath));
+		int num = ruleCalculateMovementCost?.ResultPointCount ?? 0;
+		if (num < forcedPath.path.Count)
+		{
+			status = MoveCommandStatus.NotEnoughMovementPoints;
+			return null;
+		}
+		num = TrimPathByBlockers(unit, forcedPath, num);
+		if (num < 2)
+		{
+			status = MoveCommandStatus.NotEnoughPathPoints;
+			return null;
+		}
+		IEnumerable<GraphNode> enumerable = forcedPath.path;
+		if (num != ruleCalculateMovementCost.ResultPointCount)
+		{
+			enumerable = enumerable.Take(num);
+		}
+		ForcedPath forcedPath2 = ForcedPath.Construct(enumerable);
+		if (IsSamePath(unit, forcedPath2))
+		{
+			status = MoveCommandStatus.SamePath;
+			return null;
+		}
+		status = MoveCommandStatus.NewCommandCreated;
+		float[] costPerEveryCell = ruleCalculateMovementCost.ResultAPCostPerPoint ?? Array.Empty<float>();
+		UnitMoveToProperParams unitMoveToProperParams = CreateMoveCommandUnit(unit, settings, costPerEveryCell, forcedPath2);
+		if (showMovePrediction)
+		{
+			DrawMovePrediction(unit, forcedPath2, costPerEveryCell, unitMoveToProperParams);
+		}
+		return unitMoveToProperParams;
+	}
+
+	private static void InvokeBadStatusOnPathCalculated(BaseUnitEntity unit, MoveCommandSettings settings, WarhammerPathPlayer path, Action<MoveCommandStatus> statusCallback)
+	{
+		if (path == null)
+		{
+			statusCallback?.Invoke(MoveCommandStatus.DestinationUnreachable);
+			return;
+		}
+		using (PathDisposable<WarhammerPathPlayer>.Get(path, unit))
+		{
+			if (!GridAreaHelper.GetNodes(settings.Destination, unit.SizeRect).Contains(path.CalculatedPath[^1].Node))
 			{
-				obj = Rulebook.Trigger(new RuleCalculateMovementCost(unit, warhammerPathPlayer));
+				statusCallback?.Invoke(MoveCommandStatus.DestinationUnreachable);
 			}
 			else
 			{
-				obj = null;
+				statusCallback?.Invoke(MoveCommandStatus.NotEnoughMovementPoints);
 			}
-			RuleCalculateMovementCost ruleCalculateMovementCost = (RuleCalculateMovementCost)obj;
-			int num = ruleCalculateMovementCost?.ResultPointCount ?? 0;
-			if (num < warhammerPathPlayer.path.Count)
-			{
-				status = MoveCommandStatus.NotEnoughMovementPoints;
-				return null;
-			}
-			while (num > 0)
-			{
-				nodes = GridAreaHelper.GetNodes(warhammerPathPlayer.path[num - 1], unit.SizeRect);
-				if (!WarhammerBlockManager.Instance.NodeContainsAnyExcept(nodes, unit.View.MovementAgent.Blocker))
-				{
-					break;
-				}
-				num--;
-			}
-			if (num < 2)
-			{
-				status = MoveCommandStatus.NotEnoughPathPoints;
-				return null;
-			}
-			ForcedPath forcedPath = ForcedPath.Construct(warhammerPathPlayer.path.Take(num));
-			Path path = UnitPathManager.Instance.GetPath(unit);
-			if (path != null && path.vectorPath.SequenceEqual(forcedPath.vectorPath))
-			{
-				forcedPath.Claim(unit);
-				forcedPath.Release(unit);
-				status = MoveCommandStatus.SamePath;
-				return null;
-			}
-			status = MoveCommandStatus.NewCommandCreated;
-			float[] costPerEveryCell = ruleCalculateMovementCost?.ResultAPCostPerPoint ?? Array.Empty<float>();
-			UnitMoveToProperParams unitMoveToProperParams = CreateMoveCommandUnit(unit, settings, costPerEveryCell, forcedPath);
-			if (showMovePrediction)
-			{
-				DrawMovePrediction(unit, forcedPath, costPerEveryCell, unitMoveToProperParams);
-			}
-			return unitMoveToProperParams;
 		}
+	}
+
+	private static int TrimPathByBlockers(BaseUnitEntity unit, Path path, int pointsToTake)
+	{
+		while (pointsToTake > 0)
+		{
+			NodeList nodes = GridAreaHelper.GetNodes(path.path[pointsToTake - 1], unit.SizeRect);
+			if (!WarhammerBlockManager.Instance.NodeContainsAnyExcept(in nodes, unit.View.MovementAgent.Blocker))
+			{
+				break;
+			}
+			pointsToTake--;
+		}
+		return pointsToTake;
+	}
+
+	private static bool IsSamePath(BaseUnitEntity unit, ForcedPath forcedPath)
+	{
+		Path path = UnitPathManager.Instance.GetPath(unit);
+		if (path != null && path.vectorPath.SequenceEqual(forcedPath.vectorPath))
+		{
+			forcedPath.Claim(unit);
+			forcedPath.Release(unit);
+			return true;
+		}
+		return false;
 	}
 
 	public static void DrawMovePrediction([NotNull] BaseUnitEntity unit, [NotNull] Path forcedPath, [CanBeNull] float[] costPerEveryCell, [CanBeNull] UnitCommandParams unitCommandParams = null)
@@ -1072,10 +1127,6 @@ public static class UnitHelper
 
 	private static UnitMoveToProperParams CreateMoveCommandShip(MoveCommandSettings settings, int straightDistance, int diagonalsCount, int length, ForcedPath forcedPath)
 	{
-		if (Game.Instance.StarshipPathController.IsCurrentShipInDeadEnd)
-		{
-			length = BlueprintRoot.Instance.DeadEndTurnCost;
-		}
 		UnitMoveToProperParams unitMoveToProperParams = new UnitMoveToProperParams(forcedPath, straightDistance, diagonalsCount, length)
 		{
 			IsSynchronized = true
@@ -1155,7 +1206,106 @@ public static class UnitHelper
 		return WalkSpeedType.Walk;
 	}
 
-	[Cheat(Name = "respec", Description = "Respec selected unit", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static BaseUnitEntity ReplaceUnit([NotNull] BaseUnitEntity original, in UnitReplacementSettings settings)
+	{
+		using (ContextData<SuppressedUnitReplacement>.RequestIf(settings.SuppressCombatTriggers))
+		{
+			string uniqueId = Uuid.Instance.CreateString();
+			UnitEntity target = Entity.Initialize(new UnitEntity(uniqueId, original.IsInGame, settings.TargetUnit));
+			target.Position = original.Position;
+			target.SetOrientation(original.Orientation);
+			target.AttachView(target.CreateView());
+			target.View.transform.position = original.View.transform.position;
+			target.View.transform.rotation = original.View.transform.rotation;
+			bool isInCombat = original.IsInCombat;
+			original.GetOrCreate<PartReplaceUnitTransition>().Setup(original, target, settings.SuppressCombatTriggers, isInCombat);
+			target.GetOrCreate<PartReplaceUnitTransition>().Setup(original, target, settings.SuppressCombatTriggers, isInCombat);
+			Game.Instance.EntitySpawner.SpawnEntity(target, original.HoldingState);
+			original.MovementAgent.Blocker.Unblock();
+			if (original.SpawnFromPsychicPhenomena)
+			{
+				target.MarkSpawnFromPsychicPhenomena();
+			}
+			if (isInCombat)
+			{
+				target.CombatState.JoinCombat();
+				if (!settings.RerollInitiative)
+				{
+					target.Initiative.CopyFrom(original.Initiative);
+				}
+			}
+			if (!settings.DoNotShareSummonPools)
+			{
+				Game.Instance.SummonPools.GetPoolsForUnit(original).ForEach(delegate(BlueprintSummonPool i)
+				{
+					Game.Instance.SummonPools.Register(i, target);
+				});
+			}
+			if (!settings.DoNotShareFaction)
+			{
+				target.Faction.Set(original.Faction.Blueprint);
+			}
+			if (!settings.DoNotShareCombatGroup)
+			{
+				target.CombatGroup.Id = settings.CombatGroupId ?? original.CombatGroup.Id;
+			}
+			original.GetMultiInitiative()?.DisposePlaceholders();
+			switch (settings.Policy)
+			{
+			case UnitReplacementPolicy.KillBrutally:
+				GameHelper.KillUnit(original, original, 1, UnitDismemberType.InPower);
+				StartVisualTransition(settings.VisualSettings, original, target);
+				break;
+			case UnitReplacementPolicy.Replace:
+				StartVisualTransition(settings.VisualSettings, original, target);
+				original.DetachView();
+				Game.Instance.EntityDestroyer.Destroy(original);
+				break;
+			default:
+				throw new ArgumentOutOfRangeException();
+			}
+			if (settings.SnapToNearestLegalCell)
+			{
+				MoveToNearestLegalCell(target);
+			}
+			target.MovementAgent.Blocker.BlockAtCurrentPosition();
+			try
+			{
+				target.GetOptional<UnitPartRestrictedToArea>()?.ReturnToZoneIfOutside();
+			}
+			catch (Exception exception)
+			{
+				PFLog.Default.ExceptionWithReport(exception, null);
+			}
+			return target;
+		}
+	}
+
+	private static void MoveToNearestLegalCell([NotNull] BaseUnitEntity target)
+	{
+		target.MovementAgent.Blocker.Unblock();
+		try
+		{
+			CustomGridNodeBase customGridNodeBase = FindPositionForUnit(target);
+			if (customGridNodeBase != null && customGridNodeBase != target.CurrentNode.node)
+			{
+				target.Movable.ForceHasMotion = true;
+				target.Position = customGridNodeBase.GetStandPosition(target);
+			}
+		}
+		catch (Exception exception)
+		{
+			PFLog.Default.ExceptionWithReport(exception, null);
+		}
+	}
+
+	private static void StartVisualTransition([CanBeNull] Polymorph.VisualTransitionSettings visualSettings, BaseUnitEntity original, BaseUnitEntity target)
+	{
+		IEnumerator routine = Polymorph.Transition(visualSettings, original.View, target.View);
+		MonoSingleton<CoroutineRunner>.Instance.StartCoroutine(routine);
+	}
+
+	[Cheat(Name = "respec", Description = "Respec selected unit", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Progression")]
 	[UsedImplicitly]
 	public static void CheatRespecUnit()
 	{

@@ -4,6 +4,7 @@ using Kingmaker.Code.UI.MVVM.View.Surface.InputLayers;
 using Kingmaker.Code.UI.MVVM.VM.ActionBar;
 using Kingmaker.Code.UI.MVVM.VM.ActionBar.Surface;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
+using Kingmaker.Code.View.UI;
 using Kingmaker.Networking;
 using Kingmaker.Networking.NetGameFsm;
 using Kingmaker.PubSubSystem;
@@ -49,7 +50,13 @@ public class SurfaceActionBarPartQuickAccessConsoleView : ViewBase<SurfaceAction
 	private SurfaceActionBarPartAbilitiesConsoleView m_AbilitiesConsoleView;
 
 	[SerializeField]
+	private SurfaceActionBarReloadGrenadesConsoleView m_ReloadGrenadesConsoleView;
+
+	[SerializeField]
 	private RectTransform m_EmptyMoveSlot;
+
+	[SerializeField]
+	private BlinkWidget m_NoGrenadesBlink;
 
 	[Header("Hints")]
 	[SerializeField]
@@ -114,6 +121,15 @@ public class SurfaceActionBarPartQuickAccessConsoleView : ViewBase<SurfaceAction
 			m_VerticalCarousel.SetSlots(base.ViewModel.Consumables.Slots);
 		}));
 		AddDisposable(base.ViewModel.QuickAccessSlot.Subscribe(OnQuickAccessSlotChanged));
+		AddDisposable(base.ViewModel.Consumables.IsGrenadeReloadExpanded.Subscribe(SwitchGrenadeReloadWindow));
+		AddDisposable(UniRxExtensionMethods.Subscribe(base.ViewModel.Consumables.ReloadGrenades.CloseRequested, delegate
+		{
+			base.ViewModel.Consumables.IsGrenadeReloadExpanded.Value = false;
+		}));
+		AddDisposable(ObservableExtensions.Subscribe(base.ViewModel.Consumables.NoGrenadesAlert, delegate
+		{
+			m_NoGrenadesBlink.Or(null)?.Blink();
+		}));
 		CreateInput();
 		AddDisposable(m_IsActive.Subscribe(Activate));
 		AddDisposable(m_IsActive.CombineLatest(m_HasSlot, (bool isActive, bool hasSlot) => new { isActive, hasSlot }).Subscribe(value =>
@@ -125,9 +141,29 @@ public class SurfaceActionBarPartQuickAccessConsoleView : ViewBase<SurfaceAction
 
 	protected override void DestroyViewImplementation()
 	{
+		m_ReloadGrenadesConsoleView.Or(null)?.Unbind();
 		m_InputLayer = null;
 		m_CanActivateSubscription?.Dispose();
 		m_Disposable?.Dispose();
+	}
+
+	private void SwitchGrenadeReloadWindow(bool expanded)
+	{
+		if (!(m_ReloadGrenadesConsoleView == null))
+		{
+			if (expanded)
+			{
+				m_HorizontalCarousel.IsActive.Value = false;
+				m_VerticalCarousel.IsActive.Value = false;
+				m_ReloadGrenadesConsoleView.Bind(base.ViewModel.Consumables.ReloadGrenades);
+				UISounds.Instance.Sounds.ActionBar.WeaponListOpen.Play();
+			}
+			else
+			{
+				m_ReloadGrenadesConsoleView.Unbind();
+				UISounds.Instance.Sounds.ActionBar.WeaponListClose.Play();
+			}
+		}
 	}
 
 	private void CreateInput()
@@ -146,7 +182,7 @@ public class SurfaceActionBarPartQuickAccessConsoleView : ViewBase<SurfaceAction
 		AddDisposable(m_InfoHint.Bind(m_InputLayer.AddButton(ToggleTooltip, 19, m_HasSlot, InputActionEventType.ButtonJustReleased)));
 		AddDisposable(m_InputLayer.AddButton(OnDeclineClicked, 9));
 		AddDisposable(m_ConfirmHint.Bind(m_InputLayer.AddButton(OnConfirmClicked, 8, m_CanActivate)));
-		AddDisposable(m_InputLayer.AddButton(CheckPingCoop, 8, m_CanActivate.Not().ToReactiveProperty()));
+		AddDisposable(m_InputLayer.AddButton(OnUnavailableConfirmClicked, 8, m_CanActivate.Not().ToReactiveProperty()));
 		AddDisposable(m_AbilitiesHint.Bind(m_InputLayer.AddButton(OnAbilitiesActivate, 11)));
 		m_WeaponsConsoleView.AddInput(m_InputLayer);
 	}
@@ -274,24 +310,33 @@ public class SurfaceActionBarPartQuickAccessConsoleView : ViewBase<SurfaceAction
 		base.ViewModel.QuickAccessSlot.Value.OnMainClick();
 	}
 
-	private void CheckPingCoop(InputActionEventData data)
+	private void OnUnavailableConfirmClicked(InputActionEventData data)
 	{
 		if (m_CanActivate.Value)
 		{
 			return;
 		}
 		ActionBarSlotVM slot = base.ViewModel.QuickAccessSlot.Value;
-		if (PhotonManager.NetGame.CurrentState != NetGame.State.Playing || slot.MechanicActionBarSlot.Unit.IsMyNetRole())
+		MechanicActionBarSlot mechanicSlot = slot?.MechanicActionBarSlot;
+		if (mechanicSlot == null)
 		{
 			return;
 		}
-		PhotonManager.Ping.PressPing(delegate
+		if (PhotonManager.NetGame.CurrentState == NetGame.State.Playing && !mechanicSlot.Unit.IsMyNetRole())
 		{
-			if (!string.IsNullOrWhiteSpace(slot.MechanicActionBarSlot.KeyName))
+			PhotonManager.Ping.PressPing(delegate
 			{
-				PhotonManager.Ping.PingActionBarAbility(slot.MechanicActionBarSlot.KeyName, slot.MechanicActionBarSlot.Unit, slot.Index, slot.WeaponSlotType);
-			}
-		});
+				if (!string.IsNullOrWhiteSpace(mechanicSlot.KeyName))
+				{
+					PhotonManager.Ping.PingActionBarAbility(mechanicSlot.KeyName, mechanicSlot.Unit, slot.Index, slot.WeaponSlotType);
+				}
+			});
+		}
+		else
+		{
+			mechanicSlot.PlaySound();
+			mechanicSlot.TryShowWarning(Game.Instance.VirtualPositionController.GetDesiredPosition(mechanicSlot.Unit));
+		}
 	}
 
 	private void OnDeclineClicked(InputActionEventData data)

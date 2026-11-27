@@ -102,20 +102,24 @@ public static class LinksHelper
 		{
 			return null;
 		}
-		ModifiableValue stat2 = unit.Stats.GetStat(statType.Value);
-		if (!(stat2 is ModifiableValueSavingThrow savingThrow))
+		ModifiableValue statRaw = unit.Stats.GetStatRaw(statType.Value, canBeNull: true);
+		if (statRaw != null)
 		{
-			if (!(stat2 is ModifiableValueSkill skill))
+			if (!(statRaw is ModifiableValueSavingThrow savingThrow))
 			{
-				if (stat2 is ModifiableValueAttributeStat attribute)
+				if (!(statRaw is ModifiableValueSkill skill))
 				{
-					return new StatTooltipData(attribute);
+					if (statRaw is ModifiableValueAttributeStat attribute)
+					{
+						return new StatTooltipData(attribute);
+					}
+					return new StatTooltipData(statRaw);
 				}
-				return new StatTooltipData(stat2);
+				return new StatTooltipData(skill);
 			}
-			return new StatTooltipData(skill);
+			return new StatTooltipData(savingThrow);
 		}
-		return new StatTooltipData(savingThrow);
+		return new StatTooltipData(statType.Value);
 	}
 
 	public static string GetUIPropertySettingsReferenceLink(string linkKey, BlueprintUnitFact blueprint)

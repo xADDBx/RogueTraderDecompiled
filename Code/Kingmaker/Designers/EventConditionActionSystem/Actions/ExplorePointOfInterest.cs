@@ -1,12 +1,9 @@
 using System.Collections.Generic;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
-using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Persistence.Versioning;
 using Kingmaker.Globalmap.Blueprints.Exploration;
 using Kingmaker.Globalmap.Interaction;
-using Kingmaker.Globalmap.SystemMap;
-using Kingmaker.Utility.DotNetExtensions;
 
 namespace Kingmaker.Designers.EventConditionActionSystem.Actions;
 
@@ -23,16 +20,7 @@ public class ExplorePointOfInterest : GameAction
 
 	protected override void RunAction()
 	{
-		EntityPool<StarSystemObjectEntity> starSystemObjects = Game.Instance.State.StarSystemObjects;
-		BasePointOfInterest basePointOfInterest = null;
-		foreach (StarSystemObjectEntity item in starSystemObjects)
-		{
-			basePointOfInterest = item.PointOfInterests.FirstOrDefault((BasePointOfInterest poi) => poi.Blueprint == PointOfInterest?.Get());
-			if (basePointOfInterest != null)
-			{
-				break;
-			}
-		}
+		BasePointOfInterest basePointOfInterest = BasePointOfInterest.FindInLoadedState(PointOfInterest?.Get());
 		if (basePointOfInterest != null)
 		{
 			basePointOfInterest.SetInteracted();

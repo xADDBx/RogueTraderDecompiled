@@ -15,6 +15,7 @@ namespace Kingmaker.Designers.Mechanics.Facts;
 
 [AllowedOn(typeof(BlueprintUnitFact))]
 [TypeId("25e8cd92c4864e0eab9af83d27a65b52")]
+[KDB("Триггер изменения завесы, срабатывающий ВО ВРЕМЯ расчёта правила RuleCalculateVeilCount — то есть ДО того, как счётчик завесы обновлён. Геттеры текущего значения завесы внутри экшенов вернут СТАРОЕ значение. Может назначать таргетом экшенов инициатора изменения завесы (AssingVeilChangeInitiatorAsTarget). Если нужно сработать ПОСЛЕ обновления счётчика (с УЖЕ НОВЫМ значением) на носителе фичи — используйте VeilThicknessChangedTrigger.")]
 public class VeilChangeTrigger : UnitFactComponentDelegate, IGlobalRulebookHandler<RuleCalculateVeilCount>, IRulebookHandler<RuleCalculateVeilCount>, ISubscriber, IGlobalRulebookSubscriber, IHashable
 {
 	private class ComponentData : IEntityFactComponentTransientData
@@ -22,14 +23,19 @@ public class VeilChangeTrigger : UnitFactComponentDelegate, IGlobalRulebookHandl
 		public int OldVeil { get; set; }
 	}
 
+	[KDB("Экшены при любом изменении значения завесы (и вверх, и вниз).")]
 	public ActionList ActionsOnVeilChange;
 
+	[KDB("Экшены, когда завеса выросла.")]
 	public ActionList ActionsOnMoreVeil;
 
+	[KDB("Экшены, когда завеса упала.")]
 	public ActionList ActionsOnLessVeil;
 
+	[KDB("Экшены, когда значение завесы не изменилось.")]
 	public ActionList ActionsOnUnchaingedVeil;
 
+	[KDB("Если установлено — таргетом экшенов будет юнит-инициатор изменения завесы, иначе носитель фичи.")]
 	public bool AssingVeilChangeInitiatorAsTarget;
 
 	public void OnEventAboutToTrigger(RuleCalculateVeilCount evt)

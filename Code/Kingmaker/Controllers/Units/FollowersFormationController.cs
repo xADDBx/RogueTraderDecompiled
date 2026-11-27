@@ -7,6 +7,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Formations;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Parts;
@@ -24,6 +25,10 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 	private const float DestinationDiffTolerance = 1f;
 
 	private const int FollowersFormationCapacity = 20;
+
+	private const float MinFollowerStandDistance = 1f;
+
+	private const int FollowerFallbackSearchRadius = 5;
 
 	protected override void TickOnUnit(AbstractUnitEntity unit)
 	{
@@ -211,7 +216,34 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 		Vector2 playerOffset = Game.Instance.BlueprintRoot.Formations.FollowersFormation.PlayerOffset;
 		Vector3 obj = forcePosition ?? GetUnitDestination(leader);
 		Quaternion quaternion = (forceOrientation.HasValue ? GetOrientationQuaternion(forceOrientation.Value) : GetOrientationQuaternion(leader));
-		return obj + quaternion * new Vector3(playerOffset.x, 0f, playerOffset.y);
+		Vector3 vector = obj + quaternion * new Vector3(playerOffset.x, 0f, playerOffset.y);
+		NNInfo nearestNode = ObstacleAnalyzer.GetNearestNode(obj);
+		if (nearestNode.node == null || AreOnSameLevel(nearestNode, vector))
+		{
+			return vector;
+		}
+		return GetLastReachablePointTowards(nearestNode, vector);
+	}
+
+	private static bool AreOnSameLevel(NNInfo leaderInfo, Vector3 point)
+	{
+		float num = (leaderInfo.node.Graph as CustomGridGraph)?.maxClimb ?? GraphParamsMechanicsCache.MaxClimb;
+		if (num <= 0f)
+		{
+			return true;
+		}
+		NNInfo nearestNode = ObstacleAnalyzer.GetNearestNode(point);
+		if (nearestNode.node != null)
+		{
+			return Mathf.Abs(nearestNode.position.y - leaderInfo.position.y) <= num;
+		}
+		return true;
+	}
+
+	private static Vector3 GetLastReachablePointTowards(NNInfo leaderInfo, Vector3 point)
+	{
+		Linecast.LinecastGrid(leaderInfo.node.Graph, leaderInfo.position, point, leaderInfo.node, out var hit, ObstacleAnalyzer.DefaultXZConstraint, ref Linecast.HasConnectionTransition.Instance);
+		return hit.point;
 	}
 
 	private static Quaternion GetOrientationQuaternion(AbstractUnitEntity unit)
@@ -252,8 +284,33 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 		Vector3 vector = follower.GetOptional<UnitPartFollowUnit>().FollowingSettings.GetOffset(0, follower).To3D();
 		Vector3 end = position + leaderOrientation * vector;
 		Linecast.LinecastGrid(nearestNode.node.Graph, position, end, nearestNode.node, out var hit, ObstacleAnalyzer.DefaultXZConstraint, ref Linecast.HasConnectionTransition.Instance);
-		Vector3 position2 = ObstacleAnalyzer.FindClosestPointToStandOn(hit.point, hint: (CustomGridNodeBase)hit.node, corpulence: follower.MovementAgent.Corpulence);
-		FollowerAction value = new FollowerAction(position2, null, type);
+		Vector3 vector2 = ObstacleAnalyzer.FindClosestPointToStandOn(hit.point, hint: (CustomGridNodeBase)hit.node, corpulence: follower.MovementAgent.Corpulence);
+		float num = Mathf.Min(vector.magnitude, 1f);
+		if (GeometryUtils.SqrDistance2D(vector2, position) < num * num)
+		{
+			CustomGridNodeBase customGridNodeBase = FindFreeStandingNodeAround(follower, nearestNode.node as CustomGridNodeBase, 5);
+			if (customGridNodeBase != null)
+			{
+				vector2 = customGridNodeBase.Vector3Position;
+			}
+		}
+		FollowerAction value = new FollowerAction(vector2, null, type);
 		leader.FollowerDesiredActions[follower] = value;
+	}
+
+	private static CustomGridNodeBase FindFreeStandingNodeAround(AbstractUnitEntity follower, CustomGridNodeBase centerNode, int radius)
+	{
+		if (centerNode == null)
+		{
+			return null;
+		}
+		foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(centerNode, follower.SizeRect, radius))
+		{
+			if (follower.CanStandHere(item))
+			{
+				return item;
+			}
+		}
+		return null;
 	}
 }

@@ -90,17 +90,20 @@ public abstract class InventorySlotView : ItemSlotView<ItemSlotVM>
 
 	private void AugmentationCanBeOverdriven(ItemEntity item)
 	{
-		if (item == null)
+		if (!(m_AugmentationCanBeOverdrivenBlock == null))
 		{
-			m_AugmentationCanBeOverdrivenBlock.SetActive(value: false);
-		}
-		if (item != null && item.Blueprint is BlueprintItemAugment blueprintItemAugment)
-		{
-			m_AugmentationCanBeOverdrivenBlock.SetActive(blueprintItemAugment.OverdriveAbility != null);
-		}
-		else
-		{
-			m_AugmentationCanBeOverdrivenBlock.SetActive(value: false);
+			if (item == null)
+			{
+				m_AugmentationCanBeOverdrivenBlock.SetActive(value: false);
+			}
+			if (item != null && item.Blueprint is BlueprintItemAugment blueprintItemAugment)
+			{
+				m_AugmentationCanBeOverdrivenBlock.SetActive(blueprintItemAugment.OverdriveAbility != null);
+			}
+			else
+			{
+				m_AugmentationCanBeOverdrivenBlock.SetActive(value: false);
+			}
 		}
 	}
 

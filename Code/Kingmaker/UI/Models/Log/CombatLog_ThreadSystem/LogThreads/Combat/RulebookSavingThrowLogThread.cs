@@ -51,9 +51,12 @@ public class RulebookSavingThrowLogThread : LogThreadBase, IGameLogRuleHandler<R
 			string value = "<b>" + rule.Reason.Caster.Name + "</b>";
 			yield return new TooltipBrickIconTextValue(UIStrings.Instance.Tooltips.Source, value, 1, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 		}
-		int sufficientValue = Math.Clamp(rule.StatValue + rule.DifficultyClass, 0, 100);
-		int value2 = ((rule.D100.RollHistory.Count > 1) ? rule.D100.RollHistory.LastOrDefault() : ((int)rule.D100));
-		yield return new TooltipBrickChance(s.CheckRoll.Text, sufficientValue, value2, 1, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+		int chance = Math.Clamp(rule.StatValue + rule.DifficultyClass, 0, 100);
+		yield return new TooltipBrickChance(s.CheckRoll.Text, chance, rule.D100.Result, 1, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+		foreach (ITooltipBrick item in LogThreadBase.ShowReroll(rule.D100, chance, rule.IsPassed))
+		{
+			yield return item;
+		}
 		bool alwaysSucceed = rule.AlwaysSucceed;
 		bool alwaysFail = rule.AlwaysFail;
 		if (alwaysSucceed || alwaysFail)
@@ -63,8 +66,8 @@ public class RulebookSavingThrowLogThread : LogThreadBase, IGameLogRuleHandler<R
 		}
 		else
 		{
-			string value3 = rule.StatValue + "%";
-			yield return new TooltipBrickTextValue(GameLogContext.Text, value3, 1);
+			string value2 = rule.StatValue + "%";
+			yield return new TooltipBrickTextValue(GameLogContext.Text, value2, 1);
 			if (rule.DifficultyClass != 0)
 			{
 				yield return new TooltipBrickTextValue(s.BaseModifier.Text, UIUtility.AddSign(rule.DifficultyClass) + "%", 1);

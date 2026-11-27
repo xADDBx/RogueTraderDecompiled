@@ -95,16 +95,21 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 	[ShowIf("IsPsykerAbility")]
 	public PsychicPower PsychicPower;
 
-	[ShowIf("IsPsykerAbility")]
-	[Tooltip("Используется для оверрайда значения выдаваемого от Psychic Power")]
-	public int VeilThicknessPointsToAdd = 1;
-
 	[ShowIf("IsSkillCheckAbilityParams")]
 	public StatType ParamsSkill = StatType.SkillAthletics;
 
 	public int CooldownRounds;
 
 	public bool CanTargetPoint;
+
+	[ShowIf("CanTargetPoint")]
+	[InfoBox("Абилка целится в клетку, но если в ней стоит сущность - она останется целью каста. По умолчанию без галочки каст в точку отбрасывает сущность")]
+	public bool KeepTargetEntityOnPointCast;
+
+	[ShowIf("CanTargetPoint")]
+	[InfoBox("Цель \"прилипает\" к последней клетке в пределах дистанции на линии курсора.")]
+	[KDB("Цель \"прилипает\" к последней клетке в пределах дистанции на линии курсора вместо ошибки в UI. Т.е. курсор задает направление, а не дистанцию.\nБессмысленно при Range = Unlimited.\nУ абилок с AoE-паттерном такое прилипание работает всегда, галочка им не нужна и ни на что не влияет")]
+	public bool SnapTargetPointToRange;
 
 	public bool CanTargetEnemies;
 
@@ -189,6 +194,11 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 	private BlueprintAbilityFXSettings.Reference m_FXSettings;
 
 	[CanBeNull]
+	private IAbilityAoEPatternProviderPerCast m_CachedPatternProviderPerCast;
+
+	private bool m_CachedPatternProviderPerCastRead;
+
+	[CanBeNull]
 	private IAbilityRestriction[] m_CachedRestrictions;
 
 	[CanBeNull]
@@ -229,6 +239,8 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 	});
 
 	public bool IsDesperateMeasure => CasterRestrictions.Any((IAbilityCasterRestriction x) => x is AbilitySpecialMomentumAction abilitySpecialMomentumAction && abilitySpecialMomentumAction.MomentumType == MomentumAbilityType.DesperateMeasure);
+
+	public bool IsInsanity => CasterRestrictions.Any((IAbilityCasterRestriction x) => x is AbilitySpecialMomentumAction abilitySpecialMomentumAction && abilitySpecialMomentumAction.MomentumType == MomentumAbilityType.Insanity);
 
 	public BlueprintAbility Parent
 	{
@@ -275,6 +287,19 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 	public AbilityCanTargetOnlyPetUnits CanTargetOnlyPetUnitsComponent => this.GetComponent<AbilityCanTargetOnlyPetUnits>();
 
 	public IAbilityAoEPatternProvider PatternSettings => GetPatternSettings();
+
+	public IAbilityAoEPatternProviderPerCast PatternProviderPerCast
+	{
+		get
+		{
+			if (!m_CachedPatternProviderPerCastRead)
+			{
+				m_CachedPatternProviderPerCast = this.GetComponent<IAbilityAoEPatternProviderPerCast>();
+				m_CachedPatternProviderPerCastRead = true;
+			}
+			return m_CachedPatternProviderPerCast;
+		}
+	}
 
 	public IAbilityRestriction[] Restrictions
 	{
@@ -554,12 +579,11 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 		{
 			return 0;
 		}
-		int num = ((PsychicPower == PsychicPower.Major) ? BlueprintRoot.Instance.WarhammerRoot.PsychicPhenomenaRoot.VeilThicknessPointsToAddForMajor : BlueprintRoot.Instance.WarhammerRoot.PsychicPhenomenaRoot.VeilThicknessPointsToAddForMinor);
-		if (num != VeilThicknessPointsToAdd)
+		if (PsychicPower != PsychicPower.Major)
 		{
-			return VeilThicknessPointsToAdd;
+			return BlueprintRoot.Instance.WarhammerRoot.PsychicPhenomenaRoot.VeilThicknessPointsToAddForMinor;
 		}
-		return num;
+		return BlueprintRoot.Instance.WarhammerRoot.PsychicPhenomenaRoot.VeilThicknessPointsToAddForMajor;
 	}
 
 	protected override Type GetFactType()
@@ -820,17 +844,39 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 			{
 				stringBuilder.Remove(stringBuilder.Length - 1, 1);
 			}
-			else if (IsRangeCustom)
-			{
-				stringBuilder.Append(string.Format(abilityTargetRanges.GetText(AbilityRange.Custom), CustomRange));
-			}
-			else if (IsRangeWeapon)
-			{
-				stringBuilder.Append(string.Format(abilityTargetRanges.GetText(AbilityRange.Custom), weaponRange));
-			}
 			else
 			{
-				stringBuilder.Append(abilityTargetRanges.GetText(Range));
+				int num2;
+				if (IsRangeWeapon)
+				{
+					num2 = weaponRange;
+				}
+				else if (abilityData != null)
+				{
+					RuleCalculateAbilityRange ruleCalculateAbilityRange2 = RuleCalculateAbilityRange.TryGetCachedOrTrigger(abilityData);
+					num2 = ruleCalculateAbilityRange2.OverrideRange ?? ruleCalculateAbilityRange2.DefaultRange;
+				}
+				else
+				{
+					num2 = GetRange();
+				}
+				if (num2 == 0)
+				{
+					int effectivePatternRadius = GetEffectivePatternRadius(abilityData);
+					stringBuilder.Append(string.Format(abilityTargetRanges.GetText(AbilityRange.Custom), effectivePatternRadius));
+				}
+				else if (IsRangeCustom)
+				{
+					stringBuilder.Append(string.Format(abilityTargetRanges.GetText(AbilityRange.Custom), CustomRange));
+				}
+				else if (IsRangeWeapon)
+				{
+					stringBuilder.Append(string.Format(abilityTargetRanges.GetText(AbilityRange.Custom), weaponRange));
+				}
+				else
+				{
+					stringBuilder.Append(abilityTargetRanges.GetText(Range));
+				}
 			}
 		}
 		stringBuilder.Append(".\n");
@@ -932,6 +978,11 @@ public class BlueprintAbility : BlueprintUnitFact, IBlueprintScanner, IResourceI
 			}
 		}
 		return null;
+	}
+
+	private int GetEffectivePatternRadius([CanBeNull] AbilityData abilityData)
+	{
+		return ((((abilityData != null) ? abilityData.GetPatternSettings() : null) ?? PatternSettings)?.Pattern?.Radius).GetValueOrDefault();
 	}
 
 	public void Scan()

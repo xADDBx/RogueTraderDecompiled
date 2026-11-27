@@ -57,7 +57,7 @@ public class AddFeatureOnSkill : UnitFactComponentDelegate, IUnitGainPathRankHan
 
 	private void TryApply()
 	{
-		if (base.Owner.Stats.GetStat(StatType).PermanentValue < MinimalStat)
+		if (base.Owner.Stats.GetStatRaw(StatType).PermanentValue < MinimalStat)
 		{
 			return;
 		}

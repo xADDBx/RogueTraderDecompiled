@@ -23,7 +23,7 @@ public class UnitAnimationActionDialog : UnitAnimationAction, IAddInspectorGUI
 
 	public override void OnStart(UnitAnimationActionHandle handle)
 	{
-		AnimationClipWrapper animationClipWrapper = m_ClipWrappers.ElementAtOrDefault(handle.Variant);
+		AnimationClipWrapper animationClipWrapper = (handle.AnimationClipWrapper ? handle.AnimationClipWrapper : m_ClipWrappers.ElementAtOrDefault(handle.Variant));
 		if ((bool)animationClipWrapper)
 		{
 			handle.StartClip(animationClipWrapper);

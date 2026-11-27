@@ -24,7 +24,7 @@ public class PartPsyker : MechanicEntityPart, IHashable
 
 	private StatsContainer StatsContainer => base.Owner.GetRequired<PartStatsContainer>().Container;
 
-	public ModifiableValue PsyRating => StatsContainer.GetStat(StatType.PsyRating);
+	public ModifiableValue PsyRating => StatsContainer.GetStatRaw(StatType.PsyRating);
 
 	public void Retain()
 	{

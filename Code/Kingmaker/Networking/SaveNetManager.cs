@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -77,6 +78,40 @@ public class SaveNetManager
 		}
 	}
 
+	private sealed class SaveBytesProgressRelay : IProgress<DataTransferProgressInfo>
+	{
+		private readonly IProgress<DataTransferProgressInfo> m_Progress;
+
+		private int m_ReportedBytes;
+
+		private int m_FullProgress;
+
+		internal SaveBytesProgressRelay(IProgress<DataTransferProgressInfo> progress)
+		{
+			m_Progress = progress;
+		}
+
+		public void Report(DataTransferProgressInfo value)
+		{
+			m_FullProgress = value.FullProgress;
+			int num = value.CurrentProgress - m_ReportedBytes;
+			if (num > 0)
+			{
+				m_ReportedBytes = value.CurrentProgress;
+				m_Progress.Report(new DataTransferProgressInfo(num, value.CurrentProgress, value.FullProgress));
+			}
+		}
+
+		internal void ResetForRetry()
+		{
+			if (m_ReportedBytes > 0)
+			{
+				m_Progress.Report(new DataTransferProgressInfo(-m_ReportedBytes, 0, m_FullProgress));
+				m_ReportedBytes = 0;
+			}
+		}
+	}
+
 	private bool m_InProcess;
 
 	private StreamsController m_StreamsController;
@@ -86,6 +121,8 @@ public class SaveNetManager
 	private UploadTextureData m_UploadTextureData;
 
 	private readonly SaveTransferProgress m_Progress = new SaveTransferProgress();
+
+	private SaveBytesProgressRelay m_SaveBytesProgress;
 
 	private TaskCompletionSource<byte[]> m_DownloadSaveTcs;
 
@@ -144,6 +181,7 @@ public class SaveNetManager
 		m_StreamsController?.Clear();
 		m_StreamsController = null;
 		m_Progress.Reset();
+		m_SaveBytesProgress = null;
 		SaveFromPlayer = PhotonActorNumber.Invalid;
 		m_DownloadSaveMetaData = null;
 		DownloadedSaveTexture = null;
@@ -279,13 +317,25 @@ public class SaveNetManager
 				where p.Data.IsCustom && CustomPortraitsManager.Instance.HasPortraits(p.Data.CustomId)
 				select p.Data).ToArray();
 			PortraitSaveMetaData[] portraitSaveMetaData = CreatePortraitSaveMetaData(customPortraits);
-			DateTime startTime = DateTime.Now;
 			PFLog.Net.Log("Collecting settings...");
 			BaseSettingNetData[] settings = PhotonManager.Settings.CollectState();
-			await SendSaveMeta(randomNoise, cancellationToken);
-			await SendPortraits(customPortraits, m_CustomPortraitsReceivers, portraitSaveMetaData, m_Progress, cancellationToken);
-			await PhotonManager.Instance.DataTransporter.SendSave(GetTargetActors(), bytes, cancellationToken, m_Progress);
-			PFLog.Net.Log($"[{Time.frameCount}] Uploading process complete! size={(double)m_Progress.SaveBytesCount / 1024.0:0.00}KB time={(DateTime.Now - startTime).TotalSeconds:0.00}s chunk={(double)SaveMetaData.MaxPacketSize / 1024.0:0.00}KB streams={StreamsController.DefaultStreamsCount} speed={(double)m_Progress.SaveBytesCount / (DateTime.Now - startTime).TotalSeconds / 1024.0 / 1024.0:0.00}MB/s");
+			List<PhotonActorNumber> saveTargets;
+			Stopwatch saveTransferStopwatch;
+			SaveTransferResult saveTransferResult;
+			using (PhotonManager.Instance.StartSaveTransferAckPump())
+			{
+				await SendSaveMeta(randomNoise, cancellationToken);
+				await SendPortraits(customPortraits, m_CustomPortraitsReceivers, portraitSaveMetaData, m_Progress, cancellationToken);
+				saveTargets = GetTargetActors();
+				saveTransferStopwatch = Stopwatch.StartNew();
+				saveTransferResult = await PhotonManager.Instance.SaveTransfer.Send(saveTargets, bytes, cancellationToken, m_Progress);
+				saveTransferStopwatch.Stop();
+			}
+			double totalSeconds = saveTransferStopwatch.Elapsed.TotalSeconds;
+			int num = (saveTransferResult.PhotonFallbackEnabled ? SaveMetaData.MaxPacketSize : SaveSender.MaxPacketSize);
+			int num2 = (saveTransferResult.PhotonFallbackEnabled ? StreamsController.DefaultStreamsCount : SaveSender.StreamsCount);
+			string text = (saveTransferResult.UsedPhoton ? ($"; chunk={(double)num / 1024.0:0.00}KB streams={num2} " + $"photonFallback={saveTransferResult.PhotonFallbackEnabled}") : string.Empty);
+			PFLog.Net.Log($"[{Time.frameCount}] Save transfer complete!\n" + $" peers={saveTargets.Count} size={(double)m_Progress.SaveBytesCount / 1024.0 / 1024.0:0.00}MiB\n" + $" bytes={m_Progress.SaveBytesCount} time={totalSeconds:0.000}s\n" + " transport=" + saveTransferResult.TransportSummary + text + "\n" + $" speed={((totalSeconds <= 0.0) ? 0.0 : ((double)m_Progress.SaveBytesCount / totalSeconds / 1024.0 / 1024.0)):0.000}MiB/s");
 			async Task SendSaveMeta(uint noise, CancellationToken token)
 			{
 				PFLog.Net.Log("Creating and sending save meta data...");
@@ -364,9 +414,9 @@ public class SaveNetManager
 						int[] array = (from g in portraitsMetaData
 							where g.guid == guid
 							select g.imagesFileLength).First();
-						foreach (int num in array)
+						foreach (int num3 in array)
 						{
-							progress.PortraitsBytesCount += num;
+							progress.PortraitsBytesCount += num3;
 						}
 						await PhotonManager.Instance.DataTransporter.SendCustomPortrait(portraitData, value, progress, default(CancellationToken), cancellationToken);
 					}
@@ -415,11 +465,13 @@ public class SaveNetManager
 		{
 			throw new AlreadyInProgressException();
 		}
-		DataTransporter transporter = PhotonManager.Instance.DataTransporter;
+		SaveTransferCoordinator transferCoordinator = PhotonManager.Instance.SaveTransfer;
+		SaveTransferReceiveSession receiveSession = null;
 		try
 		{
 			InProcess = true;
-			m_DownloadSaveTcs = new TaskCompletionSource<byte[]>();
+			m_DownloadSaveTcs = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+			m_SaveBytesProgress = new SaveBytesProgressRelay(m_Progress);
 			SaveReceiveData result;
 			await using (cancellationToken.Register(delegate
 			{
@@ -427,18 +479,23 @@ public class SaveNetManager
 			}))
 			{
 				SaveFromPlayer = saveFromPlayer;
-				transporter.ReceiversFactory.Register(24, (DataTransporterReceiversFactory.Args args) => new SaveReceiver(args.SourcePlayer, args.Sender, delegate(byte[] data)
+				receiveSession = new SaveTransferReceiveSession(saveFromPlayer, m_SaveBytesProgress, cancellationToken, GetExpectedSaveLength, TryCompleteSave, delegate
 				{
-					m_DownloadSaveTcs.TrySetResult(data);
-				}, m_Progress, cancellationToken));
+					m_SaveBytesProgress?.ResetForRetry();
+				});
+				transferCoordinator.BeginReceive(receiveSession);
 				PFLog.Net.Log("FillAllPortraitsGuid");
 				CustomPortraitsManager.Instance.FillAllPortraitsGuid();
-				PFLog.Net.Log("DownloadSave started...");
-				if (!PhotonManager.Instance.SendMessageTo(saveFromPlayer, 2))
+				byte[] saveBytes;
+				using (PhotonManager.Instance.StartSaveTransferAckPump())
 				{
-					throw new SendMessageFailException("Failed to send RequestSave");
+					PFLog.Net.Log("DownloadSave started...");
+					if (!PhotonManager.Instance.SendMessageTo(saveFromPlayer, 2))
+					{
+						throw new SendMessageFailException("Failed to send RequestSave");
+					}
+					saveBytes = await m_DownloadSaveTcs.Task;
 				}
-				byte[] saveBytes = await m_DownloadSaveTcs.Task;
 				PFLog.Net.Log("Downloading process completed!");
 				SaveInfo saveInfo = Game.Instance.SaveManager.FirstOrDefault(SaveManager.IsCoopSave);
 				if (saveInfo != null)
@@ -457,6 +514,10 @@ public class SaveNetManager
 		}
 		finally
 		{
+			if (receiveSession != null)
+			{
+				transferCoordinator.EndReceive(receiveSession);
+			}
 			InProcess = false;
 			if (m_DownloadSaveMetaData != null && m_DownloadSaveMetaData.portraitsSaveMeta != null)
 			{
@@ -468,7 +529,24 @@ public class SaveNetManager
 			}
 			SaveFromPlayer = PhotonActorNumber.Invalid;
 			m_DownloadSaveMetaData = null;
-			transporter.ReceiversFactory.Unregister(24);
+			m_SaveBytesProgress = null;
+		}
+		int GetExpectedSaveLength()
+		{
+			if (!InProcess || saveFromPlayer != SaveFromPlayer || m_DownloadSaveTcs == null || m_DownloadSaveTcs.Task.IsCompleted || m_DownloadSaveMetaData == null)
+			{
+				return 0;
+			}
+			return m_DownloadSaveMetaData.length;
+		}
+		bool TryCompleteSave(byte[] saveBytes)
+		{
+			int expectedSaveLength = GetExpectedSaveLength();
+			if (expectedSaveLength > 0 && saveBytes != null && saveBytes.Length == expectedSaveLength)
+			{
+				return m_DownloadSaveTcs.TrySetResult(saveBytes);
+			}
+			return false;
 		}
 	}
 

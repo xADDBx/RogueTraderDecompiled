@@ -13,6 +13,7 @@ using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 
@@ -56,7 +57,7 @@ public class WarhammerContextActionAttackNearestTarget : ContextAction
 		{
 			return;
 		}
-		List<MechanicEntity> list = Game.Instance.State.AllUnits.Where((AbstractUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && p.Health.HitPointsLeft > 0).Cast<MechanicEntity>().ToList();
+		List<MechanicEntity> list = Game.Instance.State.AllUnits.Where((AbstractUnitEntity p) => !p.IsUntargetableFor(target) && !p.LifeState.IsDead && p.IsInCombat && p.Health.HitPointsLeft > 0).Cast<MechanicEntity>().ToList();
 		list.Remove(target);
 		if (OnlyEnemies)
 		{
@@ -68,6 +69,10 @@ public class WarhammerContextActionAttackNearestTarget : ContextAction
 		}
 		list.RemoveAll((MechanicEntity p) => !target.HasLOS(p));
 		MechanicEntity mechanicEntity = list.MinBy((MechanicEntity p) => target.DistanceToInCells(p));
+		if (mechanicEntity == null)
+		{
+			return;
+		}
 		Ability ability = SelectAttackAbility(target, mechanicEntity, AttackSelectType, ViableGroups, OnlyMelee, OnlyRanged);
 		if (ability != null)
 		{
@@ -96,12 +101,12 @@ public class WarhammerContextActionAttackNearestTarget : ContextAction
 	{
 		IEnumerable<Ability> all = target.Facts.GetAll(delegate(Ability p)
 		{
-			if (p.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && p.Blueprint.GetComponent<AbilityMeleeBurst>() == null)
+			ItemEntity itemEntity = (ItemEntity)p.SourceItem;
+			if (itemEntity != null && !(itemEntity.Blueprint is BlueprintItemWeapon))
 			{
 				return false;
 			}
-			ItemEntity itemEntity = (ItemEntity)p.SourceItem;
-			if (itemEntity != null && !(itemEntity.Blueprint is BlueprintItemWeapon))
+			if (p.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && p.Blueprint.GetComponent<AbilityMeleeBurst>() == null && (itemEntity == null || !p.Blueprint.AttackType.HasValue))
 			{
 				return false;
 			}
@@ -109,20 +114,11 @@ public class WarhammerContextActionAttackNearestTarget : ContextAction
 			{
 				return false;
 			}
-			ItemEntityWeapon weapon = p.Data.Weapon;
-			if (!((weapon == null || !weapon.Blueprint.IsMelee) && onlyMelee))
+			if ((!p.Data.IsMelee && onlyMelee) || ((p.Data.Weapon == null || p.Data.IsMelee) && onlyRanged))
 			{
-				ItemEntityWeapon weapon2 = p.Data.Weapon;
-				if (!((weapon2 == null || !weapon2.Blueprint.IsRanged) && onlyRanged))
-				{
-					if (!viableGroups.Empty() && !viableGroups.Any((BlueprintAbilityGroupReference group) => p.Blueprint.AbilityGroups.Contains(group.Get())))
-					{
-						return false;
-					}
-					return p.Data.CanTarget(priorityTarget);
-				}
+				return false;
 			}
-			return false;
+			return (viableGroups.Empty() || viableGroups.Any((BlueprintAbilityGroupReference group) => p.Blueprint.AbilityGroups.Contains(group.Get()))) && p.Data.CanTarget(priorityTarget);
 		});
 		switch (attackSelectType)
 		{

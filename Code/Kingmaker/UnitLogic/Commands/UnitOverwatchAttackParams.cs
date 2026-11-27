@@ -41,6 +41,12 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 
 	public override bool DefaultIgnoreCooldown => true;
 
+	public override bool DefaultIgnoreAmmo => true;
+
+	protected override bool DefaultSlowMotionRequired => true;
+
+	public override SlowMotionRelease SlowMotionRelease => SlowMotionRelease.OnEnd;
+
 	[JsonConstructor]
 	[MemoryPackConstructor]
 	private UnitOverwatchAttackParams()
@@ -120,7 +126,7 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 			writer.WriteNullObjectHeader();
 			return;
 		}
-		writer.WriteUnmanagedWithObjectHeader(21, in value.Type);
+		writer.WriteUnmanagedWithObjectHeader(23, in value.Type);
 		writer.WritePackable(in value.OwnerRef);
 		TargetWrapper value2 = value.Target;
 		writer.WritePackable(in value2);
@@ -134,11 +140,13 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 		ref bool? isOneFrameCommand = ref value.m_IsOneFrameCommand;
 		ref bool? slowMotionRequired = ref value.m_SlowMotionRequired;
 		ref bool? ignoreCooldown = ref value.m_IgnoreCooldown;
+		ref bool? ignoreAmmo = ref value.m_IgnoreAmmo;
 		value3 = value.DisableLog;
+		value4 = value.ForcedCast;
 		AttackHitPolicyType value7 = value.HitPolicy;
 		DamagePolicyType value8 = value.DamagePolicy;
-		value4 = value.KillTarget;
-		writer.DangerousWriteUnmanaged(in movementType, in isOneFrameCommand, in slowMotionRequired, in ignoreCooldown, in value3, in value7, in value8, in value4);
+		value6 = value.KillTarget;
+		writer.DangerousWriteUnmanaged(in movementType, in isOneFrameCommand, in slowMotionRequired, in ignoreCooldown, in ignoreAmmo, in value3, in value4, in value7, in value8, in value6);
 		List<TargetWrapper> source = value.AllTargets;
 		ListFormatter.SerializePackable(ref writer, ref Unsafe.AsRef(in source));
 		value3 = value.DoNotClearMovementPoints;
@@ -168,13 +176,15 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 		bool? value14;
 		bool? value15;
 		bool? value16;
-		bool value17;
-		AttackHitPolicyType value18;
-		DamagePolicyType value19;
-		bool value20;
-		List<TargetWrapper> value21;
+		bool? value17;
+		bool value18;
+		bool value19;
+		AttackHitPolicyType value20;
+		DamagePolicyType value21;
 		bool value22;
-		if (memberCount == 21)
+		List<TargetWrapper> value23;
+		bool value24;
+		if (memberCount == 23)
 		{
 			if (value != null)
 			{
@@ -193,12 +203,14 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 				value14 = value.m_IsOneFrameCommand;
 				value15 = value.m_SlowMotionRequired;
 				value16 = value.m_IgnoreCooldown;
-				value17 = value.DisableLog;
-				value18 = value.HitPolicy;
-				value19 = value.DamagePolicy;
-				value20 = value.KillTarget;
-				value21 = value.AllTargets;
-				value22 = value.DoNotClearMovementPoints;
+				value17 = value.m_IgnoreAmmo;
+				value18 = value.DisableLog;
+				value19 = value.ForcedCast;
+				value20 = value.HitPolicy;
+				value21 = value.DamagePolicy;
+				value22 = value.KillTarget;
+				value23 = value.AllTargets;
+				value24 = value.DoNotClearMovementPoints;
 				reader.ReadUnmanaged<CommandType>(out value2);
 				reader.ReadPackable(ref value3);
 				reader.ReadPackable(ref value4);
@@ -214,28 +226,30 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 				reader.DangerousReadUnmanaged<bool?>(out value14);
 				reader.DangerousReadUnmanaged<bool?>(out value15);
 				reader.DangerousReadUnmanaged<bool?>(out value16);
-				reader.ReadUnmanaged<bool>(out value17);
-				reader.ReadUnmanaged<AttackHitPolicyType>(out value18);
-				reader.ReadUnmanaged<DamagePolicyType>(out value19);
-				reader.ReadUnmanaged<bool>(out value20);
-				ListFormatter.DeserializePackable(ref reader, ref value21);
+				reader.DangerousReadUnmanaged<bool?>(out value17);
+				reader.ReadUnmanaged<bool>(out value18);
+				reader.ReadUnmanaged<bool>(out value19);
+				reader.ReadUnmanaged<AttackHitPolicyType>(out value20);
+				reader.ReadUnmanaged<DamagePolicyType>(out value21);
 				reader.ReadUnmanaged<bool>(out value22);
-				goto IL_045a;
+				ListFormatter.DeserializePackable(ref reader, ref value23);
+				reader.ReadUnmanaged<bool>(out value24);
+				goto IL_04bd;
 			}
 			reader.ReadUnmanaged<CommandType>(out value2);
 			value3 = reader.ReadPackable<EntityRef<BaseUnitEntity>>();
 			value4 = reader.ReadPackable<TargetWrapper>();
 			reader.DangerousReadUnmanaged<bool, bool, float?, bool, bool?, bool?, int?>(out value5, out value6, out value7, out value8, out value9, out value10, out value11);
 			value12 = reader.ReadPackable<ForcedPath>();
-			reader.DangerousReadUnmanaged<WalkSpeedType?, bool?, bool?, bool?, bool, AttackHitPolicyType, DamagePolicyType, bool>(out value13, out value14, out value15, out value16, out value17, out value18, out value19, out value20);
-			value21 = ListFormatter.DeserializePackable<TargetWrapper>(ref reader);
-			reader.ReadUnmanaged<bool>(out value22);
+			reader.DangerousReadUnmanaged<WalkSpeedType?, bool?, bool?, bool?, bool?, bool, bool, AttackHitPolicyType, DamagePolicyType, bool>(out value13, out value14, out value15, out value16, out value17, out value18, out value19, out value20, out value21, out value22);
+			value23 = ListFormatter.DeserializePackable<TargetWrapper>(ref reader);
+			reader.ReadUnmanaged<bool>(out value24);
 		}
 		else
 		{
-			if (memberCount > 21)
+			if (memberCount > 23)
 			{
-				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitOverwatchAttackParams), 21, memberCount);
+				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitOverwatchAttackParams), 23, memberCount);
 				return;
 			}
 			if (value == null)
@@ -255,12 +269,14 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 				value14 = null;
 				value15 = null;
 				value16 = null;
-				value17 = false;
-				value18 = AttackHitPolicyType.Default;
-				value19 = DamagePolicyType.Default;
-				value20 = false;
-				value21 = null;
+				value17 = null;
+				value18 = false;
+				value19 = false;
+				value20 = AttackHitPolicyType.Default;
+				value21 = DamagePolicyType.Default;
 				value22 = false;
+				value23 = null;
+				value24 = false;
 			}
 			else
 			{
@@ -279,12 +295,14 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 				value14 = value.m_IsOneFrameCommand;
 				value15 = value.m_SlowMotionRequired;
 				value16 = value.m_IgnoreCooldown;
-				value17 = value.DisableLog;
-				value18 = value.HitPolicy;
-				value19 = value.DamagePolicy;
-				value20 = value.KillTarget;
-				value21 = value.AllTargets;
-				value22 = value.DoNotClearMovementPoints;
+				value17 = value.m_IgnoreAmmo;
+				value18 = value.DisableLog;
+				value19 = value.ForcedCast;
+				value20 = value.HitPolicy;
+				value21 = value.DamagePolicy;
+				value22 = value.KillTarget;
+				value23 = value.AllTargets;
+				value24 = value.DoNotClearMovementPoints;
 			}
 			if (memberCount != 0)
 			{
@@ -333,23 +351,31 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 																		reader.DangerousReadUnmanaged<bool?>(out value16);
 																		if (memberCount != 15)
 																		{
-																			reader.ReadUnmanaged<bool>(out value17);
+																			reader.DangerousReadUnmanaged<bool?>(out value17);
 																			if (memberCount != 16)
 																			{
-																				reader.ReadUnmanaged<AttackHitPolicyType>(out value18);
+																				reader.ReadUnmanaged<bool>(out value18);
 																				if (memberCount != 17)
 																				{
-																					reader.ReadUnmanaged<DamagePolicyType>(out value19);
+																					reader.ReadUnmanaged<bool>(out value19);
 																					if (memberCount != 18)
 																					{
-																						reader.ReadUnmanaged<bool>(out value20);
+																						reader.ReadUnmanaged<AttackHitPolicyType>(out value20);
 																						if (memberCount != 19)
 																						{
-																							ListFormatter.DeserializePackable(ref reader, ref value21);
+																							reader.ReadUnmanaged<DamagePolicyType>(out value21);
 																							if (memberCount != 20)
 																							{
 																								reader.ReadUnmanaged<bool>(out value22);
-																								_ = 21;
+																								if (memberCount != 21)
+																								{
+																									ListFormatter.DeserializePackable(ref reader, ref value23);
+																									if (memberCount != 22)
+																									{
+																										reader.ReadUnmanaged<bool>(out value24);
+																										_ = 23;
+																									}
+																								}
 																							}
 																						}
 																					}
@@ -373,7 +399,7 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 			}
 			if (value != null)
 			{
-				goto IL_045a;
+				goto IL_04bd;
 			}
 		}
 		value = new UnitOverwatchAttackParams
@@ -393,15 +419,17 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 			m_IsOneFrameCommand = value14,
 			m_SlowMotionRequired = value15,
 			m_IgnoreCooldown = value16,
-			DisableLog = value17,
-			HitPolicy = value18,
-			DamagePolicy = value19,
-			KillTarget = value20,
-			AllTargets = value21,
-			DoNotClearMovementPoints = value22
+			m_IgnoreAmmo = value17,
+			DisableLog = value18,
+			ForcedCast = value19,
+			HitPolicy = value20,
+			DamagePolicy = value21,
+			KillTarget = value22,
+			AllTargets = value23,
+			DoNotClearMovementPoints = value24
 		};
 		return;
-		IL_045a:
+		IL_04bd:
 		value.Type = value2;
 		value.OwnerRef = value3;
 		value.Target = value4;
@@ -417,11 +445,13 @@ public sealed class UnitOverwatchAttackParams : UnitUseAbilityParams, IMemoryPac
 		value.m_IsOneFrameCommand = value14;
 		value.m_SlowMotionRequired = value15;
 		value.m_IgnoreCooldown = value16;
-		value.DisableLog = value17;
-		value.HitPolicy = value18;
-		value.DamagePolicy = value19;
-		value.KillTarget = value20;
-		value.AllTargets = value21;
-		value.DoNotClearMovementPoints = value22;
+		value.m_IgnoreAmmo = value17;
+		value.DisableLog = value18;
+		value.ForcedCast = value19;
+		value.HitPolicy = value20;
+		value.DamagePolicy = value21;
+		value.KillTarget = value22;
+		value.AllTargets = value23;
+		value.DoNotClearMovementPoints = value24;
 	}
 }

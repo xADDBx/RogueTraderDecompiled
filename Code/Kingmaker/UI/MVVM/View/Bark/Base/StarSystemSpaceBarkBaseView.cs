@@ -5,8 +5,10 @@ using DG.Tweening;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Bark;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
+using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.UI.Sound;
 using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Other;
@@ -165,6 +167,10 @@ public class StarSystemSpaceBarkBaseView : ViewBase<StarSystemSpaceBarkVM>
 		m_CanvasGroup.blocksRaycasts = true;
 		m_StartedTweeners.Add(m_MessageContainer.DOAnchorPos(m_MidPos, m_AppearTime).SetUpdate(isIndependentUpdate: true).SetAutoKill(autoKillOnCompletion: true));
 		m_StartedTweeners.Add(m_CanvasGroup.DOFade(1f, m_AppearTime).SetUpdate(isIndependentUpdate: true).SetAutoKill(autoKillOnCompletion: true));
+		if (Game.Instance.IsModeActive(GameModeType.ProcessionalMap))
+		{
+			UISounds.Instance.Sounds.ProcessionalMap.BarkShow.Play();
+		}
 	}
 
 	private void HideAnimated()

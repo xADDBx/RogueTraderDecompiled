@@ -42,12 +42,13 @@ public class ItemsFilterSearchConsoleView : ItemsFilterSearchBaseView
 		}, 16, enabledHints)));
 	}
 
-	public IDisposable AddInputDisposable(InputLayer inputLayer, IReadOnlyReactiveProperty<bool> enabledHints = null)
+	public IDisposable AddInputDisposable(InputLayer inputLayer, IReadOnlyReactiveProperty<bool> enabledHints = null, bool useLevelUpSearchButton = false)
 	{
+		int actionId = (useLevelUpSearchButton ? 18 : 16);
 		return m_SearchHint.Bind(inputLayer.AddButton(delegate
 		{
 			m_ConsoleInputField.Select();
-		}, 16, enabledHints));
+		}, actionId, enabledHints));
 	}
 
 	public override void SetActive(bool value)

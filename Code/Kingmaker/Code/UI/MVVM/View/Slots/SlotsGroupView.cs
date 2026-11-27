@@ -1,14 +1,17 @@
 using System.Linq;
 using Kingmaker.Code.UI.MVVM.VM.Slots;
 using Kingmaker.UI.Common;
+using Kingmaker.UI.Pointer;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.UI.ConsoleTools.NavigationTool;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UI.Utility;
 using Owlcat.Runtime.UI.VirtualListSystem;
+using Rewired.Integration.UnityUI;
 using UniRx;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Kingmaker.Code.UI.MVVM.View.Slots;
 
@@ -35,6 +38,10 @@ public abstract class SlotsGroupView<TViewModel> : ViewBase<SlotsGroupVM<TViewMo
 	private ItemSlotView<TViewModel> m_SlotPrefab;
 
 	private GridConsoleNavigationBehaviour m_NavigationBehaviour;
+
+	private ScrollHandler m_Switch2MouseScrollHandler;
+
+	private bool m_Switch2MouseScrollHandlerResolved;
 
 	public WidgetListMVVM WidgetList => m_WidgetList;
 
@@ -112,5 +119,45 @@ public abstract class SlotsGroupView<TViewModel> : ViewBase<SlotsGroupVM<TViewMo
 		{
 			m_VirtualList.ScrollController.ForceScrollToElement(data);
 		}
+	}
+
+	public void TryHandleSwitch2MouseScroll()
+	{
+		if (!m_UseVirtualList || m_VirtualList == null)
+		{
+			return;
+		}
+		Vector2 switch2MouseScrollOverride = RewiredStandaloneInputModule.Switch2MouseScrollOverride;
+		if (!Mathf.Approximately(switch2MouseScrollOverride.sqrMagnitude, 0f))
+		{
+			ScrollHandler switch2MouseScrollHandler = GetSwitch2MouseScrollHandler();
+			if (!(switch2MouseScrollHandler == null) && IsCursorOverViewport(switch2MouseScrollHandler))
+			{
+				switch2MouseScrollHandler.OnScroll(new PointerEventData(EventSystem.current)
+				{
+					scrollDelta = switch2MouseScrollOverride
+				});
+			}
+		}
+	}
+
+	private ScrollHandler GetSwitch2MouseScrollHandler()
+	{
+		if (!m_Switch2MouseScrollHandlerResolved)
+		{
+			m_Switch2MouseScrollHandler = m_VirtualList.GetComponentInChildren<ScrollHandler>(includeInactive: true);
+			m_Switch2MouseScrollHandlerResolved = true;
+		}
+		return m_Switch2MouseScrollHandler;
+	}
+
+	private static bool IsCursorOverViewport(ScrollHandler handler)
+	{
+		PCCursor instance = PCCursor.Instance;
+		Vector2 screenPoint = ((instance != null) ? instance.RewiredMouse.screenPosition : ((Vector2)Input.mousePosition));
+		RectTransform rect = handler.transform as RectTransform;
+		Canvas componentInParent = handler.GetComponentInParent<Canvas>();
+		Camera cam = ((componentInParent != null && componentInParent.renderMode != 0) ? componentInParent.worldCamera : null);
+		return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, cam);
 	}
 }

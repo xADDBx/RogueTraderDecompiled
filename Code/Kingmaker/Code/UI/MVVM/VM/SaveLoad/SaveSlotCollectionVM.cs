@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.UI.MVVM;
@@ -19,14 +18,17 @@ public class SaveSlotCollectionVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	private readonly Action m_BackButtonAction;
 
+	private readonly Action<SaveSlotVM> m_OnSlotRemoved;
+
 	private ReactiveCollection<SaveSlotGroupVM> SaveSlotGroups { get; } = new ReactiveCollection<SaveSlotGroupVM>();
 
 
-	public SaveSlotCollectionVM(IReactiveProperty<SaveLoadMode> mode, IReadOnlyReactiveProperty<SaveSlotVM> selectedSaveSlot = null, Action backButtonAction = null)
+	public SaveSlotCollectionVM(IReactiveProperty<SaveLoadMode> mode, IReadOnlyReactiveProperty<SaveSlotVM> selectedSaveSlot = null, Action backButtonAction = null, Action<SaveSlotVM> onSlotRemoved = null)
 	{
 		Mode = mode;
 		SelectedSaveSlot = selectedSaveSlot;
 		m_BackButtonAction = backButtonAction;
+		m_OnSlotRemoved = onSlotRemoved;
 	}
 
 	protected override void DisposeImplementation()
@@ -44,7 +46,7 @@ public class SaveSlotCollectionVM : BaseDisposable, IViewModel, IBaseDisposable,
 		}
 		else
 		{
-			saveSlotGroupVM = new SaveSlotGroupVM(slot, DeleteAllSlots(slot.GameId.Value));
+			saveSlotGroupVM = new SaveSlotGroupVM(slot, DeleteAllSlotsInGroup);
 			AddDisposable(saveSlotGroupVM);
 			if (SaveSlotGroups.Empty())
 			{
@@ -58,56 +60,52 @@ public class SaveSlotCollectionVM : BaseDisposable, IViewModel, IBaseDisposable,
 		m_AllSlots.Add(slot);
 	}
 
-	private Action DeleteAllSlots(string groupID)
-	{
-		return delegate
-		{
-			List<SaveSlotVM> slotsInGroup = m_AllSlots.Where((SaveSlotVM s) => s.GameId.Value == groupID).ToList();
-			SaveSlotGroupVM saveSlotGroupVM = SaveSlotGroups.FirstOrDefault((SaveSlotGroupVM g) => g.GameId == slotsInGroup.FirstOrDefault()?.GameId.Value);
-			if (saveSlotGroupVM != null)
-			{
-				for (int num = saveSlotGroupVM.SaveLoadSlots.Count - 1; num >= 0; num--)
-				{
-					saveSlotGroupVM.SaveLoadSlots[num].DeleteWithoutBox();
-				}
-				foreach (SaveSlotVM item in slotsInGroup)
-				{
-					saveSlotGroupVM.HandleDeleteSave(item);
-					AllTitlesAndSlots.Remove(item);
-					m_AllSlots.Remove(item);
-				}
-				AllTitlesAndSlots.Remove(saveSlotGroupVM.ExpandableTitleVM);
-				saveSlotGroupVM.Dispose();
-				SaveSlotGroups.Remove(saveSlotGroupVM);
-				if (saveSlotGroupVM.IsFirst && SaveSlotGroups.Any())
-				{
-					SaveSlotGroups.First().IsFirst = true;
-				}
-				Game.Instance.SaveManager.UpdateSaveListAsync();
-			}
-		};
-	}
-
 	public void HandleDeleteSave(SaveSlotVM slot)
 	{
-		SaveSlotGroupVM saveSlotGroupVM = SaveSlotGroups.FirstOrDefault((SaveSlotGroupVM group) => group.GameId == slot.GameId.Value);
-		if (saveSlotGroupVM != null)
-		{
-			saveSlotGroupVM.HandleDeleteSave(slot);
-			if (saveSlotGroupVM.IsEmpty)
-			{
-				AllTitlesAndSlots.Remove(saveSlotGroupVM.ExpandableTitleVM);
-				saveSlotGroupVM.Dispose();
-				SaveSlotGroups.Remove(saveSlotGroupVM);
-				if (saveSlotGroupVM.IsFirst && SaveSlotGroups.Any())
-				{
-					SaveSlotGroups.First().IsFirst = true;
-				}
-			}
-		}
+		SaveSlotGroups.FirstOrDefault((SaveSlotGroupVM group) => group.Contains(slot))?.HandleDeleteSave(slot);
 		AllTitlesAndSlots.Remove(slot);
 		m_AllSlots.Remove(slot);
+		m_OnSlotRemoved?.Invoke(slot);
 		slot.Dispose();
+		RemoveEmptyGroups();
+	}
+
+	private void DeleteAllSlotsInGroup(SaveSlotGroupVM group)
+	{
+		if (group.SaveLoadSlots == null)
+		{
+			return;
+		}
+		foreach (SaveSlotVM item in group.SaveLoadSlots.ToList())
+		{
+			item.DeleteWithoutBox();
+			HandleDeleteSave(item);
+		}
+		Game.Instance.SaveManager.UpdateSaveListAsync();
+	}
+
+	private void RemoveEmptyGroups()
+	{
+		for (int num = SaveSlotGroups.Count - 1; num >= 0; num--)
+		{
+			SaveSlotGroupVM saveSlotGroupVM = SaveSlotGroups[num];
+			if (saveSlotGroupVM.IsEmpty)
+			{
+				RemoveGroup(saveSlotGroupVM);
+			}
+		}
+	}
+
+	private void RemoveGroup(SaveSlotGroupVM group)
+	{
+		bool isFirst = group.IsFirst;
+		AllTitlesAndSlots.Remove(group.ExpandableTitleVM);
+		SaveSlotGroups.Remove(group);
+		group.Dispose();
+		if (isFirst && SaveSlotGroups.Any())
+		{
+			SaveSlotGroups.First().IsFirst = true;
+		}
 	}
 
 	public void OnBack()

@@ -10,6 +10,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Parts;
 using StateHasher.Core;
 using UnityEngine;
@@ -32,7 +33,7 @@ public class GlobalCombatStateTrigger : UnitFactComponentDelegate, IUnitCombatHa
 			return;
 		}
 		CompanionState? companionState = base.Owner.GetCompanionOptional()?.State;
-		if ((companionState.HasValue && companionState.GetValueOrDefault() != CompanionState.InParty) || !(ContextData<EventInvoker>.Current?.InvokerEntity is UnitEntity entity))
+		if ((companionState.HasValue && companionState.GetValueOrDefault() != CompanionState.InParty) || !(ContextData<EventInvoker>.Current?.InvokerEntity is UnitEntity entity) || entity.IsInSuppressedUnitReplacement())
 		{
 			return;
 		}
@@ -45,7 +46,7 @@ public class GlobalCombatStateTrigger : UnitFactComponentDelegate, IUnitCombatHa
 	public void HandleUnitLeaveCombat()
 	{
 		CompanionState? companionState = base.Owner.GetCompanionOptional()?.State;
-		if ((companionState.HasValue && companionState.GetValueOrDefault() != CompanionState.InParty) || !(ContextData<EventInvoker>.Current?.InvokerEntity is UnitEntity entity))
+		if ((companionState.HasValue && companionState.GetValueOrDefault() != CompanionState.InParty) || !(ContextData<EventInvoker>.Current?.InvokerEntity is UnitEntity entity) || entity.IsInSuppressedUnitReplacement())
 		{
 			return;
 		}

@@ -5,6 +5,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
+using Kingmaker.Networking.Settings;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -204,9 +205,10 @@ public class EquipSlotVM : ItemSlotVM, IEquipSlotPossibleTarget, ISubscriber<Ite
 
 	public void HandleRoleSet(string entityId)
 	{
-		if (!(ItemSlot.Owner.UniqueId != entityId))
+		MechanicEntity mechanicEntity = m_ItemSlot?.Owner;
+		if (mechanicEntity != null && string.Equals(mechanicEntity.GetRoleEntityId(), entityId, StringComparison.Ordinal))
 		{
-			NetLock.Value = ItemSlot.Owner is BaseUnitEntity entry && !entry.CanBeControlled();
+			NetLock.Value = mechanicEntity is BaseUnitEntity entry && !entry.CanBeControlled();
 		}
 	}
 }

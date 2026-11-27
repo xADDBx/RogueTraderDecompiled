@@ -9,6 +9,7 @@ using Kingmaker.Pathfinding;
 using Kingmaker.Utility.DotNetExtensions;
 using Pathfinding;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.Utility;
 
@@ -106,6 +107,10 @@ public static class GridPatterns
 
 	private static readonly ThreadLocal<BitPattern2D> s_BitPattern = new ThreadLocal<BitPattern2D>(() => new BitPattern2D());
 
+	private static readonly ThreadLocal<List<Vector2Int>> s_WideRayLine = new ThreadLocal<List<Vector2Int>>(() => new List<Vector2Int>());
+
+	private static readonly ThreadLocal<BitPattern2D> s_WideConeSource = new ThreadLocal<BitPattern2D>(() => new BitPattern2D());
+
 	private static (int left1, int left2, int right1, int right2) GetNeighboursIdx(Int3 origin, Int3 end)
 	{
 		Int3 @int = end - origin;
@@ -168,6 +173,58 @@ public static class GridPatterns
 		return array;
 	}
 
+	public static void BuildContour(HashSet<CustomGridNodeBase> coreNodes, int range, bool includeDiagonal, bool excludeCore, HashSet<CustomGridNodeBase> contourNodes)
+	{
+		int num = (includeDiagonal ? 8 : 4);
+		HashSet<CustomGridNodeBase> value;
+		using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
+		{
+			HashSet<CustomGridNodeBase> value2;
+			using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value2))
+			{
+				HashSet<CustomGridNodeBase> value3;
+				using (CollectionPool<HashSet<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value3))
+				{
+					foreach (CustomGridNodeBase coreNode in coreNodes)
+					{
+						value.Add(coreNode);
+						value2.Add(coreNode);
+					}
+					for (int i = 0; i < range; i++)
+					{
+						value3.Clear();
+						foreach (CustomGridNodeBase item in value2)
+						{
+							for (int j = 0; j < num; j++)
+							{
+								CustomGridNodeBase neighbourAlongDirection = item.GetNeighbourAlongDirection(j, checkConnectivity: false);
+								if (neighbourAlongDirection != null && value.Add(neighbourAlongDirection))
+								{
+									value3.Add(neighbourAlongDirection);
+								}
+							}
+						}
+						if (value3.Count == 0)
+						{
+							break;
+						}
+						HashSet<CustomGridNodeBase> hashSet = value3;
+						HashSet<CustomGridNodeBase> hashSet2 = value2;
+						value2 = hashSet;
+						value3 = hashSet2;
+					}
+					foreach (CustomGridNodeBase item2 in value)
+					{
+						if (!excludeCore || !coreNodes.Contains(item2))
+						{
+							contourNodes.Add(item2);
+						}
+					}
+				}
+			}
+		}
+	}
+
 	public static void AddCircleNodes(BitPattern2D nodes, int radius, Size entitySizeRect = Size.Medium, int entityOrientation = 0)
 	{
 		AccumulateNodesInRadius(radius, nodes);
@@ -199,6 +256,31 @@ public static class GridPatterns
 		value.Clear();
 		GetOrientedNodes(value, pattern, radius, angle, direction, entitySizeRect);
 		return PatternGridData.Create(value, disposable: true);
+	}
+
+	public static PatternGridData ConstructWideRayPattern(int length, Vector2 direction, int width)
+	{
+		BitPattern2D value = s_BitPattern.Value;
+		value.Clear();
+		AddWideRayNodes(value, length, direction, width);
+		return PatternGridData.Create(value, disposable: true);
+	}
+
+	public static PatternGridData ConstructWideConePattern(PatternType pattern, int radius, int angle, Vector2 direction, List<Vector2Int> baseOffsets)
+	{
+		BitPattern2D value = s_WideConeSource.Value;
+		value.Clear();
+		GetOrientedNodes(value, pattern, radius, angle, direction, Size.Medium);
+		BitPattern2D value2 = s_BitPattern.Value;
+		value2.Clear();
+		foreach (Vector2Int baseOffset in baseOffsets)
+		{
+			foreach (Vector2Int item in value)
+			{
+				value2.Add(item + baseOffset);
+			}
+		}
+		return PatternGridData.Create(value2, disposable: true);
 	}
 
 	private static void GetOrientedNodes(BitPattern2D result, PatternType pattern, int radius, int angle, Vector2 direction, Size entitySizeRect)
@@ -425,6 +507,60 @@ public static class GridPatterns
 				break;
 			}
 			nodes.Add(item);
+		}
+	}
+
+	public static void AddWideRayNodes(BitPattern2D nodes, int length, Vector2 dir, int width)
+	{
+		if (width <= 1)
+		{
+			AddRayNodes(nodes, length, dir);
+			return;
+		}
+		float sqrMagnitude = dir.sqrMagnitude;
+		if (!(sqrMagnitude >= 0.9f) || !(sqrMagnitude <= 1.1f))
+		{
+			throw new ArgumentException("Need nonzero vector", "dir");
+		}
+		List<Vector2Int> value = s_WideRayLine.Value;
+		(int First, int Last) wideRayLineOffsets = GetWideRayLineOffsets(width);
+		int item = wideRayLineOffsets.First;
+		int item2 = wideRayLineOffsets.Last;
+		for (int i = item; i <= item2; i++)
+		{
+			value.Clear();
+			GetWideRayLine(value, length, dir, i);
+			foreach (Vector2Int item3 in value)
+			{
+				nodes.Add(item3);
+			}
+		}
+	}
+
+	public static Vector2Int GetWideRayWidthDirection(Vector2 dir)
+	{
+		if (!(Mathf.Abs(dir.x) > Mathf.Abs(dir.y)))
+		{
+			return new Vector2Int(1, 0);
+		}
+		return new Vector2Int(0, 1);
+	}
+
+	public static (int First, int Last) GetWideRayLineOffsets(int width)
+	{
+		return (First: -((width - 1) / 2), Last: width / 2);
+	}
+
+	public static void GetWideRayLine(List<Vector2Int> result, int length, Vector2 dir, int lineOffset)
+	{
+		Vector2Int vector2Int = GetWideRayWidthDirection(dir) * lineOffset;
+		foreach (Vector2Int item in new Linecast.Ray2NodeOffsets(Vector2Int.zero, dir))
+		{
+			if (CustomGraphHelper.GetWarhammerLength(item) >= length)
+			{
+				break;
+			}
+			result.Add(item + vector2Int);
 		}
 	}
 

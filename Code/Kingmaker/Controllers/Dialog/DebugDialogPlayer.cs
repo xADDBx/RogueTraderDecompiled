@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Area;
+using Kingmaker.Cheats;
 using Kingmaker.Designers;
 using Kingmaker.DialogSystem.Blueprints;
 using Kingmaker.EntitySystem;
@@ -86,6 +88,9 @@ public class DebugDialogPlayer : MonoBehaviour, IAreaActivationHandler, ISubscri
 	[FormerlySerializedAs("Dialog")]
 	private BlueprintDialogReference m_Dialog;
 
+	[CanBeNull]
+	public static BlueprintDialog DialogOverride;
+
 	[ValidateNotNull]
 	[SerializeField]
 	[FormerlySerializedAs("DefaultSpeaker")]
@@ -109,7 +114,17 @@ public class DebugDialogPlayer : MonoBehaviour, IAreaActivationHandler, ISubscri
 	{
 		get
 		{
-			return m_Dialog?.Get();
+			BlueprintDialog blueprintDialog = DialogOverride;
+			if (blueprintDialog == null)
+			{
+				BlueprintDialogReference dialog = m_Dialog;
+				if (dialog == null)
+				{
+					return null;
+				}
+				blueprintDialog = dialog.Get();
+			}
+			return blueprintDialog;
 		}
 		set
 		{
@@ -172,6 +187,31 @@ public class DebugDialogPlayer : MonoBehaviour, IAreaActivationHandler, ISubscri
 		if (Application.isPlaying)
 		{
 			Game.Instance.DialogController.StopDialog();
+		}
+	}
+
+	public void RestartDialog()
+	{
+		if (Application.isPlaying)
+		{
+			Game.Instance.DialogController.StopDialog();
+			StartDialog();
+		}
+	}
+
+	public void RestartGame()
+	{
+		if (Application.isPlaying)
+		{
+			BlueprintAreaPreset blueprintAreaPreset = Game.Instance.CurrentlyLoadedArea?.DefaultPreset;
+			if (blueprintAreaPreset == null)
+			{
+				PFLog.Default.Error("DebugDialogPlayer: no area preset to restart from");
+				return;
+			}
+			MoveUnitsToGarage();
+			DialogOverride = Dialog;
+			CheatsTransfer.StartNewGame(blueprintAreaPreset);
 		}
 	}
 

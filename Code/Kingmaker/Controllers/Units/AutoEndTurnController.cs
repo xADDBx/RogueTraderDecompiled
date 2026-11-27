@@ -53,7 +53,7 @@ public class AutoEndTurnController : IControllerTick, IController
 		if (currentUnit.IsPlayerFaction && !turnController.IsSpaceCombat && (!turnController.IsPlayerTurn || currentUnit.GetCommandsOptional()?.Current == null) && (bool)SettingsRoot.Game.TurnBased.AutoEndTurn)
 		{
 			PartUnitCombatState combatStateOptional = currentUnit.GetCombatStateOptional();
-			if (combatStateOptional != null && combatStateOptional.ActionPointsBlue == 0f && combatStateOptional.ActionPointsYellow == 0 && !currentUnit.HasAnyAvailableBonusAbility())
+			if (combatStateOptional != null && combatStateOptional.ActionPointsBlue == 0f && combatStateOptional.ActionPointsYellow == 0 && !currentUnit.HasAnyAvailableBonusAbility() && !Game.Instance.UnitMovableAreaController.HasMovableReachableCells(currentUnit as BaseUnitEntity))
 			{
 				TryEndTurn();
 			}

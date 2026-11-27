@@ -5,9 +5,11 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Abilities;
+using Kingmaker.Code.UI.MVVM.VM.Slots;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Enums;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -18,6 +20,7 @@ using Kingmaker.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Careers.RankEnt
 using Kingmaker.UnitLogic.Levelup;
 using Kingmaker.UnitLogic.Levelup.Selections;
 using Kingmaker.UnitLogic.Levelup.Selections.Feature;
+using Kingmaker.UnitLogic.Levelup.Selections.Prerequisites;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Progression.Features;
 using Kingmaker.UnitLogic.Progression.Features.Advancements;
@@ -51,6 +54,8 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 
 	public readonly ReactiveCommand OnFilterChange = new ReactiveCommand();
 
+	public readonly ReactiveProperty<string> SearchText = new ReactiveProperty<string>(string.Empty);
+
 	private TooltipBaseTemplate m_HintTooltip;
 
 	private TooltipBaseTemplate m_Tooltip;
@@ -64,6 +69,8 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 	private readonly Action<IRankEntrySelectItem> m_SelectAction;
 
 	private List<RankEntryFeatureGroupVM> m_ShowGroupList;
+
+	private List<IDisposable> m_FilterElements = new List<IDisposable>();
 
 	private readonly ReactiveProperty<SelectionStateFeature> m_SelectionStateFeature = new ReactiveProperty<SelectionStateFeature>();
 
@@ -85,6 +92,8 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 
 	private FeatureGroupingMode m_LastNonFavouriteGroupingMode = FeatureGroupingMode.BySource;
 
+	private static readonly HashSet<string> ReportedPrerequisiteCycles = new HashSet<string>();
+
 	private static readonly FeaturesFilter.FeatureFilterType[] DropdownGroupOrder = new FeaturesFilter.FeatureFilterType[7]
 	{
 		FeaturesFilter.FeatureFilterType.ArchetypeFilter,
@@ -95,6 +104,8 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		FeaturesFilter.FeatureFilterType.SupportFilter,
 		FeaturesFilter.FeatureFilterType.UniversalFilter
 	};
+
+	public ItemsFilterSearchVM SearchVM { get; private set; }
 
 	public CharInfoFeatureVM UltimateFeature { get; }
 
@@ -189,6 +200,18 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		}
 	}
 
+	public bool ShowSearch
+	{
+		get
+		{
+			if (!IsShipContext)
+			{
+				return FeaturesFilterVM != null;
+			}
+			return false;
+		}
+	}
+
 	public int EntryRank => Rank;
 
 	public BoolReactiveProperty HasUnavailableFeatures { get; } = new BoolReactiveProperty();
@@ -206,19 +229,24 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			BlueprintFeature correctUltimateFeature = GetCorrectUltimateFeature(careerPathVM);
 			AddDisposable(UltimateFeature = new CharInfoFeatureVM(new UIFeature(correctUltimateFeature ?? careerPathVM.CareerPathUIMetaData.UltimateFeatures.FirstOrDefault()), careerPathVM.Unit));
 		}
+		AddDisposable(SearchVM = new ItemsFilterSearchVM(SearchText));
 		if (RankEntryUtils.HasFilter(FeatureGroup))
 		{
-			FeaturesFilterVM = new FeaturesFilterVM();
-			FeaturesFilterVM.CurrentFilter.Subscribe(delegate
+			FeaturesFilterVM = AddDisposableAndReturn(new FeaturesFilterVM());
+			AddDisposable(FeaturesFilterVM.CurrentFilter.Subscribe(delegate
 			{
 				HandleFilterChange();
-			});
+			}));
 			if (!IsShipContext)
 			{
-				GroupingMode.Subscribe(delegate
+				AddDisposable(GroupingMode.Subscribe(delegate
 				{
 					HandleFilterChange();
-				});
+				}));
+				AddDisposable(SearchText.Skip(1).Subscribe(delegate
+				{
+					HandleFilterChange();
+				}));
 			}
 		}
 		else
@@ -288,7 +316,8 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			int num = 0;
 			RankEntrySelectionFeatureVM featureToCheck = entryToFirstPrerequisiteFact.Keys.FirstOrDefault((RankEntrySelectionFeatureVM kvp) => kvp.Feature == f.Value);
 			string arg = featureToCheck?.DisplayName ?? f.Key.DisplayName;
-			while (featureToCheck != null)
+			HashSet<RankEntrySelectionFeatureVM> hashSet = new HashSet<RankEntrySelectionFeatureVM> { f.Key };
+			while (featureToCheck != null && hashSet.Add(featureToCheck))
 			{
 				num++;
 				featureToCheck = entryToFirstPrerequisiteFact.Keys.FirstOrDefault((RankEntrySelectionFeatureVM kvp) => kvp.Feature == entryToFirstPrerequisiteFact[featureToCheck]);
@@ -296,6 +325,10 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 				{
 					arg = featureToCheck.DisplayName;
 				}
+			}
+			if (featureToCheck != null)
+			{
+				ReportPrerequisiteCycle(f.Key, featureToCheck);
 			}
 			return (Key: f.Key, $"{arg}_{num}");
 		}).ToDictionary(((RankEntrySelectionFeatureVM Key, string) t) => t.Key, ((RankEntrySelectionFeatureVM Key, string) t) => t.Item2);
@@ -311,6 +344,14 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		}
 	}
 
+	private static void ReportPrerequisiteCycle(RankEntrySelectionFeatureVM start, RankEntrySelectionFeatureVM repeated)
+	{
+		if (ReportedPrerequisiteCycles.Add(start.Feature.AssetGuid))
+		{
+			PFLog.UI.Error("Cyclic feature prerequisites: " + start.Feature.name + " (" + start.Feature.AssetGuid + ") reaches " + repeated.Feature.name + " (" + repeated.Feature.AssetGuid + ") twice through its first PrerequisiteFact. Levelup sorting stopped the chain walk.");
+		}
+	}
+
 	private List<(BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>)> CreateSelectionItems(CareerPathVM careerPathVM)
 	{
 		BaseUnitEntity baseUnitEntity = careerPathVM.Unit;
@@ -321,21 +362,22 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		List<FeatureSelectionItem> list = m_SelectionFeature.GetSelectionItems(baseUnitEntity, careerPathVM.CareerPath).ToList();
 		int entryId = m_CareerPathVM.RankEntriesScan.IndexOf(this);
 		m_CareerPathVM.AddedOnLevelUpFeatures?.ExcludeUnavailableFeatures(FeatureGroup, entryId, list);
-		List<BlueprintFact> source = (from f in baseUnitEntity.Facts.List
+		List<BlueprintFact> featureFromHigherTiers = (from f in baseUnitEntity.Facts.List
 			where f.FirstSource?.Blueprint is BlueprintCareerPath blueprintCareerPath && blueprintCareerPath.Tier > careerPathVM.CareerPath.Tier
 			select f.Blueprint).ToList();
-		Dictionary<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>> dictionary = new Dictionary<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>>();
+		Dictionary<StatType, FeatureSelectionItem> dictionary = PickStatAdvancementRepresentatives(list.Where((FeatureSelectionItem i) => !featureFromHigherTiers.Contains(i.SourceBlueprint)), baseUnitEntity);
+		Dictionary<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>> dictionary2 = new Dictionary<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>>();
 		List<BlueprintFeature> list2 = new List<BlueprintFeature>();
 		RankEntrySelectionFeatureVM.UpdateUnitFacts(baseUnitEntity);
 		List<RankEntrySelectionFeatureVM> value2;
 		foreach (FeatureSelectionItem item4 in list)
 		{
-			if (!dictionary.TryGetValue(item4.SourceBlueprint, out var value))
+			if (!dictionary2.TryGetValue(item4.SourceBlueprint, out var value))
 			{
-				value2 = (dictionary[item4.SourceBlueprint] = new List<RankEntrySelectionFeatureVM>());
+				value2 = (dictionary2[item4.SourceBlueprint] = new List<RankEntrySelectionFeatureVM>());
 				value = value2;
 			}
-			if (!list2.Contains(item4.Feature) && !source.Contains(item4.SourceBlueprint))
+			if (!list2.Contains(item4.Feature) && !featureFromHigherTiers.Contains(item4.SourceBlueprint) && (!(item4.Feature is BlueprintStatAdvancement blueprintStatAdvancement) || !(dictionary[blueprintStatAdvancement.Stat] != item4)))
 			{
 				RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM = ((!(item4.Feature is BlueprintStatAdvancement)) ? new RankEntrySelectionFeatureVM(this, careerPathVM, item4, m_SelectionStateFeature, SelectFeature) : new RankEntrySelectionStatVM(this, careerPathVM, item4, m_SelectionStateFeature, SelectFeature));
 				RankEntrySelectionFeatureVM item = rankEntrySelectionFeatureVM;
@@ -344,7 +386,7 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			}
 		}
 		List<(BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>)> list4 = new List<(BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>)>();
-		foreach (KeyValuePair<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>> item5 in dictionary)
+		foreach (KeyValuePair<BlueprintScriptableObject, List<RankEntrySelectionFeatureVM>> item5 in dictionary2)
 		{
 			item5.Deconstruct(out var key, out value2);
 			BlueprintScriptableObject item2 = key;
@@ -361,6 +403,35 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		}).ToList();
 	}
 
+	private Dictionary<StatType, FeatureSelectionItem> PickStatAdvancementRepresentatives(IEnumerable<FeatureSelectionItem> selectionItems, BaseUnitEntity unit)
+	{
+		FeatureSelectionItem? pendingItem = m_SelectionStateFeature.Value?.SelectionItem;
+		BlueprintFeature committedFeature = m_CareerPathVM.Unit.Progression.GetSelectedFeature(m_CareerPathVM.CareerPath, Rank, m_SelectionFeature)?.Feature;
+		Dictionary<StatType, FeatureSelectionItem> dictionary = new Dictionary<StatType, FeatureSelectionItem>();
+		foreach (IGrouping<StatType, FeatureSelectionItem> item in from i in selectionItems
+			where i.Feature is BlueprintStatAdvancement
+			group i by ((BlueprintStatAdvancement)i.Feature).Stat)
+		{
+			List<FeatureSelectionItem> list = item.ToList();
+			int num = list.FindIndex(delegate(FeatureSelectionItem i)
+			{
+				FeatureSelectionItem value = i;
+				FeatureSelectionItem? featureSelectionItem = pendingItem;
+				return value == featureSelectionItem || i.Feature == committedFeature;
+			});
+			if (num < 0)
+			{
+				num = list.FindIndex(delegate(FeatureSelectionItem i)
+				{
+					CalculatedPrerequisite calculatedPrerequisite = CalculatedPrerequisite.Calculate(null, i, unit);
+					return calculatedPrerequisite == null || calculatedPrerequisite.Value;
+				});
+			}
+			dictionary[item.Key] = list[Math.Max(num, 0)];
+		}
+		return dictionary;
+	}
+
 	protected override void DisposeImplementation()
 	{
 		m_ShowGroupList?.ForEach(delegate(RankEntryFeatureGroupVM vm)
@@ -368,6 +439,44 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			vm.Dispose();
 		});
 		m_ShowGroupList?.Clear();
+		DisposeFilterElements(m_FilterElements);
+	}
+
+	private void DisposeGroups(List<RankEntryFeatureGroupVM> groups)
+	{
+		if (groups != null && groups != m_ShowGroupList)
+		{
+			groups.ForEach(delegate(RankEntryFeatureGroupVM vm)
+			{
+				vm.Dispose();
+			});
+			groups.Clear();
+		}
+	}
+
+	private T AddFilterElement<T>(T element) where T : IDisposable
+	{
+		m_FilterElements.Add(element);
+		return element;
+	}
+
+	private List<IDisposable> TakeFilterElements()
+	{
+		List<IDisposable> filterElements = m_FilterElements;
+		m_FilterElements = new List<IDisposable>();
+		return filterElements;
+	}
+
+	private static void DisposeFilterElements(List<IDisposable> elements)
+	{
+		if (elements != null)
+		{
+			elements.ForEach(delegate(IDisposable element)
+			{
+				element.Dispose();
+			});
+			elements.Clear();
+		}
 	}
 
 	private void TryAddEmptyAscensionGroup(List<RankEntryFeatureGroupVM> rankEntryFeatureGroupVms)
@@ -447,9 +556,12 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 
 	public void HandleClick()
 	{
+		List<RankEntryFeatureGroupVM> showGroupList = m_ShowGroupList;
 		m_ShowGroupList = CreateGroups();
 		m_SelectAction?.Invoke(this);
 		HandleFilterChange();
+		SetSelectedFeature(SelectedFeature.Value?.Feature);
+		DisposeGroups(showGroupList);
 	}
 
 	public void ClearSelectedFeature()
@@ -552,9 +664,11 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		{
 			m_ShowGroupList = CreateGroups();
 		}
+		List<IDisposable> elements = TakeFilterElements();
 		if (IsShipContext)
 		{
 			RunLegacyFilterPipeline(FeaturesFilterVM?.CurrentFilter.Value);
+			DisposeFilterElements(elements);
 			return;
 		}
 		bool flag = false;
@@ -578,16 +692,31 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			all.RemoveAll((VirtualListElementVMBase f) => f is RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM && rankEntrySelectionFeatureVM.FeatureState.Value == RankFeatureState.NotSelectable && rankEntrySelectionFeatureVM.Feature.HideNotAvailibleInUI && rankEntrySelectionFeatureVM.UnitCanTakeFeature);
 			list.AddRange(all);
 		}
+		string searchQuery = SearchText.Value;
+		bool num = !string.IsNullOrWhiteSpace(searchQuery);
+		if (num)
+		{
+			list = list.Where((VirtualListElementVMBase f) => MatchesSearch(f, searchQuery)).ToList();
+		}
 		FilteredGroupList.Clear();
-		if (GroupingMode.Value == FeatureGroupingMode.Favourites)
+		if (num)
+		{
+			list.Sort(CompareFeatureItems);
+			foreach (VirtualListElementVMBase item in list)
+			{
+				item.Active.Value = true;
+			}
+			FilteredGroupList.AddRange(list);
+		}
+		else if (GroupingMode.Value == FeatureGroupingMode.Favourites)
 		{
 			List<VirtualListElementVMBase> list2 = (from f in list.OfType<BaseRankEntryFeatureVM>()
 				where f.IsFavorite
 				select f).Cast<VirtualListElementVMBase>().ToList();
 			list2.Sort(CompareFeatureItems);
-			foreach (VirtualListElementVMBase item in list2)
+			foreach (VirtualListElementVMBase item2 in list2)
 			{
-				item.Active.Value = true;
+				item2.Active.Value = true;
 			}
 			FilteredGroupList.AddRange(list2);
 		}
@@ -608,18 +737,21 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		}
 		OnFilterChange?.Execute();
 		HasUnavailableFeatures.Value = flag;
+		DisposeFilterElements(elements);
 	}
 
 	private void RunLegacyFilterPipeline(FeaturesFilter.FeatureFilterType? filter)
 	{
+		List<RankEntryFeatureGroupVM> list = null;
 		if (filter == FeaturesFilter.FeatureFilterType.FavoritesFilter)
 		{
+			list = m_ShowGroupList;
 			m_ShowGroupList = CreateGroups();
 		}
 		bool flag = false;
 		bool flag2 = false;
-		List<VirtualListElementVMBase> list = new List<VirtualListElementVMBase>();
 		List<VirtualListElementVMBase> list2 = new List<VirtualListElementVMBase>();
+		List<VirtualListElementVMBase> list3 = new List<VirtualListElementVMBase>();
 		FilteredGroupList.Clear();
 		foreach (RankEntryFeatureGroupVM showGroup in m_ShowGroupList)
 		{
@@ -630,11 +762,11 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 				return obj3 != null && obj3.FeatureState.Value == RankFeatureState.NotSelectable;
 			});
 			filtered.RemoveAll((VirtualListElementVMBase f) => f is RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM3 && rankEntrySelectionFeatureVM3.FeatureState.Value == RankFeatureState.NotSelectable && rankEntrySelectionFeatureVM3.Feature.HideNotAvailibleInUI && rankEntrySelectionFeatureVM3.UnitCanTakeFeature);
-			list.AddRange(filtered.Where((VirtualListElementVMBase f) => f is RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM2 && !rankEntrySelectionFeatureVM2.UnitCanTakeFeature));
+			list2.AddRange(filtered.Where((VirtualListElementVMBase f) => f is RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM2 && !rankEntrySelectionFeatureVM2.UnitCanTakeFeature));
 			filtered.RemoveAll((VirtualListElementVMBase f) => f is RankEntrySelectionFeatureVM rankEntrySelectionFeatureVM && !rankEntrySelectionFeatureVM.UnitCanTakeFeature);
 			if (Game.Instance.Player.UISettings.ShowUnavailableFeatures)
 			{
-				list2.AddRange(filtered.Where(delegate(VirtualListElementVMBase f)
+				list3.AddRange(filtered.Where(delegate(VirtualListElementVMBase f)
 				{
 					BaseRankEntryFeatureVM obj2 = f as BaseRankEntryFeatureVM;
 					return obj2 != null && obj2.FeatureState.Value == RankFeatureState.NotSelectable;
@@ -647,25 +779,30 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 			});
 			if (flag && filtered.Any())
 			{
-				FilteredGroupList.Add(AddDisposableAndReturn(new SeparatorElementVM()));
+				FilteredGroupList.Add(AddFilterElement(new SeparatorElementVM()));
 			}
 			FilteredGroupList.AddRange(filtered);
 			flag = filtered.Any();
 		}
-		if (list.Count > 0)
+		if (list2.Count > 0)
 		{
 			if (FilteredGroupList.Count > 0)
 			{
-				FilteredGroupList.Add(AddDisposableAndReturn(new SeparatorElementVM()));
+				FilteredGroupList.Add(AddFilterElement(new SeparatorElementVM()));
 			}
-			FilteredGroupList.AddRange(list);
-		}
-		if (list2.Count > 0)
-		{
 			FilteredGroupList.AddRange(list2);
+		}
+		if (list3.Count > 0)
+		{
+			FilteredGroupList.AddRange(list3);
 		}
 		OnFilterChange?.Execute();
 		HasUnavailableFeatures.Value = flag2;
+		if (list != null)
+		{
+			SetSelectedFeature(SelectedFeature.Value?.Feature);
+			DisposeGroups(list);
+		}
 	}
 
 	private static int GetFeatureSortPriority(VirtualListElementVMBase item)
@@ -717,6 +854,28 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 		string strA = (a as BaseRankEntryFeatureVM)?.DisplayName ?? string.Empty;
 		string strB = (b as BaseRankEntryFeatureVM)?.DisplayName ?? string.Empty;
 		return string.Compare(strA, strB, StringComparison.CurrentCulture);
+	}
+
+	private static bool MatchesSearch(VirtualListElementVMBase item, string query)
+	{
+		if (!(item is BaseRankEntryFeatureVM baseRankEntryFeatureVM))
+		{
+			return false;
+		}
+		if (!ContainsIgnoreCase(baseRankEntryFeatureVM.DisplayName, query))
+		{
+			return ContainsIgnoreCase(baseRankEntryFeatureVM.FactDescription, query);
+		}
+		return true;
+	}
+
+	private static bool ContainsIgnoreCase(string source, string query)
+	{
+		if (!string.IsNullOrEmpty(source))
+		{
+			return source.IndexOf(query, StringComparison.InvariantCultureIgnoreCase) >= 0;
+		}
+		return false;
 	}
 
 	private void GroupFeaturesByFilterType(List<VirtualListElementVMBase> flatFeatures)
@@ -789,13 +948,13 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 	{
 		bool value2;
 		bool flag = !m_SourceGroupExpansionState.TryGetValue(sourceKey, out value2) || value2;
-		AvailableTalentsDropDownVM availableTalentsDropDownVM = AddDisposableAndReturn(new AvailableTalentsDropDownVM(FeaturesFilter.FeatureFilterType.None, title, flag));
+		AvailableTalentsDropDownVM availableTalentsDropDownVM = AddFilterElement(new AvailableTalentsDropDownVM(FeaturesFilter.FeatureFilterType.None, title, flag));
 		availableTalentsDropDownVM.FeatureCount = features.Count;
 		availableTalentsDropDownVM.GroupedFeatures = features;
-		availableTalentsDropDownVM.IsExpanded.Subscribe(delegate(bool value)
+		AddFilterElement(availableTalentsDropDownVM.IsExpanded.Subscribe(delegate(bool value)
 		{
 			m_SourceGroupExpansionState[sourceKey] = value;
-		});
+		}));
 		FilteredGroupList.Add(availableTalentsDropDownVM);
 		foreach (VirtualListElementVMBase feature in features)
 		{
@@ -825,13 +984,13 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 	{
 		bool value2;
 		bool flag = !m_GroupExpansionState.TryGetValue(filterType, out value2) || value2;
-		AvailableTalentsDropDownVM availableTalentsDropDownVM = AddDisposableAndReturn(new AvailableTalentsDropDownVM(filterType, title, flag));
+		AvailableTalentsDropDownVM availableTalentsDropDownVM = AddFilterElement(new AvailableTalentsDropDownVM(filterType, title, flag));
 		availableTalentsDropDownVM.FeatureCount = features.Count;
 		availableTalentsDropDownVM.GroupedFeatures = features;
-		availableTalentsDropDownVM.IsExpanded.Subscribe(delegate(bool value)
+		AddFilterElement(availableTalentsDropDownVM.IsExpanded.Subscribe(delegate(bool value)
 		{
 			m_GroupExpansionState[filterType] = value;
-		});
+		}));
 		FilteredGroupList.Add(availableTalentsDropDownVM);
 		foreach (VirtualListElementVMBase feature in features)
 		{
@@ -883,14 +1042,16 @@ public class RankEntrySelectionVM : VirtualListElementVMBase, IRankEntrySelectIt
 
 	public void UpdateFeatures()
 	{
+		List<RankEntryFeatureGroupVM> showGroupList = m_ShowGroupList;
 		m_ShowGroupList = CreateGroups();
 		HandleFilterChange();
 		SetSelectedFeature(SelectedFeature.Value?.Feature);
+		DisposeGroups(showGroupList);
 	}
 
 	public void UpdateReadOnlyState()
 	{
-		m_ShowGroupList.ForEach(delegate(RankEntryFeatureGroupVM g)
+		m_ShowGroupList?.ForEach(delegate(RankEntryFeatureGroupVM g)
 		{
 			g.UpdateReadOnlyState();
 		});

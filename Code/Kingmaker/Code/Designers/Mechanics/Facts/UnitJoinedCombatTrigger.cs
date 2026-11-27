@@ -8,6 +8,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Buffs;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -29,7 +30,10 @@ public class UnitJoinedCombatTrigger : UnitFactComponentDelegate, IUnitCombatHan
 
 	public void HandleUnitJoinCombat()
 	{
-		RunActions();
+		if (!base.Owner.IsInSuppressedUnitReplacement())
+		{
+			RunActions();
+		}
 	}
 
 	public void HandleUnitLeaveCombat()

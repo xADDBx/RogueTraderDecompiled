@@ -186,7 +186,7 @@ public static class PartyAutoFormationHelper
 	}
 
 	[UsedImplicitly]
-	[Cheat(Name = "update_auto_formation", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "update_auto_formation", Description = "Recomputes the party's auto-formation layout.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static void UpdateAutoFormation()
 	{
 		Game.Instance.Player.FormationManager.UpdateAutoFormation();

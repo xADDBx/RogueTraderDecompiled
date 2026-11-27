@@ -1,6 +1,7 @@
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
+using Kingmaker.Localization;
 using Kingmaker.UI.Models.Log.GameLogCntxt;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Buffs;
@@ -40,9 +41,11 @@ public class WarhammerAbilityTargetHasBuffRank : BlueprintComponent, IAbilityTar
 
 	public string GetAbilityTargetRestrictionUIText(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		return (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoConditionAndBuff : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasConditionOrBuff).ToString(delegate
+		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasConditionOrBuff : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoConditionAndBuff);
+		int displayedRank = ((!maxRank) ? rank : (Buff?.MaxRank ?? 0));
+		return obj.ToString(delegate
 		{
-			GameLogContext.Text = $"{Buff.name} ({rank})";
+			GameLogContext.Text = $"{Buff?.Name} ({displayedRank})";
 		});
 	}
 }

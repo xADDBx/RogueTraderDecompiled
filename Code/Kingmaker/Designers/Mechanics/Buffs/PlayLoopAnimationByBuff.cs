@@ -1,6 +1,8 @@
+using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem;
+using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -9,6 +11,7 @@ using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Visual.Animation.Actions;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Kingmaker.Visual.Animation.Kingmaker.Actions;
@@ -40,8 +43,16 @@ public class PlayLoopAnimationByBuff : UnitBuffComponentDelegate, IUnitCommandSt
 	[SerializeField]
 	private UnitAnimationAction m_DeactivationAction;
 
+	[Tooltip("Если включено, deactivation-анимация доиграет до конца и не будет прервана другими анимациями")]
+	[SerializeField]
+	private bool m_DeactivationActionUninterruptible;
+
 	[SerializeField]
 	private BlueprintBuffReference m_SuppressionBuff;
+
+	[Tooltip("Если включено, loop-анимация НЕ запускается автоматически при активации баффа/присоединении вью — ею полностью управляет внешний код через TrySetAction/TryResetAction/TryRequeueAction (например, реконсилятор овервотча, гасящий позу в укрытии).")]
+	[SerializeField]
+	private bool m_ExternallyDriven;
 
 	public BlueprintBuff SuppressionBuff => m_SuppressionBuff?.Get();
 
@@ -52,7 +63,10 @@ public class PlayLoopAnimationByBuff : UnitBuffComponentDelegate, IUnitCommandSt
 
 	protected override void OnActivateOrPostLoad()
 	{
-		TrySetAction(ObjectExtensions.Or(base.Owner.View, null)?.AnimationManager);
+		if (!m_ExternallyDriven)
+		{
+			TrySetAction(ObjectExtensions.Or(base.Owner.View, null)?.AnimationManager);
+		}
 		base.OnActivateOrPostLoad();
 	}
 
@@ -66,41 +80,46 @@ public class PlayLoopAnimationByBuff : UnitBuffComponentDelegate, IUnitCommandSt
 
 	protected override void OnViewDidAttach()
 	{
-		TrySetAction(ObjectExtensions.Or(base.Owner.View, null)?.AnimationManager);
+		if (!m_ExternallyDriven)
+		{
+			TrySetAction(ObjectExtensions.Or(base.Owner.View, null)?.AnimationManager);
+		}
 		base.OnViewDidAttach();
 	}
 
 	protected override void OnViewWillDetach()
 	{
 		TryResetAction(ObjectExtensions.Or(base.Owner.View, null)?.AnimationManager);
-		base.OnViewDidAttach();
+		base.OnViewWillDetach();
 	}
 
 	public void TrySetAction(UnitAnimationManager animationManager, bool skipEnter = false)
 	{
-		if (animationManager != null)
+		if (animationManager != null && BuffLoopAction != null)
 		{
-			UnitAnimationActionHandle buffLoopAction = animationManager.BuffLoopAction;
-			if (buffLoopAction != null && !buffLoopAction.IsReleased && buffLoopAction.Action is WarhammerBuffLoopAction warhammerBuffLoopAction && !warhammerBuffLoopAction.IsExiting(buffLoopAction))
+			if (animationManager.HasLiveBuffLoopAction)
 			{
 				PFLog.Animations.Error(base.Fact.Blueprint, $"Trying to start BuffLoopAction {BuffLoopAction} before removing the previous one. This is not properly supported!");
 			}
 			UnitAnimationActionHandle unitAnimationActionHandle = (UnitAnimationActionHandle)animationManager.CreateHandle(BuffLoopAction);
 			unitAnimationActionHandle.SkipEnterAnimation = skipEnter;
-			animationManager.Execute(unitAnimationActionHandle);
 			animationManager.BuffLoopAction = unitAnimationActionHandle;
+			animationManager.Execute(unitAnimationActionHandle);
 		}
 	}
 
 	public void TryRequeueAction(UnitAnimationManager animationManager, bool skipEnter = false)
 	{
-		BuffLoopAction.ExecutionMode = ExecutionMode.Sequenced;
-		TrySetAction(animationManager, skipEnter);
+		if (!(BuffLoopAction == null))
+		{
+			BuffLoopAction.ExecutionMode = ExecutionMode.Sequenced;
+			TrySetAction(animationManager, skipEnter);
+		}
 	}
 
 	public void TryResetAction(UnitAnimationManager animationManager)
 	{
-		if (animationManager != null && animationManager.BuffLoopAction != null)
+		if (BuffLoopAction != null && animationManager != null && animationManager.BuffLoopAction != null)
 		{
 			if (animationManager.BuffLoopAction.Action is WarhammerBuffLoopAction warhammerBuffLoopAction)
 			{
@@ -117,9 +136,29 @@ public class PlayLoopAnimationByBuff : UnitBuffComponentDelegate, IUnitCommandSt
 	{
 		if (!(animationManager == null) && !(m_DeactivationAction == null))
 		{
-			AnimationActionHandle handle = animationManager.CreateHandle(m_DeactivationAction);
-			animationManager.Execute(handle);
+			AnimationActionHandle animationActionHandle = animationManager.CreateHandle(m_DeactivationAction);
+			animationActionHandle.IsExclusive = m_DeactivationActionUninterruptible;
+			animationManager.Execute(animationActionHandle);
 		}
+	}
+
+	public static void ResetLoopActions(Entity owner, UnitAnimationManager animationManager)
+	{
+		owner.Facts.GetAll((EntityFact ef) => ef.GetComponent<PlayLoopAnimationByBuff>() != null).ForEach(delegate(EntityFact ef)
+		{
+			ef.CallComponents(delegate(PlayLoopAnimationByBuff playLoop)
+			{
+				playLoop.TryResetAction(animationManager);
+			});
+		});
+	}
+
+	public static void RestoreLoopAction(Entity owner, UnitAnimationManager animationManager)
+	{
+		owner.Facts.GetAll((EntityFact ef) => ef.GetComponent<PlayLoopAnimationByBuff>() != null).FirstOrDefault()?.CallComponents(delegate(PlayLoopAnimationByBuff playLoop)
+		{
+			playLoop.TrySetAction(animationManager, skipEnter: true);
+		});
 	}
 
 	public void HandleUnitCommandDidStart(AbstractUnitCommand command)

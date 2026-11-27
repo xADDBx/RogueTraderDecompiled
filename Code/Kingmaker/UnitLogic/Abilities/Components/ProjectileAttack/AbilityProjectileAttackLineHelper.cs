@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
-using Kingmaker.Blueprints.Root.Fx;
 using Kingmaker.Controllers.Projectiles;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
@@ -50,9 +49,12 @@ public static class AbilityProjectileAttackLineHelper
 
 	private const int VerticalDeviationLimit = 1;
 
+	private const int RedirectionFloorImpactDistanceCells = 1;
+
 	public static IEnumerator<AbilityDeliveryTarget> DeliverLine(AbilityExecutionContext context, BlueprintProjectile projectileBlueprint, AbilityProjectileAttackLine attackLine)
 	{
 		TargetWrapper targetWrapper = null;
+		Vector3? launchPosition = null;
 		while (true)
 		{
 			CustomGridNodeBase fromNode = attackLine.FromNode;
@@ -70,7 +72,8 @@ public static class AbilityProjectileAttackLineHelper
 			Vector3 vector3Position = fromNode.Vector3Position;
 			Vector3 vector3Position2 = nodes[nodes.Count - 1].Vector3Position;
 			Vector3 position = context.Caster.Position;
-			TargetWrapper projectileTarget = GetProjectileTarget(context, attackLine, hits, targetWrapper);
+			MechanicEntity aimEntity;
+			TargetWrapper projectileTarget = GetProjectileTarget(context, attackLine, hits, targetWrapper, out aimEntity);
 			Vector3 projectileMisdirectionOffset = GetProjectileMisdirectionOffset(position, projectileTarget.Point, 0.15f);
 			bool isCoverHit = false;
 			if (hits.Length != 0)
@@ -86,7 +89,7 @@ public static class AbilityProjectileAttackLineHelper
 					}
 				}
 			}
-			TargetWrapper targetWrapper2 = ((targetWrapper != null) ? targetWrapper : new TargetWrapper(position, null, context.Caster));
+			TargetWrapper launcher = ((targetWrapper != null) ? targetWrapper : new TargetWrapper(position, null, context.Caster));
 			int value = context.Ability.RangeCells;
 			if (hits.Length != 0)
 			{
@@ -94,15 +97,17 @@ public static class AbilityProjectileAttackLineHelper
 				for (int i = 0; i < array.Length; i++)
 				{
 					AbilityProjectileAttackLine.HitData hitData2 = array[i];
-					if (hitData2.IsRedirecting || hitData2.IsBlocking)
+					if (hitData2.IsDeflecting || hitData2.IsBlocking)
 					{
 						isCoverHit = true;
-						value = WarhammerGeometryUtils.DistanceToInCells(targetWrapper2.Point, default(IntRect), hitData2.Entity.Center, default(IntRect));
+						value = WarhammerGeometryUtils.DistanceToInCells(launcher.Point, default(IntRect), hitData2.Entity.Center, default(IntRect));
 						break;
 					}
 				}
 			}
-			Projectile projectile = (attackLine.Projectile = new ProjectileLauncher(projectileBlueprint, targetWrapper2, projectileTarget).Ability(context.Ability).MaxRangeCells(value).Index(attackLine.Index)
+			Projectile projectile = (attackLine.Projectile = new ProjectileLauncher(projectileBlueprint, launcher, projectileTarget).Ability(context.Ability).AimEntity(aimEntity).LaunchPosition(launchPosition)
+				.MaxRangeCells(value)
+				.Index(attackLine.Index)
 				.MisdirectionOffset(projectileMisdirectionOffset)
 				.IsCoverHit(isCoverHit)
 				.Launch());
@@ -123,7 +128,7 @@ public static class AbilityProjectileAttackLineHelper
 				{
 					attackLine.GetOrCreateHitEntities().Add(hitData4.Entity);
 				}
-				List<RicochetHelper.RicochetTargetData> orCreateRicochetTargets = hitData4.RollDamageRule.ResultRuleOverpenetration.GetOrCreateRicochetTargets(hitData4.Node, attackLine.GetOrCreateHitEntities(), projectile.GetTargetPoint());
+				List<RicochetHelper.RicochetTargetData> orCreateRicochetTargets = hitData4.RollDamageRule.ResultRuleOverpenetration.GetOrCreateRicochetTargets(hitData4.Node, attackLine.GetOrCreateHitEntities(), projectile.ImpactPoint);
 				if (!orCreateRicochetTargets.Any())
 				{
 					break;
@@ -131,15 +136,12 @@ public static class AbilityProjectileAttackLineHelper
 				RicochetHelper.RicochetTargetData ricochetTargetData = orCreateRicochetTargets.Random(PFStatefulRandom.Mechanics);
 				attackLine.GetOrCreateHitEntities().Add(ricochetTargetData.RicochetTargetEntity);
 				(ReadonlyList<CustomGridNodeBase>, CustomGridNodeBase, CustomGridNodeBase) tuple = AbilityProjectileAttack.CollectNodes(ricochetTargetData.RicochetFromNode, ricochetTargetData.RicochetTargetEntity, context.Ability.RangeCells);
-				attackLine = new AbilityProjectileAttackLine(attackLine.ProjectileAttack, attackLine.Index, tuple.Item2, tuple.Item3, tuple.Item1, attackLine.WeaponAttackDamageDisabled, disableDodgeForAlly: true, attackLine.OverpenetrationDamage, attackLine.GetOrCreateHitEntities());
+				attackLine = new AbilityProjectileAttackLine(attackLine.ProjectileAttack, attackLine.Index, tuple.Item2, tuple.Item3, tuple.Item1, attackLine.WeaponAttackDamageDisabled, disableDodgeForAlly: true, attackLine.OverpenetrationDamage, attackLine.GetOrCreateHitEntities(), isChained: true);
 				targetWrapper = new TargetWrapper(ricochetTargetData.RicochetFromPoint, null, null);
+				launchPosition = projectile.GetViewTargetPoint();
 			}
-			else
+			else if (hits.Length != 0 && hits.Last().IsDeflecting)
 			{
-				if (hits.Length == 0 || !hits.Last().IsRedirecting)
-				{
-					break;
-				}
 				MechanicEntity deflector = hits.Last().Entity;
 				if (deflector == null)
 				{
@@ -147,7 +149,7 @@ public static class AbilityProjectileAttackLineHelper
 				}
 				List<MechanicEntity> list = (from p in Game.Instance.State.AllUnits
 					where !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && p.Health.HitPointsLeft > 0
-					where p.Facts.GetComponents((WarhammerDeflectionTarget c) => c.Caster == deflector).Any()
+					where p.Facts.HasComponent<WarhammerDeflectionTarget>((EntityFact f) => f.MaybeContext?.MaybeCaster == deflector)
 					select p).Cast<MechanicEntity>().ToList();
 				list.Remove(hits.Last().Entity);
 				list.RemoveAll((MechanicEntity p) => !p.IsEnemy(deflector));
@@ -158,32 +160,73 @@ public static class AbilityProjectileAttackLineHelper
 					break;
 				}
 				WeaponParticlesSnapMap weaponParticlesSnapMap = (deflector.GetFirstWeapon()?.HoldingSlot as WeaponSlot)?.FxSnapMap;
-				Vector3 point;
+				Vector3 value2;
 				if ((bool)weaponParticlesSnapMap)
 				{
 					FxBone fxBone = weaponParticlesSnapMap.Bones.FirstOrDefault();
-					point = ((fxBone == null || !fxBone.Transform) ? deflector.Center : fxBone.Transform.position);
+					value2 = ((fxBone == null || !fxBone.Transform) ? deflector.Center : fxBone.Transform.position);
 				}
 				else
 				{
-					point = deflector.Center;
+					value2 = deflector.Center;
 				}
 				MechanicEntity target = list.MinBy((MechanicEntity p) => deflector.DistanceToInCells(p));
 				(ReadonlyList<CustomGridNodeBase>, CustomGridNodeBase, CustomGridNodeBase) tuple2 = AbilityProjectileAttack.CollectNodes((CustomGridNodeBase)deflector.CurrentNode.node, target, context.Ability.RangeCells);
-				attackLine = new AbilityProjectileAttackLine(attackLine.ProjectileAttack, attackLine.Index, tuple2.Item2, tuple2.Item3, tuple2.Item1, attackLine.WeaponAttackDamageDisabled, disableDodgeForAlly: true);
-				targetWrapper = new TargetWrapper(point, null, null);
+				attackLine = new AbilityProjectileAttackLine(attackLine.ProjectileAttack, attackLine.Index, tuple2.Item2, tuple2.Item3, tuple2.Item1, attackLine.WeaponAttackDamageDisabled, disableDodgeForAlly: true, null, null, isChained: true);
+				targetWrapper = new TargetWrapper(deflector.EyePosition, null, null);
+				launchPosition = value2;
+			}
+			else
+			{
+				if (hits.Length == 0 || !hits.Last().IsProjectileRedirected)
+				{
+					break;
+				}
+				AbilityProjectileAttackLine.HitData hitData5 = hits.Last();
+				MechanicEntity entity = hitData5.Entity;
+				if (entity == null)
+				{
+					break;
+				}
+				MechanicEntity mechanicEntity = hitData5.RollPerformAttackRule.ResultAttackRedirectionRule?.RedirectionTarget;
+				Vector3 impactPoint = projectile.ImpactPoint;
+				Vector3 viewTargetPoint = projectile.GetViewTargetPoint();
+				attackLine.GetOrCreateHitEntities().Add(entity);
+				if (mechanicEntity == null)
+				{
+					new ProjectileLauncher(projectileBlueprint, new TargetWrapper(impactPoint, null, null), GetRedirectionFloorPoint(entity, launcher.Point)).Ability(context.Ability).LaunchPosition(viewTargetPoint).MaxRangeCells(context.Ability.RangeCells)
+						.Index(attackLine.Index)
+						.Launch();
+					break;
+				}
+				(ReadonlyList<CustomGridNodeBase>, CustomGridNodeBase, CustomGridNodeBase) tuple3 = AbilityProjectileAttack.CollectNodes((CustomGridNodeBase)entity.CurrentNode.node, mechanicEntity, context.Ability.RangeCells);
+				attackLine = new AbilityProjectileAttackLine(attackLine.ProjectileAttack, attackLine.Index, tuple3.Item2, tuple3.Item3, tuple3.Item1, attackLine.WeaponAttackDamageDisabled, disableDodgeForAlly: true, attackLine.OverpenetrationDamage, attackLine.GetOrCreateHitEntities(), isChained: true);
+				targetWrapper = new TargetWrapper(impactPoint, null, null);
+				launchPosition = viewTargetPoint;
 			}
 			hits = null;
 		}
 		attackLine.ReleaseHitEntities();
 	}
 
-	private static TargetWrapper GetProjectileTarget(AbilityExecutionContext context, AbilityProjectileAttackLine attackLine, AbilityProjectileAttackLine.HitData[] hits, [CanBeNull] TargetWrapper alternateLauncher)
+	private static Vector3 GetRedirectionFloorPoint(MechanicEntity redirector, Vector3 shotOrigin)
 	{
+		Vector3 vector = redirector.Position - shotOrigin;
+		vector.y = 0f;
+		if (vector.sqrMagnitude <= Mathf.Epsilon)
+		{
+			vector = redirector.Forward;
+		}
+		return (redirector.Position + vector.normalized * 1.Cells().Meters).GetNearestNodeXZUnwalkable()?.Vector3Position ?? redirector.Position;
+	}
+
+	private static TargetWrapper GetProjectileTarget(AbilityExecutionContext context, AbilityProjectileAttackLine attackLine, AbilityProjectileAttackLine.HitData[] hits, [CanBeNull] TargetWrapper alternateLauncher, [CanBeNull] out MechanicEntity aimEntity)
+	{
+		aimEntity = null;
 		CustomGridNodeBase customGridNodeBase = attackLine.Nodes.LastOrDefault((CustomGridNodeBase x) => IsNodeAffected(context.Ability, attackLine.FromNode, x, attackLine.StepHeight)) ?? attackLine.Nodes.Last();
 		AbilityProjectileAttackLine.HitData hitData = hits.LastItem();
 		bool sourceUnitHasRicochet = context.Caster.Facts.HasComponent<EnableRicochet>();
-		AbilityProjectileAttackLine.HitData hitData2 = hits.LastItem((AbilityProjectileAttackLine.HitData i) => (i.RollPerformAttackRule.ResultIsHit && i.Entity is UnitEntity) || (sourceUnitHasRicochet && i.Entity is DestructibleEntity));
+		AbilityProjectileAttackLine.HitData hitData2 = hits.LastItem((AbilityProjectileAttackLine.HitData i) => ((i.RollPerformAttackRule.ResultIsHit || i.IsProjectileRedirected) && i.Entity is UnitEntity) || (sourceUnitHasRicochet && i.Entity is DestructibleEntity));
 		Vector3 vector3Position;
 		if (hitData2.Empty)
 		{
@@ -211,32 +254,10 @@ public static class AbilityProjectileAttackLineHelper
 		{
 			return hitData2.Entity;
 		}
-		if (TryGetTargetPointByRandomLocator(hitData2.Entity, context, hitData.Node, out vector3Position))
-		{
-			return vector3Position;
-		}
 		vector3Position = hitData.Node.Vector3Position;
 		vector3Position.y = customGridNodeBase.Vector3Position.y + 1f;
+		aimEntity = hitData2.Entity;
 		return vector3Position;
-	}
-
-	private static bool TryGetTargetPointByRandomLocator(MechanicEntity unit, AbilityExecutionContext context, CustomGridNodeBase lastHitNode, out Vector3 result)
-	{
-		if (!(unit is UnitEntity unitEntity))
-		{
-			result = default(Vector3);
-			return false;
-		}
-		FxBone fxBone = ObjectExtensions.Or(unitEntity.View.ParticlesSnapMap, null)?.GetLocators(FxRoot.Instance.LocatorGroupTorso).Random(PFStatefulRandom.UnitLogic.Abilities);
-		if (fxBone == null)
-		{
-			result = default(Vector3);
-			return false;
-		}
-		Vector3 normalized = (fxBone.Transform.position - context.Caster.EyePosition).normalized;
-		float magnitude = (lastHitNode.Vector3Position - context.Caster.Position).magnitude;
-		result = context.Caster.EyePosition + normalized * magnitude;
-		return true;
 	}
 
 	private static IEnumerable<AbilityDeliveryTarget> HandleHit(AbilityProjectileAttackLine attackLine, AbilityProjectileAttackLine.HitData hitData)
@@ -458,7 +479,7 @@ public static class AbilityProjectileAttackLineHelper
 				LosCalculations.CoverType.Invisible => 1f, 
 				_ => (float)Rulebook.Trigger(new RuleCalculateCoverHitChance(ability.Caster, unit, ability.Data, cellCoverStatus, null)).ResultChance / 100f, 
 			};
-			dodgeChance = (unit.IsDead ? 1f : ability.CalculateDodgeChanceCached((UnitEntity)unit, cellCoverStatus));
+			dodgeChance = (unit.IsDeadOrUnconscious ? 1f : ability.CalculateDodgeChanceCached((UnitEntity)unit, cellCoverStatus));
 		}
 		if (unit is StarshipEntity target)
 		{

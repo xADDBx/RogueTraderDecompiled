@@ -7,3 +7,6 @@ public interface IEntityRevealedHandler : ISubscriber<IEntity>, ISubscriber
 {
 	void HandleEntityRevealed();
 }
+public interface IEntityRevealedHandler<TTag> : IEntityRevealedHandler, ISubscriber<IEntity>, ISubscriber, IEventTag<IEntityRevealedHandler, TTag>
+{
+}

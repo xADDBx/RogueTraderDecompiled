@@ -1,4 +1,5 @@
 using System;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Controllers.TurnBased;
@@ -24,7 +25,7 @@ namespace Kingmaker.UnitLogic.Parts;
 
 public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFactionHandler<EntitySubscriber>, IUnitFactionHandler, ISubscriber<IBaseUnitEntity>, IEventTag<IUnitFactionHandler, EntitySubscriber>, IPartyHandler<EntitySubscriber>, IPartyHandler, IEventTag<IPartyHandler, EntitySubscriber>, IPreparationTurnBeginHandler, IUnitSpawnHandler, ISubscriber<IAbstractUnitEntity>, IInGameHandler<EntitySubscriber>, IInGameHandler, ISubscriber<IEntity>, IEventTag<IInGameHandler, EntitySubscriber>, IHashable
 {
-	private static int PLACEMENT_RADIUS = 5;
+	private static int PLACEMENT_RADIUS = 15;
 
 	[JsonProperty]
 	private bool m_Initialized;
@@ -175,9 +176,13 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 		CustomGridNode currentUnwalkableNode = base.Owner.CurrentUnwalkableNode;
 		if (currentUnwalkableNode != null)
 		{
-			PetUnit.Position = GetFreeNodeAround(currentUnwalkableNode).Vector3Position;
-			PetUnit.LookAt(currentUnwalkableNode.Vector3Position);
-			PetUnit.MovementAgent.Blocker.BlockAt(PetUnit.Position);
+			CustomGridNodeBase freeNodeAround = GetFreeNodeAround(currentUnwalkableNode);
+			if (freeNodeAround != null)
+			{
+				PetUnit.Position = freeNodeAround.Vector3Position;
+				PetUnit.LookAt(currentUnwalkableNode.Vector3Position);
+				PetUnit.MovementAgent.Blocker.BlockAt(PetUnit.Position);
+			}
 		}
 	}
 
@@ -193,8 +198,13 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 		IsPetFollowing = false;
 	}
 
+	[CanBeNull]
 	private CustomGridNodeBase GetFreeNodeAround(CustomGridNode centerNode)
 	{
+		if (centerNode == null)
+		{
+			return null;
+		}
 		foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(centerNode, base.Owner.SizeRect, PLACEMENT_RADIUS))
 		{
 			if (PetUnit.CanStandHere(item))
@@ -202,7 +212,7 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 				return item;
 			}
 		}
-		return centerNode;
+		return null;
 	}
 
 	public void HandleFactionChanged()
@@ -235,6 +245,18 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 	{
 	}
 
+	public void ForgetPet()
+	{
+		if (!base.Owner.IsPreview)
+		{
+			PFLog.Default.Error($"ForgetPet called for {base.Owner}, which is not a preview unit: its pet must be kept!");
+		}
+		else
+		{
+			m_PetRef = default(EntityRef<BaseUnitEntity>);
+		}
+	}
+
 	protected override void OnDetach()
 	{
 		if (PetUnit == null || PetUnit.Master != base.Owner)
@@ -242,25 +264,33 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 			return;
 		}
 		PetUnit.IsInGame = false;
-		if (!PetUnit.Master.IsPreview)
+		if (base.Owner.IsPreview)
 		{
-			if (!PetUnit.Body.PetProtocol.RemoveItem())
-			{
-				PFLog.Default.Error("Unable to unequip protocol while detaching pet");
-			}
-			BlueprintItemEquipmentPetProtocol petProtocol = PetUnit.Blueprint.Body.PetProtocol;
-			if (petProtocol != null && Game.Instance.Player.Inventory.Contains(petProtocol))
-			{
-				Game.Instance.Player.Inventory.Remove(petProtocol);
-			}
+			BaseUnitEntity petUnit = PetUnit;
+			ForgetPet();
+			petUnit.Dispose();
+			return;
+		}
+		if (!PetUnit.Body.PetProtocol.RemoveItem())
+		{
+			PFLog.Default.Error("Unable to unequip protocol while detaching pet");
+		}
+		BlueprintItemEquipmentPetProtocol petProtocol = PetUnit.Blueprint.Body.PetProtocol;
+		if (petProtocol != null && Game.Instance.Player.Inventory.Contains(petProtocol))
+		{
+			Game.Instance.Player.Inventory.Remove(petProtocol);
 		}
 		Game.Instance.EntityDestroyer.Destroy(PetUnit);
 	}
 
 	public void HandleBeginPreparationTurn(bool canDeploy)
 	{
-		PetUnit.Commands.InterruptAllInterruptible();
-		PetUnit.Commands.AddToQueue(new UnitTeleportParams(GetFreeNodeAround(base.Owner.CurrentUnwalkableNode).Vector3Position, isSynchronized: false, interruptible: false));
+		CustomGridNodeBase freeNodeAround = GetFreeNodeAround(base.Owner.CurrentUnwalkableNode);
+		if (freeNodeAround != null)
+		{
+			PetUnit.Commands.InterruptAllInterruptible();
+			PetUnit.Commands.AddToQueue(new UnitTeleportParams(freeNodeAround.Vector3Position, isSynchronized: false, interruptible: false));
+		}
 	}
 
 	public void HandleObjectInGameChanged()
@@ -268,7 +298,7 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 		SyncPetInGameToOwner();
 	}
 
-	private void SyncPetInGameToOwner()
+	public void SyncPetInGameToOwner()
 	{
 		if (PetUnit != null)
 		{

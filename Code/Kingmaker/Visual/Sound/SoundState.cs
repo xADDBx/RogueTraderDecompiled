@@ -140,7 +140,7 @@ public class SoundState : IService, IUnitCombatHandler, ISubscriber<IBaseUnitEnt
 		}
 		else if (!(currentMode == GameModeType.Dialog))
 		{
-			soundStateType = ((currentMode == GameModeType.Cutscene) ? SoundStateType.CutScene : ((currentMode == GameModeType.GlobalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.CutsceneGlobalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.GameOver) ? SoundStateType.Death : ((Game.Instance.Player.PartyAndPets.Any((BaseUnitEntity c) => c.IsInCombat) || currentMode == GameModeType.SpaceCombat) ? SoundStateType.Combat : (Game.Instance.IsPaused ? SoundStateType.InGamePause : ((!(currentMode == GameModeType.BugReport)) ? SoundStateType.Default : SoundStateType.InGameMenu)))))));
+			soundStateType = ((currentMode == GameModeType.Cutscene) ? SoundStateType.CutScene : ((currentMode == GameModeType.GlobalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.CutsceneGlobalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.CutsceneProcessionalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.ProcessionalMap) ? SoundStateType.GlobalMap : ((currentMode == GameModeType.GameOver) ? SoundStateType.Death : ((Game.Instance.Player.PartyAndPets.Any((BaseUnitEntity c) => c.IsInCombat) || currentMode == GameModeType.SpaceCombat) ? SoundStateType.Combat : (Game.Instance.IsPaused ? SoundStateType.InGamePause : ((!(currentMode == GameModeType.BugReport)) ? SoundStateType.Default : SoundStateType.InGameMenu)))))))));
 		}
 		else
 		{

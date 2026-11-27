@@ -100,7 +100,7 @@ public static class CargoHelper
 		return false;
 	}
 
-	[Cheat(Name = "add_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_cargo", Description = "Creates a cargo of the given blueprint in the player's cargo hold.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void AddCargo([NotNull] string blueprintName)
 	{
 		BlueprintCargo blueprint = Utilities.GetBlueprint<BlueprintCargo>(blueprintName);
@@ -114,7 +114,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "remove_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "remove_cargo", Description = "Removes a cargo of the given blueprint from the player's cargo hold.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void RemoveCargo([NotNull] string blueprintName)
 	{
 		BlueprintCargo blueprint = Utilities.GetBlueprint<BlueprintCargo>(blueprintName);
@@ -128,7 +128,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "move_open_loot_to_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "move_open_loot_to_cargo", Description = "Moves all items in the currently open loot window into cargo (blueprintName arg unused).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void LootToCargo([NotNull] string blueprintName)
 	{
 		if (!Game.Instance.RootUiContext.SurfaceVM.StaticPartVM.LootContextVM.IsShown)
@@ -142,7 +142,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "sell_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "sell_cargo", Description = "Sells one full cargo of the given blueprint to the given faction.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void SellCargo([NotNull] string blueprintName, FactionType faction)
 	{
 		BlueprintCargo blueprint = Utilities.GetBlueprint<BlueprintCargo>(blueprintName);
@@ -162,7 +162,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "add_random_cargo_to_sell", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_random_cargo_to_sell", Description = "Adds a random sellable cargo to the current vendor's sell list.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void AddRandomCargoToSell()
 	{
 		VendorLogic vendorLogic = VendorHelper.Vendor;
@@ -173,7 +173,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "remove_random_cargo_from_sell", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "remove_random_cargo_from_sell", Description = "Removes a random cargo from the current vendor's sell list.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void RemoveRandomCargoFromSell()
 	{
 		VendorLogic vendorLogic = VendorHelper.Vendor;
@@ -184,26 +184,26 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "deal_sell_cargoes", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "deal_sell_cargoes", Description = "Finalizes the pending cargo sale deal with the current vendor.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void DealSellCargoes()
 	{
 		VendorHelper.Vendor.DealSellCargoes(VendorHelper.Vendor.VendorEntity);
 	}
 
-	[Cheat(Name = "cancel_sell_cargoes", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "cancel_sell_cargoes", Description = "Cancels the pending cargo sale deal.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void CancelSellCargoesDeal()
 	{
 		VendorHelper.Vendor.CancelSellCargoesDeal();
 	}
 
-	[Cheat(Name = "fill_random_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "fill_random_cargo", Description = "Fills one random unfilled cargo up to the target volume percent (default 100).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void FillRandomCargo(int targetVolume = 100, string blueprintName = null)
 	{
 		CargoEntity cargoEntity = GetNotFilledCargoEntities(targetVolume, blueprintName).Random(PFStatefulRandom.Cargo);
 		cargoEntity?.AddUnusableVolumePercent(targetVolume - cargoEntity.FilledVolumePercent);
 	}
 
-	[Cheat(Name = "fill_all_cargoes", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "fill_all_cargoes", Description = "Fills all unfilled cargoes up to the target volume percent (default 100).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void FillAllCargoes(int targetVolume = 100, string blueprintName = null)
 	{
 		foreach (CargoEntity notFilledCargoEntity in GetNotFilledCargoEntities(targetVolume, blueprintName))
@@ -212,7 +212,7 @@ public static class CargoHelper
 		}
 	}
 
-	[Cheat(Name = "add_random_cargo", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_random_cargo", Description = "Adds a random cargo blueprint to the player's cargo hold.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Cargo")]
 	public static void AddRandomCargo()
 	{
 		AddCargo((from x in Utilities.GetBlueprintGuids<BlueprintCargo>()

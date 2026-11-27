@@ -22,6 +22,7 @@ using Kingmaker.Utility.Random;
 using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.View;
 using Kingmaker.View.Mechanics.Entities;
+using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Kingmaker.Visual.CharacterSystem;
 using Kingmaker.Visual.CharacterSystem.Dismemberment;
@@ -434,12 +435,17 @@ public abstract class AbstractUnitEntity : MechanicEntity<BlueprintUnit>, PartSt
 	{
 		m_Orientation = DesiredOrientation;
 		bool isPaused = Game.Instance.IsPaused;
-		if (View != null && (isPaused || !View.IsVisible))
+		if (!(View != null) || (!isPaused && View.IsVisible))
 		{
-			View.ViewTransform.rotation = Quaternion.Euler(0f, Orientation, 0f);
-			if (isPaused && View.IsVisible)
+			return;
+		}
+		View.ViewTransform.rotation = Quaternion.Euler(0f, Orientation, 0f);
+		if (isPaused && View.IsVisible)
+		{
+			IKController iKController = ObjectExtensions.Or(View.IkController, null);
+			if ((object)iKController != null)
 			{
-				View.IkController.GrounderIk.ResetPosition();
+				ObjectExtensions.Or(iKController.GrounderIk, null)?.ResetPosition();
 			}
 		}
 	}

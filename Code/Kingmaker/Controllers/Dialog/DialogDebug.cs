@@ -65,4 +65,8 @@ public static class DialogDebug
 	public static void Init(BlueprintDialog dialog)
 	{
 	}
+
+	public static void Reset()
+	{
+	}
 }

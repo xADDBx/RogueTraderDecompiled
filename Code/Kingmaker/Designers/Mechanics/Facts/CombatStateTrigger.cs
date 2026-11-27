@@ -8,6 +8,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Buffs;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -26,6 +27,10 @@ public class CombatStateTrigger : UnitFactComponentDelegate, IUnitCombatHandler<
 
 	public void HandleUnitJoinCombat()
 	{
+		if (base.Owner.IsInSuppressedUnitReplacement())
+		{
+			return;
+		}
 		using (base.Fact.MaybeContext?.GetDataScope(base.Owner.ToITargetWrapper()))
 		{
 			base.Fact.RunActionInContext(CombatStartActions, base.Owner.ToITargetWrapper());
@@ -34,7 +39,7 @@ public class CombatStateTrigger : UnitFactComponentDelegate, IUnitCombatHandler<
 
 	public void HandleUnitLeaveCombat()
 	{
-		if (UnitMustBeConscious && base.Owner.IsDeadOrUnconscious)
+		if (base.Owner.IsInSuppressedUnitReplacement() || (UnitMustBeConscious && base.Owner.IsDeadOrUnconscious))
 		{
 			return;
 		}

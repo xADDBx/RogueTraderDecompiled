@@ -25,6 +25,8 @@ public class LevelUpManager : LevelUpManager.IOnSelectionChangedAccess, IDisposa
 
 	private readonly List<SelectionState> m_Selections = new List<SelectionState>();
 
+	private bool m_WasFeatureSelectionChanged;
+
 	[NotNull]
 	public BaseUnitEntity TargetUnit { get; }
 
@@ -184,9 +186,10 @@ public class LevelUpManager : LevelUpManager.IOnSelectionChangedAccess, IDisposa
 
 	void IOnSelectionChangedAccess.OnSelectionChanged(SelectionState selection)
 	{
-		if (AutoCommit || !(selection is SelectionStateFeature))
+		if (AutoCommit || !(selection is SelectionStateFeature selection2))
 		{
 			ApplySelection(PreviewUnit, selection, invalidateNext: true);
+			m_WasFeatureSelectionChanged = false;
 			return;
 		}
 		using (ContextData<DisableStatefulRandomContext>.Request())
@@ -195,12 +198,56 @@ public class LevelUpManager : LevelUpManager.IOnSelectionChangedAccess, IDisposa
 			{
 				using (ContextData<UnitHelper.PreviewUnit>.Request())
 				{
-					PreviewUnit?.Dispose();
-					PreviewUnit = CreatePreviewUnit();
-					ApplySelections(PreviewUnit, invalidate: true);
+					if (m_WasFeatureSelectionChanged && IsLastMadeSelection(selection2))
+					{
+						try
+						{
+							ReplaceLastSelectedFeature(selection2);
+							return;
+						}
+						catch (Exception ex)
+						{
+							PFLog.LevelUp.Exception(ex);
+						}
+					}
+					RebuildPreviewUnit();
 				}
 			}
 		}
+	}
+
+	private bool IsLastMadeSelection(SelectionState selection)
+	{
+		if (selection.IsMade)
+		{
+			return m_Selections.FindLastIndex((SelectionState i) => i.IsMade) == m_Selections.IndexOf(selection);
+		}
+		return false;
+	}
+
+	private void ReplaceLastSelectedFeature(SelectionStateFeature selection)
+	{
+		PartUnitProgression progression = PreviewUnit.Progression;
+		FeatureSelectionData? featureSelectionData = progression.RemoveLastFeatureSelection(selection.Path, selection.PathRank, selection.Blueprint);
+		if (featureSelectionData.HasValue)
+		{
+			FeatureSelectionData applied = featureSelectionData.GetValueOrDefault();
+			Feature feature = progression.Features.RawFacts.FirstItem((Feature i) => i.Blueprint == applied.Feature);
+			if (feature != null)
+			{
+				PreviewUnit.Facts.Remove(feature);
+			}
+		}
+		ApplySelection(PreviewUnit, selection, invalidateNext: true);
+	}
+
+	private void RebuildPreviewUnit()
+	{
+		m_WasFeatureSelectionChanged = false;
+		PreviewUnit?.Dispose();
+		PreviewUnit = CreatePreviewUnit();
+		ApplySelections(PreviewUnit, invalidate: true);
+		m_WasFeatureSelectionChanged = true;
 	}
 
 	private void AdvancePathRankTo(BaseUnitEntity unit, BlueprintPath path, int rank)

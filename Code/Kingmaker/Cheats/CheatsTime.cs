@@ -41,20 +41,20 @@ internal class CheatsTime
 		}
 	}
 
-	[Cheat(Name = "skip_hours", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "skip_hours", Description = "Advances game time by the given number of hours and re-matches the time of day.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SkipHours(int hours)
 	{
 		Game.Instance.AdvanceGameTime(hours.Hours());
 		Game.Instance.MatchTimeOfDay();
 	}
 
-	[Cheat(Name = "reroll_weather", Description = "Force weather change", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "reroll_weather", Description = "Forces an immediate weather change.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RerollWeather()
 	{
 		Game.Instance.Player.Weather.NextWeatherChange = Game.Instance.Player.GameTime;
 	}
 
-	[Cheat(Name = "time_scale_up", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "time_scale_up", Description = "Increases the game time scale one step (up to 8x).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void TimeScaleUp()
 	{
 		s_Grade = Math.Min(s_Grades.Length - 1, s_Grade + 1);
@@ -63,7 +63,7 @@ internal class CheatsTime
 		UIUtility.SendWarning("Time scale " + text);
 	}
 
-	[Cheat(Name = "time_scale_down", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "time_scale_down", Description = "Decreases the game time scale one step (down to 0.125x).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void TimeScaleDown()
 	{
 		s_Grade = Math.Max(0, s_Grade - 1);
@@ -72,7 +72,7 @@ internal class CheatsTime
 		UIUtility.SendWarning("Time scale " + text);
 	}
 
-	[Cheat(Name = "get_time", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "get_time", Description = "Logs the current game time and real time, with deltas since the last call.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static string GetTime()
 	{
 		TimeSpan gameTime = Game.Instance.TimeController.GameTime;

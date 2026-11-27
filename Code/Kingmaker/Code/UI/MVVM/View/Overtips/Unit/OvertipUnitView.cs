@@ -77,6 +77,12 @@ public class OvertipUnitView : BaseOvertipView<OvertipEntityUnitVM>, IPointerEnt
 	private UnitBuffPartPCView m_UnitBuffPartPCView;
 
 	[SerializeField]
+	private OvertipTrailBlockView m_TrailBlockView;
+
+	[SerializeField]
+	private OvertipTrailBlockView m_TrailBlockHoveredView;
+
+	[SerializeField]
 	private CanvasGroup m_UnitBuffsCanvasGroup;
 
 	[SerializeField]
@@ -166,7 +172,7 @@ public class OvertipUnitView : BaseOvertipView<OvertipEntityUnitVM>, IPointerEnt
 	{
 		base.BindViewImplementation();
 		m_InnerCanvasGroup.alpha = 0f;
-		base.gameObject.name = base.ViewModel.UnitUIWrapper.Name + "_UnitOvertip";
+		base.gameObject.name = base.ViewModel.UnitUIWrapper.BlueprintName + "_UnitOvertip";
 		m_HealthBlockView.Initialize(Visibility);
 		m_HealthBlockView.Bind(base.ViewModel.HealthBlockVM);
 		m_NameBlockPCView.Bind(base.ViewModel.HitChanceBlockVM);
@@ -176,6 +182,8 @@ public class OvertipUnitView : BaseOvertipView<OvertipEntityUnitVM>, IPointerEnt
 		m_BarkBlockPCView.Bind(base.ViewModel.BarkBlockVM);
 		m_UnitBuffPartPCView.Bind(base.ViewModel.BuffPartVM);
 		m_UnitBuffPartPCView.gameObject.SetActive(value: true);
+		m_TrailBlockView.Or(null)?.Bind(base.ViewModel.TrailBlockVM);
+		m_TrailBlockHoveredView.Or(null)?.Bind(base.ViewModel.TrailBlockVM);
 		AddDisposable(base.ViewModel.UnitState.ForceHotKeyPressed.Subscribe(EnableAdditionalRaycasts));
 		AddDisposable(base.ViewModel.UnitState.IsDeadOrUnconsciousIsDead.Where((bool _) => _).Subscribe(delegate
 		{

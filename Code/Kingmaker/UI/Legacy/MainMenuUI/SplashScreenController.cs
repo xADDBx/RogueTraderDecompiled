@@ -51,6 +51,10 @@ public class SplashScreenController : MonoBehaviour
 		public uint FirstLaunchSoundId;
 
 		public bool HideInFirstLaunch;
+
+		public bool HideOnSwitch2;
+
+		public bool Switch2Only;
 	}
 
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("SplashScreenController");
@@ -113,9 +117,10 @@ public class SplashScreenController : MonoBehaviour
 		SettingsController.Instance.GeneralSettingsProvider.SetValue("FirstTimeLogoShow", 1);
 		m_TweenSequence = DOTween.Sequence();
 		m_TweenSequence.AppendInterval(0.1f);
+		bool isRunningOnSwitch = ApplicationHelper.IsRunningOnSwitch2;
 		foreach (ScreenUnit screen in m_Screens)
 		{
-			if (FirstLaunchSettingsVM.HasShown || !screen.HideInFirstLaunch)
+			if ((FirstLaunchSettingsVM.HasShown || !screen.HideInFirstLaunch) && (!isRunningOnSwitch || !screen.HideOnSwitch2) && (isRunningOnSwitch || !screen.Switch2Only))
 			{
 				UIUtilityShowSplashScreen.ShowSplashScreen(screen, m_TweenSequence, base.gameObject);
 			}

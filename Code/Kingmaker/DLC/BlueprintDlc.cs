@@ -75,6 +75,10 @@ public class BlueprintDlc : BlueprintScriptableObject, IBlueprintDlc
 	private VideoLink m_DefaultVideoLink;
 
 	[ShowIf("UseVideo")]
+	[SerializeField]
+	private VideoLink m_NintendoSwitchVideoLink;
+
+	[ShowIf("UseVideo")]
 	[AkEventReference]
 	public string SoundStartEvent;
 
@@ -146,6 +150,8 @@ public class BlueprintDlc : BlueprintScriptableObject, IBlueprintDlc
 	public Sprite DlcItemArtLink => m_DlcItemArtLink?.Load();
 
 	public VideoClip DefaultVideo => m_DefaultVideoLink?.Load();
+
+	public VideoClip NintendoSwitchVideo => m_NintendoSwitchVideoLink?.Load();
 
 	public bool IsEnabled
 	{
@@ -298,6 +304,19 @@ public class BlueprintDlc : BlueprintScriptableObject, IBlueprintDlc
 	public bool IsConsole()
 	{
 		return false;
+	}
+
+	public VideoClip GetVideo()
+	{
+		if (ApplicationHelper.IsRunningOnAnySwitch)
+		{
+			if (!(NintendoSwitchVideo != null))
+			{
+				return DefaultVideo;
+			}
+			return NintendoSwitchVideo;
+		}
+		return DefaultVideo;
 	}
 
 	public string GetDlcName()

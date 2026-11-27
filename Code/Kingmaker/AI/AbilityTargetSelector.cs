@@ -3,6 +3,7 @@ using JetBrains.Annotations;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Properties;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 
 namespace Kingmaker.AI;
@@ -13,7 +14,7 @@ public abstract class AbilityTargetSelector
 
 	public TargetWrapper SelectedTarget { get; protected set; }
 
-	public List<MechanicEntity> AffectedTargets { get; protected set; } = new List<MechanicEntity>();
+	public List<AffectedTarget> AffectedTargets { get; protected set; } = new List<AffectedTarget>();
 
 
 	public AbilityTargetSelector([NotNull] AbilityInfo abilityInfo)
@@ -32,7 +33,7 @@ public abstract class AbilityTargetSelector
 		{
 			return false;
 		}
-		if (AbilityInfo.Caster != entity && (bool)entity.Features.IsUntargetable)
+		if (AbilityInfo.Caster != entity && entity.IsUntargetableFor(AbilityInfo.Caster))
 		{
 			return false;
 		}

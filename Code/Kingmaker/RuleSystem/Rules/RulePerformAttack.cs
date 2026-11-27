@@ -6,6 +6,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.RuleSystem.Rules.Modifiers;
@@ -39,6 +40,9 @@ public class RulePerformAttack : RulebookTargetEvent
 
 	public int AdditionalDamageInstancesCount { get; set; }
 
+	public int DamagePercent { get; set; } = 100;
+
+
 	[CanBeNull]
 	public RuleDealDamage ResultDamageRule { get; private set; }
 
@@ -70,6 +74,9 @@ public class RulePerformAttack : RulebookTargetEvent
 	public RuleRollParry ResultParryRule => RollPerformAttackRule.ResultParryRule;
 
 	public RuleRollBlock ResultBlockRule => RollPerformAttackRule.ResultBlockRule;
+
+	[CanBeNull]
+	public RuleRollAttackRedirection ResultAttackRedirectionRule => RollPerformAttackRule.ResultAttackRedirectionRule;
 
 	public HitLocation ResultHitLocation => RollPerformAttackRule.ResultHitLocation;
 
@@ -150,7 +157,12 @@ public class RulePerformAttack : RulebookTargetEvent
 		RuleRollDamage rollDamage = overrideDamageRoll;
 		if (overrideDamageRoll == null)
 		{
-			DamageData damageData = new CalculateDamageParams(base.ConcreteInitiator, base.ConcreteTarget, Ability, RollPerformAttackRule).Trigger().ResultDamage;
+			MechanicEntity concreteInitiator = base.ConcreteInitiator;
+			MechanicEntity concreteTarget = base.ConcreteTarget;
+			AbilityData ability = Ability;
+			RulePerformAttackRoll rollPerformAttackRule = RollPerformAttackRule;
+			int damagePercent = DamagePercent;
+			DamageData damageData = new CalculateDamageParams(concreteInitiator, concreteTarget, ability, rollPerformAttackRule, null, null, null, null, forceCrit: false, calculatedOverpenetration: false, doNotUseCrModifier: false, unmodifiable: false, ignoreDamageTypeArmorReduction: false, damagePercent).Trigger().ResultDamage;
 			if (AdditionalDamageInstancesCount > 0)
 			{
 				damageData = damageData.Copy();

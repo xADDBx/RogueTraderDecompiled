@@ -1,6 +1,7 @@
 using System;
 using Kingmaker.Localization;
 using Kingmaker.RuleSystem.Rules;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 
 namespace Kingmaker.Blueprints.Root.Strings.GameLog;
 
@@ -21,6 +22,9 @@ public class TooltipBrickAttackResultStrings
 
 	public LocalizedString AttackResultParried;
 
+	[InfoBox("Value of the \"Result:\" row in the attack breakdown when a projectile redirection fired.")]
+	public LocalizedString AttackResultRedirected;
+
 	public LocalizedString AttackResultDodgeParried;
 
 	public string GetAttackResultText(AttackResult result)
@@ -34,6 +38,7 @@ public class TooltipBrickAttackResultStrings
 			AttackResult.Dodge => AttackResultDodge, 
 			AttackResult.RighteousFury => AttackResultRighteousFury, 
 			AttackResult.Parried => AttackResultParried, 
+			AttackResult.Redirected => AttackResultRedirected, 
 			_ => AttackResultUnknown, 
 		};
 	}

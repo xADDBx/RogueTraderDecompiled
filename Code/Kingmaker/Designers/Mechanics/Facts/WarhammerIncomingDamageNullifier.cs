@@ -19,7 +19,7 @@ namespace Kingmaker.Designers.Mechanics.Facts;
 [AllowMultipleComponents]
 [AllowedOn(typeof(BlueprintUnitFact))]
 [TypeId("b28e1f5ac7e12074e9457c0f862f1ae8")]
-public class WarhammerIncomingDamageNullifier : UnitFactComponentDelegate, ITargetRulebookHandler<RuleRollDamage>, IRulebookHandler<RuleRollDamage>, ISubscriber, ITargetRulebookSubscriber, IHashable
+public class WarhammerIncomingDamageNullifier : UnitFactComponentDelegate, ITargetRulebookHandler<RuleCalculateDamageNullifyChance>, IRulebookHandler<RuleCalculateDamageNullifyChance>, ISubscriber, ITargetRulebookSubscriber, IHashable
 {
 	[SerializeField]
 	private RestrictionCalculator Restrictions = new RestrictionCalculator();
@@ -32,11 +32,11 @@ public class WarhammerIncomingDamageNullifier : UnitFactComponentDelegate, ITarg
 
 	private int NullifyChances => Math.Max(Math.Min(m_NullifyChances.Calculate(base.Context), 100), 0);
 
-	public void OnEventAboutToTrigger(RuleRollDamage evt)
+	public void OnEventAboutToTrigger(RuleCalculateDamageNullifyChance evt)
 	{
 		using (ContextData<SavableTriggerData>.Request().Setup(base.ExecutesCount))
 		{
-			if (!Restrictions.IsPassed(base.Fact, evt, evt.Reason.Ability))
+			if (!Restrictions.IsPassed(base.Fact, evt, evt.Ability))
 			{
 				return;
 			}
@@ -48,7 +48,7 @@ public class WarhammerIncomingDamageNullifier : UnitFactComponentDelegate, ITarg
 		}
 	}
 
-	public void OnEventDidTrigger(RuleRollDamage evt)
+	public void OnEventDidTrigger(RuleCalculateDamageNullifyChance evt)
 	{
 	}
 

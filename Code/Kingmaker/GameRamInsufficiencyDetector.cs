@@ -92,7 +92,7 @@ public class GameRamInsufficiencyDetector : IAreaLoadingStagesHandler, ISubscrib
 		RedSent = false;
 	}
 
-	[Cheat(Name = "debug_ram_insufficiency")]
+	[Cheat(Name = "debug_ram_insufficiency", Description = "Allocates the given number of MB to simulate RAM pressure.", Category = "Debug")]
 	public static void DebugRamInsufficiency(long sizeInMbs)
 	{
 		byte[] item = new byte[sizeInMbs * 1024 * 1024];

@@ -1,13 +1,15 @@
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Controllers.Units;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic;
-using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.View;
 using UnityEngine;
 
 namespace Kingmaker.Mechanics.Actions;
@@ -29,76 +31,91 @@ public class ContextActionMoveFromCasterByLine : ContextAction
 
 	public override string GetCaption()
 	{
-		return $"Move directly from {base.Caster} for {m_Cells.Value} cells";
+		return $"Move directly from caster for {m_Cells} cells";
 	}
 
 	protected override void RunAction()
 	{
-		CustomGridNodeBase startPoint = base.Caster.Position.GetNearestNodeXZ();
-		if (startPoint == null)
+		if (base.Target.Entity == null)
+		{
+			Element.LogError(this, "Target unit is missing");
+			return;
+		}
+		int distanceInCells = m_Cells.Calculate(base.Context);
+		if (m_UseForceMove)
+		{
+			ForceMove(distanceInCells);
+			return;
+		}
+		CustomGridNodeBase nearestNodeXZ = base.Caster.Position.GetNearestNodeXZ();
+		if (nearestNodeXZ != null)
+		{
+			CustomGridNodeBase nearestNodeXZ2 = base.TargetEntity.Position.GetNearestNodeXZ();
+			if (nearestNodeXZ2 != null)
+			{
+				int gridDirection = nearestNodeXZ.CoordinatesInGrid.Direction(nearestNodeXZ2.CoordinatesInGrid);
+				PathMove(nearestNodeXZ2, gridDirection, distanceInCells);
+			}
+		}
+	}
+
+	private void ForceMove(int distanceInCells)
+	{
+		MechanicEntity caster = base.Caster;
+		EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
+		{
+			h.HandleUnitResultPush(distanceInCells, caster, base.Target.Entity, caster.Position);
+		});
+	}
+
+	private void PathMove(CustomGridNodeBase directionPoint, int gridDirection, int distanceInCells)
+	{
+		MechanicEntity mechanicEntity = base.Target?.Entity;
+		UnitEntity targetEntity = mechanicEntity as UnitEntity;
+		if (targetEntity == null || targetEntity.View == null)
 		{
 			return;
 		}
-		CustomGridNodeBase nearestNodeXZ = base.TargetEntity.Position.GetNearestNodeXZ();
-		if (nearestNodeXZ == null)
+		UnitMovementAgentBase agent = targetEntity.MaybeMovementAgent;
+		if ((object)agent == null || !targetEntity.CanMove)
 		{
 			return;
 		}
-		int direction = startPoint.CoordinatesInGrid.Direction(nearestNodeXZ.CoordinatesInGrid);
-		int num = m_Cells.Calculate(base.Context);
-		CustomGridNodeBase endNode = nearestNodeXZ.GetNeighbourAlongDirection(direction);
-		if (endNode == null || !base.TargetEntity.CanStandHere(endNode))
+		CustomGridNodeBase endNode = FindTraversableLineEnd(targetEntity, agent, directionPoint, gridDirection, distanceInCells);
+		if (endNode == null)
 		{
 			return;
 		}
-		for (int i = 1; i < num; i++)
+		targetEntity.LookAt(endNode.Vector3Position);
+		MechanicsContext context = base.Context;
+		ForcedMoveParams parameters = new ForcedMoveParams(m_ProvokeAttackOfOpportunity, m_IgnoreThreateningArea, passThroughUnits: true);
+		UnitForcedMoveService.Instance.TryMoveToNode(targetEntity, endNode, parameters, (WarhammerPathPlayer path) => WarhammerPathHelper.ConstructTrimmedTraversablePath(path, agent), delegate
 		{
-			CustomGridNodeBase neighbourAlongDirection = endNode.GetNeighbourAlongDirection(direction);
-			if (neighbourAlongDirection == null || !base.TargetEntity.CanStandHere(neighbourAlongDirection))
+			EventBus.RaiseEvent(delegate(IUnitAbilityNonPushForceMoveHandler h)
+			{
+				h.HandleUnitNonPushForceMove(directionPoint.CellDistanceTo(endNode), context, targetEntity);
+			});
+		});
+	}
+
+	[CanBeNull]
+	private static CustomGridNodeBase FindTraversableLineEnd(UnitEntity unit, UnitMovementAgentBase agent, CustomGridNodeBase fromNode, int gridDirection, int distanceInCells)
+	{
+		CustomGridNodeBase result = null;
+		CustomGridNodeBase nodeTo = fromNode;
+		IWarhammerTraversalProvider warhammerTraversalProvider = (IWarhammerTraversalProvider)agent.TraversalProvider;
+		BlockMode blockMode = unit.View.BlockMode;
+		for (int i = 0; i < distanceInCells; i++)
+		{
+			if (!warhammerTraversalProvider.TryGetTraversableNodeAlongDirection(nodeTo, gridDirection, blockMode, out nodeTo))
 			{
 				break;
 			}
-			endNode = neighbourAlongDirection;
-		}
-		if (m_UseForceMove)
-		{
-			EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
+			if (unit.CanStandHere(nodeTo))
 			{
-				h.HandleUnitResultPush(startPoint.CellDistanceTo(endNode), endNode.Vector3Position, base.Target.Entity, base.Caster);
-			});
-			return;
-		}
-		MechanicEntity mechanicEntity = base.Target?.Entity;
-		UnitEntity targetEntity = mechanicEntity as UnitEntity;
-		if (targetEntity == null || targetEntity.View == null || !targetEntity.CanMove)
-		{
-			return;
-		}
-		if (base.TargetEntity is AbstractUnitEntity abstractUnitEntity)
-		{
-			abstractUnitEntity.LookAt(endNode.Vector3Position);
-		}
-		targetEntity.Features.CanPassThroughUnits.Retain();
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(targetEntity.View.MovementAgent, endNode.Vector3Position, limitRangeByActionPoints: false, m_IgnoreThreateningArea);
-		targetEntity.Features.CanPassThroughUnits.Release();
-		warhammerPathPlayer.OverrideBlockMode(targetEntity.View.MovementAgent.Unit ? targetEntity.View.MovementAgent.Unit.BlockMode : warhammerPathPlayer.PathBlockMode);
-		int j;
-		for (j = 0; j < warhammerPathPlayer.path.Count && warhammerPathPlayer.CanTraverse(warhammerPathPlayer.path[j]); j++)
-		{
-		}
-		using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, this))
-		{
-			UnitMoveToProperParams unitMoveToProperParams = new UnitMoveToProperParams(ForcedPath.Construct(warhammerPathPlayer.path.GetRange(0, j)), 0f);
-			if (m_ProvokeAttackOfOpportunity)
-			{
-				unitMoveToProperParams.DisableAttackOfOpportunity.Release();
+				result = nodeTo;
 			}
-			base.AbilityContext?.TemporarilyBlockLastPathNode(unitMoveToProperParams.ForcedPath, targetEntity);
-			targetEntity?.Commands.Run(unitMoveToProperParams);
-			EventBus.RaiseEvent(delegate(IUnitAbilityNonPushForceMoveHandler h)
-			{
-				h.HandleUnitNonPushForceMove(startPoint.CellDistanceTo(endNode), base.Context, targetEntity);
-			});
 		}
+		return result;
 	}
 }

@@ -29,6 +29,7 @@ using Kingmaker.ResourceLinks.BaseInterfaces;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities.Components.TargetCheckers;
 using Kingmaker.UnitLogic.Enums;
+using Kingmaker.UnitLogic.Interaction;
 using Kingmaker.UnitLogic.Mechanics.Damage;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
@@ -36,8 +37,10 @@ using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.CountingGuard;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.GameConst;
 using Kingmaker.Utility.ManualCoroutines;
 using Kingmaker.Utility.UnityExtensions;
+using Kingmaker.View.Covers;
 using Kingmaker.View.Equipment;
 using Kingmaker.Visual;
 using Kingmaker.Visual.Animation;
@@ -91,6 +94,9 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 
 	[SerializeField]
 	private float m_SoftColliderHeight = 1.8f;
+
+	[SerializeField]
+	private Vector3 m_BoundsSize = GameConsts.UnitDefaultBounds;
 
 	[SerializeField]
 	[InspectorReadOnly]
@@ -285,6 +291,8 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 	}
 
 	public float SoftColliderHeight => m_SoftColliderHeight;
+
+	public Vector3 BoundsSize => m_BoundsSize;
 
 	[CanBeNull]
 	public UnitDismembermentManager DismembermentManager => m_DismembermentManager;
@@ -510,7 +518,8 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		{
 			return;
 		}
-		if ((bool)RigidbodyController)
+		bool isDead = EntityData.LifeState.IsDead;
+		if (!isDead && (bool)RigidbodyController)
 		{
 			PartSavedRagdollState savedRagdoll = EntityData.SavedRagdoll;
 			if (savedRagdoll != null && savedRagdoll.Active)
@@ -519,7 +528,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 				return;
 			}
 		}
-		if ((bool)DismembermentManager)
+		if (!isDead && (bool)DismembermentManager)
 		{
 			SavedDismembermentState savedDismemberment = EntityData.SavedDismemberment;
 			if (savedDismemberment != null && savedDismemberment.Active)
@@ -575,7 +584,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		{
 			if (EntityData.LifeState.IsDead)
 			{
-				EntityData.LifeState.IsDeathRevealed = EntityData.IsInCameraFrustum;
+				EntityData.LifeState.IsDeathRevealed = EntityData.IsInCameraFrustumDeterministic;
 			}
 			if ((bool)m_CoreCollider)
 			{
@@ -780,7 +789,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		Bounds result = new Bounds(Vector3.zero, Vector3.zero);
 		foreach (Renderer renderer in Renderers)
 		{
-			if ((bool)renderer && renderer is SkinnedMeshRenderer && renderer.gameObject.activeInHierarchy)
+			if (renderer is SkinnedMeshRenderer skinnedMeshRenderer && (bool)skinnedMeshRenderer && skinnedMeshRenderer.gameObject.activeInHierarchy)
 			{
 				result.Encapsulate(renderer.localBounds);
 			}
@@ -913,7 +922,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		{
 			InteractionHighlightController interactionHighlightController = Game.Instance.InteractionHighlightController;
 			IAbstractUnitEntity entity = Game.Instance.Player.MainCharacter.Entity;
-			IsHighlighted = interactionHighlightController != null && (interactionHighlightController.IsHighlighting || (bool)m_MouseHighlighted || IsInAoePattern) && EntityData.IsVisibleForPlayer && (EntityData.IsPlayerFaction || EntityData.IsPlayerEnemy || isDead || (EntityData.IsExtra && EntityData.SelectClickInteraction((BaseUnitEntity)entity) != null));
+			IsHighlighted = interactionHighlightController != null && (interactionHighlightController.IsHighlighting || (bool)m_MouseHighlighted || IsInAoePattern) && EntityData.IsVisibleForPlayer && (EntityData.IsPlayerFaction || EntityData.IsPlayerEnemy || isDead || HighlightedByInteraction((BaseUnitEntity)entity));
 		}
 		bool flag2 = Game.Instance.Player.PartyAndPets.Contains(EntityData);
 		Color baseColor = Color.clear;
@@ -945,6 +954,20 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		}
 	}
 
+	private bool HighlightedByInteraction(BaseUnitEntity mainCharacter)
+	{
+		IUnitInteraction unitInteraction = EntityData.SelectClickInteraction(mainCharacter);
+		if (unitInteraction != null)
+		{
+			if (!EntityData.IsExtra)
+			{
+				return unitInteraction.ShowHighlight;
+			}
+			return true;
+		}
+		return false;
+	}
+
 	public virtual Vector3 GetViewPositionOnGround(Vector3 mechanicsPosition)
 	{
 		using (ProfileScope.NewScope("GetViewPositionOnGround"))
@@ -954,7 +977,8 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		}
 		static float CalcVerticalShift(Vector3 pos, float corpulence)
 		{
-			for (float num = 1.5f; num <= 101.5f; num += 5f)
+			float y = LosCalculations.EyeShift.y;
+			for (float num = y; num <= y + 100f; num += 5f)
 			{
 				if (Cast(pos, num, num, corpulence, out var hitOffset2))
 				{
@@ -1071,7 +1095,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		}
 		if (base.IsVisible)
 		{
-			EntityData.LifeState.IsDeathRevealed = EntityData.IsInCameraFrustum;
+			EntityData.LifeState.IsDeathRevealed = EntityData.IsInCameraFrustumDeterministic;
 			Game.Instance.CoroutinesController.Start(PlayDeathEffect(), this);
 		}
 		if (Data.LifeState.IsFinallyDead && !Data.GetOptional<UnitPartCompanion>())

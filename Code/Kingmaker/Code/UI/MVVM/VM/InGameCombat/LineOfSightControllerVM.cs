@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
@@ -99,26 +98,21 @@ public class LineOfSightControllerVM : BaseDisposable, IViewModel, IBaseDisposab
 
 	private void SetNewUnit()
 	{
-		if (TurnController.IsInTurnBasedCombat())
+		if (!TurnController.IsInTurnBasedCombat())
 		{
-			Clear();
-			MechanicEntity unit = Game.Instance.TurnController?.CurrentUnit;
-			if (CheckUnit(unit))
-			{
-				SetUnitList(Game.Instance.TurnController.UnitsAndSquadsByInitiativeForCurrentTurn);
-				SetUnitList(Game.Instance.TurnController.UnitsAndSquadsByInitiativeForNextTurn);
-			}
+			return;
 		}
-	}
-
-	private void SetUnitList(IEnumerable<MechanicEntity> units)
-	{
-		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
-		foreach (MechanicEntity unit in units)
+		Clear();
+		MechanicEntity mechanicEntity = Game.Instance.TurnController?.CurrentUnit;
+		if (!CheckUnit(mechanicEntity))
 		{
-			if (unit.IsVisibleForPlayer && !unit.IsDisposed)
+			return;
+		}
+		foreach (MechanicEntity item in Game.Instance.TurnController.UnitsInCombatWithRemoveFromInitiative)
+		{
+			if (item.IsVisibleForPlayer && !item.IsDisposed)
 			{
-				LinesVMs.Add(new LineOfSightVM(currentUnit, unit));
+				LinesVMs.Add(new LineOfSightVM(mechanicEntity, item));
 			}
 		}
 	}

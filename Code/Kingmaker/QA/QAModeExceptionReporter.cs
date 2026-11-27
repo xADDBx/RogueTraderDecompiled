@@ -100,7 +100,9 @@ public class QAModeExceptionReporter : MonoBehaviour
 		int num = Mathf.Max(Screen.width / 4, 450);
 		int num2 = Mathf.Max(Screen.height / 2, 600);
 		GUILayout.BeginArea(new Rect((Screen.width - num) / 2, (Screen.height - num2) / 2, num, num2));
+		GUI.color = ((LastException is SpamDetectionException) ? new Color(1f, 0.8f, 0.6f) : Color.white);
 		GUI.DrawTexture(new Rect(0f, 0f, num, num2), Texture2D.whiteTexture);
+		GUI.color = Color.white;
 		GUI.contentColor = Color.black;
 		bool flag = Game.Instance.IsControllerGamepad && (ReInput.players.GetPlayer(0)?.GetButtonDown(9) ?? false);
 		if (GUI.Button(new Rect(10f, 0f, num / 2 - 20, 20f), "Close (B)") || flag)

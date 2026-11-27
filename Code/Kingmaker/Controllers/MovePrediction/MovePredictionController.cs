@@ -162,11 +162,7 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 	void IControllerTick.Tick()
 	{
 		HasPrediction = false;
-		if (!IsActive)
-		{
-			return;
-		}
-		if (!GamepadInputController.CanProcessInput)
+		if (!IsActive || !GamepadInputController.CanProcessInput)
 		{
 			Reset();
 			return;
@@ -196,8 +192,11 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 
 	private void Reset()
 	{
-		m_InputDataBuffer.Clear();
 		HasPrediction = false;
+		if (m_InputDataBuffer.Count != 0)
+		{
+			m_InputDataBuffer.Clear();
+		}
 	}
 
 	public void PushLeftStickMovement(byte version, UnitReference unitRef, Vector2 moveDirection, float stickDeflection)
@@ -242,7 +241,7 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 		bool flag = num != -1;
 		if (!flag)
 		{
-			if (num2 == -1)
+			if (num2 == -1 || m_InputDataBuffer[num2].Tick != currentNetworkTick - 1)
 			{
 				unit = null;
 				oldOutput = default(OutputData);
@@ -265,25 +264,22 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 			Position = unit.Position,
 			Direction = ((unit.MovementAgent != null && unit.MovementAgent.IsReallyMoving) ? unit.MovementAgent.MoveDirection : unit.OrientationDirection.To2D())
 		};
-		int num3 = 0;
-		for (int j = 0; j < num; j++)
+		int num3 = num;
+		while (0 < num3 && m_InputDataBuffer[num3 - 1].Input.Unit == unit && m_InputDataBuffer[num3 - 1].Tick == m_InputDataBuffer[num3].Tick - 1)
 		{
-			if (m_InputDataBuffer[j].Input.Unit != unit)
-			{
-				num3 = j + 1;
-			}
+			num3--;
 		}
-		for (int k = num3; k < num; k++)
+		for (int j = num3; j < num; j++)
 		{
-			if (m_InputDataBuffer[k].Predicted)
+			if (m_InputDataBuffer[j].Predicted)
 			{
-				oldOutput = m_InputDataBuffer[k].Output;
+				oldOutput = m_InputDataBuffer[j].Output;
 				continue;
 			}
-			Data value2 = m_InputDataBuffer[k];
+			Data value2 = m_InputDataBuffer[j];
 			value2.Predict(oldOutput, ref m_LastParameters, m_LastDeltaTime);
 			oldOutput = value2.Output;
-			m_InputDataBuffer[k] = value2;
+			m_InputDataBuffer[j] = value2;
 		}
 		if (!value.Predicted)
 		{
@@ -372,7 +368,7 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 		}
 	}
 
-	[Cheat(Name = "net_move", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "net_move", Description = "Toggles network movement prediction.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 	public static void SetActive(bool value)
 	{
 		s_IsActive = value;
@@ -419,7 +415,7 @@ public class MovePredictionController : IControllerTick, IController, IControlle
 			outputData.Speed = speed;
 			Vector3 vector2 = direction.To3D() * outputData.Speed;
 			CustomGridNodeBase targetNode;
-			Vector3 vector3 = UnitMovementAgentBase.Move(outputData.Position, vector2 * deltaTime, parameters.Corpulence, out targetNode);
+			Vector3 vector3 = UnitMovementAgentBase.Move(outputData.Position, vector2 * deltaTime, parameters.Corpulence, baseUnitEntity, out targetNode);
 			Vector3 vector4 = vector3 - (outputData.Position + vector2 * deltaTime);
 			if (Mathf.Abs(vector4.x) < 0.01f && Mathf.Abs(vector4.z) < 0.01f)
 			{

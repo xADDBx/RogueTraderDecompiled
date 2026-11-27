@@ -26,11 +26,19 @@ public static class MemoryUsageHelper
 		}
 
 		public long SystemMemoryUsedPeak => 0L;
+
+		public int SystemMemoryLimitMb => (int)(SystemMemoryLimit / 1048576);
+
+		public int SystemMemoryUsedMb => (int)(SystemMemoryUsed / 1048576);
+
+		public int SystemMemoryLeftMb => SystemMemoryLimitMb - SystemMemoryUsedMb;
 	}
+
+	private const long BytesInMb = 1048576L;
 
 	public static readonly MemoryStatsProvider Stats = new MemoryStatsProvider();
 
-	[Cheat(Name = "memory_stats_dump")]
+	[Cheat(Name = "memory_stats_dump", Description = "Logs current memory usage statistics.", Category = "Debug")]
 	public static void DumpMemoryStats()
 	{
 		MemoryStatsProvider stats = Stats;

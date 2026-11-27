@@ -243,7 +243,7 @@ public class MomentumController : IControllerEnable, IController, IControllerDis
 		}
 	}
 
-	[Cheat(Name = "change_momentum_by", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "change_momentum_by", Description = "Changes the target unit's momentum by delta (default +100; unit defaults to under-cursor or main character).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Combat")]
 	public static void ChangeMomentumBy(int delta = 100, BaseUnitEntity unit = null)
 	{
 		if (unit == null)

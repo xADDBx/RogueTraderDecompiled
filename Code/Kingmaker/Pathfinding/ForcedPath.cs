@@ -42,12 +42,17 @@ public class ForcedPath : Path, IMemoryPackable<ForcedPath>, IMemoryPackFormatte
 
 	public static ForcedPath Construct(List<Vector3> points)
 	{
-		ForcedPath forcedPath = PathPool.GetPath<ForcedPath>();
-		forcedPath.vectorPath = ListPool<Vector3>.Claim();
-		forcedPath.vectorPath.AddRange(points);
-		forcedPath.pathRequestedTick = Game.Instance.Player.GameTime.Ticks;
-		forcedPath.CompleteState = PathCompleteState.Complete;
-		return forcedPath;
+		ForcedPath forcedPath;
+		ForcedPath forcedPath2 = (forcedPath = PathPool.GetPath<ForcedPath>());
+		if (forcedPath.vectorPath == null)
+		{
+			forcedPath.vectorPath = ListPool<Vector3>.Claim();
+		}
+		forcedPath2.vectorPath.Clear();
+		forcedPath2.vectorPath.AddRange(points);
+		forcedPath2.pathRequestedTick = Game.Instance.Player.GameTime.Ticks;
+		forcedPath2.CompleteState = PathCompleteState.Complete;
+		return forcedPath2;
 	}
 
 	public static ForcedPath Construct(Path sourcePath)
@@ -57,8 +62,18 @@ public class ForcedPath : Path, IMemoryPackable<ForcedPath>, IMemoryPackFormatte
 			return ErrorPath;
 		}
 		ForcedPath forcedPath = PathPool.GetPath<ForcedPath>();
-		forcedPath.vectorPath = ListPool<Vector3>.Claim();
-		forcedPath.path = ListPool<GraphNode>.Claim();
+		ForcedPath forcedPath2 = forcedPath;
+		if (forcedPath2.vectorPath == null)
+		{
+			forcedPath2.vectorPath = ListPool<Vector3>.Claim();
+		}
+		forcedPath2 = forcedPath;
+		if (forcedPath2.path == null)
+		{
+			forcedPath2.path = ListPool<GraphNode>.Claim();
+		}
+		forcedPath.vectorPath.Clear();
+		forcedPath.path.Clear();
 		if (sourcePath.GetTotalLength() < float.PositiveInfinity)
 		{
 			forcedPath.vectorPath.AddRange(sourcePath.vectorPath);
@@ -72,10 +87,21 @@ public class ForcedPath : Path, IMemoryPackable<ForcedPath>, IMemoryPackFormatte
 	public static ForcedPath Construct(IEnumerable<GraphNode> nodes)
 	{
 		ForcedPath forcedPath = PathPool.GetPath<ForcedPath>();
-		forcedPath.vectorPath = ListPool<Vector3>.Claim();
-		forcedPath.path = ListPool<GraphNode>.Claim();
+		ForcedPath forcedPath2 = forcedPath;
+		if (forcedPath2.vectorPath == null)
+		{
+			forcedPath2.vectorPath = ListPool<Vector3>.Claim();
+		}
+		forcedPath2 = forcedPath;
+		if (forcedPath2.path == null)
+		{
+			forcedPath2.path = ListPool<GraphNode>.Claim();
+		}
+		forcedPath.vectorPath.Clear();
+		forcedPath.path.Clear();
 		forcedPath.vectorPath.AddRange(nodes.Select((GraphNode i) => i.Vector3Position));
 		forcedPath.path.AddRange(nodes);
+		DestructibleCoverPassabilityUtils.GroundPassableCoverCellsHeight(forcedPath.path, forcedPath.vectorPath);
 		forcedPath.pathRequestedTick = Game.Instance.Player.GameTime.Ticks;
 		forcedPath.CompleteState = PathCompleteState.Complete;
 		return forcedPath;
@@ -83,14 +109,24 @@ public class ForcedPath : Path, IMemoryPackable<ForcedPath>, IMemoryPackFormatte
 
 	public static ForcedPath Construct(IEnumerable<Vector3> points, IEnumerable<GraphNode> nodes)
 	{
-		ForcedPath forcedPath = PathPool.GetPath<ForcedPath>();
-		forcedPath.vectorPath = ListPool<Vector3>.Claim();
-		forcedPath.path = ListPool<GraphNode>.Claim();
-		forcedPath.vectorPath.AddRange(points);
-		forcedPath.path.AddRange(nodes);
-		forcedPath.pathRequestedTick = Game.Instance.Player.GameTime.Ticks;
-		forcedPath.CompleteState = PathCompleteState.Complete;
-		return forcedPath;
+		ForcedPath forcedPath;
+		ForcedPath forcedPath2 = (forcedPath = PathPool.GetPath<ForcedPath>());
+		if (forcedPath.vectorPath == null)
+		{
+			forcedPath.vectorPath = ListPool<Vector3>.Claim();
+		}
+		forcedPath = forcedPath2;
+		if (forcedPath.path == null)
+		{
+			forcedPath.path = ListPool<GraphNode>.Claim();
+		}
+		forcedPath2.vectorPath.Clear();
+		forcedPath2.path.Clear();
+		forcedPath2.vectorPath.AddRange(points);
+		forcedPath2.path.AddRange(nodes);
+		forcedPath2.pathRequestedTick = Game.Instance.Player.GameTime.Ticks;
+		forcedPath2.CompleteState = PathCompleteState.Complete;
+		return forcedPath2;
 	}
 
 	protected override void Prepare()

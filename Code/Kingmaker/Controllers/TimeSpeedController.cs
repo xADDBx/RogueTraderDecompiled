@@ -20,13 +20,13 @@ public class TimeSpeedController : IControllerTick, IController
 
 		private int m_AutoSpeedCurrentDelay;
 
-		[Cheat(Name = "net_auto_speed", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+		[Cheat(Name = "net_auto_speed", Description = "Toggles automatic net time-speed adjustment.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 		public static void AutoSpeedCheat(bool auto = false)
 		{
 			s_Enabled = auto;
 		}
 
-		[Cheat(Name = "net_speed_slow", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+		[Cheat(Name = "net_speed_slow", Description = "Sets the net time slow-down factor (default 0.99).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 		public static void SlowCheat(float value = 0.99f)
 		{
 			s_SlowValue = value;
@@ -168,7 +168,7 @@ public class TimeSpeedController : IControllerTick, IController
 		}
 	}
 
-	[Cheat(Name = "net_speed_mode", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "net_speed_mode", Description = "Forces the network time-speed mode index (-1 = auto/unforced).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 	public static void ForceSpeedMode(int speedMode = -1)
 	{
 		m_ForceSpeedMode = speedMode;

@@ -1,7 +1,5 @@
 using JetBrains.Annotations;
-using Kingmaker.Blueprints;
-using Kingmaker.Blueprints.Root;
-using Kingmaker.Blueprints.Root.SystemMechanics;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic.Abilities;
@@ -11,6 +9,8 @@ namespace Kingmaker.RuleSystem.Rules;
 
 public class RuleCalculateAttackPenalty : RulebookEvent
 {
+	private const int TwoWeaponFightingPenalty = 20;
+
 	[CanBeNull]
 	private readonly AbilityData m_Ability;
 
@@ -30,21 +30,20 @@ public class RuleCalculateAttackPenalty : RulebookEvent
 
 	public override void OnTrigger(RulebookEventContext context)
 	{
-		if (!(m_Ability == null) && !m_Ability.IsAttackOfOpportunity && IsInitiatorAttackedThisTurn() && !NoTwoWeaponFightingPenalty)
+		AbilityExecutionContext abilityExecutionContext = ContextData<AbilityData.ExecutingCast>.Current?.Context;
+		if (abilityExecutionContext?.MaybeCaster != base.ConcreteInitiator)
 		{
-			BlueprintCombatRoot combatRoot = BlueprintWarhammerRoot.Instance.CombatRoot;
-			BlueprintAbilityGroup item = combatRoot.PrimaryHandAbilityGroup.Get();
-			BlueprintAbilityGroup item2 = combatRoot.SecondaryHandAbilityGroup.Get();
-			if (m_Ability.AbilityGroups.Contains(item) || m_Ability.AbilityGroups.Contains(item2))
-			{
-				ResultWeaponSkillPenalty = 20;
-				ResultBallisticSkillPenalty = 20;
-			}
+			abilityExecutionContext = null;
+		}
+		if (!(m_Ability == null) && !m_Ability.IsAttackOfOpportunity && !NoTwoWeaponFightingPenalty && (abilityExecutionContext == null || !abilityExecutionContext.IsBonusOrFreeCast) && IsPairedWeaponAttack(abilityExecutionContext))
+		{
+			ResultWeaponSkillPenalty = 20;
+			ResultBallisticSkillPenalty = 20;
 		}
 	}
 
-	private bool IsInitiatorAttackedThisTurn()
+	private bool IsPairedWeaponAttack([CanBeNull] AbilityExecutionContext cast)
 	{
-		return base.ConcreteInitiator.GetTwoWeaponFightingOptional()?.IsAttackedThisTurn ?? false;
+		return base.ConcreteInitiator.GetTwoWeaponFightingOptional()?.IsPairedWeaponAttack(m_Ability, cast) ?? false;
 	}
 }

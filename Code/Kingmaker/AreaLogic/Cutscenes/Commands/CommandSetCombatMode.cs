@@ -1,6 +1,7 @@
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Mechanics.Entities;
 using Kingmaker.View;
 using Kingmaker.View.Equipment;
 using Owlcat.QA.Validation;
@@ -69,7 +70,7 @@ public class CommandSetCombatMode : CommandBase
 
 	protected override void OnSetTime(double time, CutscenePlayerData player)
 	{
-		if (Continuous && OnSwitched?.Gate != null && Target.GetValue().AreHandsBusyWithAnimation)
+		if (Continuous && OnSwitched?.Gate != null && IsSwitchStarted())
 		{
 			Data commandData = player.GetCommandData<Data>(this);
 			if (!commandData.OnSwitchedCalled)
@@ -78,6 +79,20 @@ public class CommandSetCombatMode : CommandBase
 				player.SignalGate(OnSwitched.Gate);
 			}
 		}
+	}
+
+	private bool IsSwitchStarted()
+	{
+		AbstractUnitEntity value = Target.GetValue();
+		if (!value.AreHandsBusyWithAnimation)
+		{
+			if (value.View is UnitEntityView { HandsEquipment: { } handsEquipment })
+			{
+				return Game.Instance.HandsEquipmentController.IsUpdateDelayedByBuffLoop(handsEquipment);
+			}
+			return false;
+		}
+		return true;
 	}
 
 	protected override void OnStop(CutscenePlayerData player)

@@ -34,7 +34,6 @@ public class DlcStoreNintendo : DlcStore
 
 	public override bool TryGetStatus(out IDLCStatus value)
 	{
-		Switch2DlcFileSystem.Update();
 		value = Switch2DlcFileSystem.GetStatusById(m_AocIndex);
 		return true;
 	}

@@ -7,7 +7,7 @@ namespace Kingmaker.Utility;
 
 public static class OwlcatAnalyticsExtensions
 {
-	[Cheat(Name = "send_crash")]
+	[Cheat(Name = "send_crash", Description = "Sends a crash analytics event.", Category = "Reporting")]
 	public static void SendFatalError()
 	{
 		OwlcatAnalytics.Instance.SendCrashEvent();

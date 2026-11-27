@@ -40,6 +40,22 @@ public static class NodeTraverseCostHelper
 		return dictionary;
 	}
 
+	public static bool HasZeroCostNodes(AbstractUnitEntity entity)
+	{
+		if (!entity.IsInCombat || !(entity is BaseUnitEntity unitEntity))
+		{
+			return false;
+		}
+		foreach (OverrideCostData overrideCost in OverrideCosts)
+		{
+			if (overrideCost.OverridePercentCost <= 0 && overrideCost.IsCorrectUnit(unitEntity) && !overrideCost.Nodes.IsEmpty)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static void AddOverrideCost(EntityFactSource source, int overridePercentCost, RestrictionsHolder.Reference restrictions)
 	{
 		if (OverrideCosts.Any((OverrideCostData x) => x.Source == source && x.OverridePercentCost == overridePercentCost))

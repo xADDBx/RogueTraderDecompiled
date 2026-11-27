@@ -35,6 +35,9 @@ public class ContextActionCastSpell : ContextAction
 	[Tooltip("Enables animation for casting and initiates full UseAbility command instead of simply triggering cast rule")]
 	public bool UseFullAbilityCastCycle;
 
+	[Tooltip("Cast as forced: skips the ability's own availability (cooldown, momentum, action points, InCombatOnly and every other caster restriction) and the validity of the target. Works on both paths - the direct cast rule and the full cast cycle. The full cycle still refuses a Dead target (unless the ability has CanCastToDeadTarget or targets a point), an item ability out of charges, and a caster who is prone or cannot act. With UseFullAbilityCastCycle the cast falls back to the direct rule when the caster is dead or unconscious (its command queue is not executed)")]
+	public bool CastAsForced;
+
 	public BlueprintAbility Spell => m_Spell?.Get();
 
 	public override string GetCaption()
@@ -63,7 +66,8 @@ public class ContextActionCastSpell : ContextAction
 			{
 				abilityData.OverrideSpellLevel = SpellLevel.Calculate(base.Context);
 			}
-			if (UseFullAbilityCastCycle)
+			bool flag = CastAsForced && mechanicEntity.IsDeadOrUnconscious;
+			if (UseFullAbilityCastCycle && !flag)
 			{
 				PartUnitCommands commandsOptional = mechanicEntity.GetCommandsOptional();
 				if (commandsOptional != null)
@@ -71,7 +75,8 @@ public class ContextActionCastSpell : ContextAction
 					UnitUseAbilityParams cmdParams = new UnitUseAbilityParams(abilityData, base.Target)
 					{
 						IgnoreCooldown = true,
-						FreeAction = true
+						FreeAction = true,
+						ForcedCast = CastAsForced
 					};
 					commandsOptional.AddToQueue(cmdParams);
 					return;
@@ -80,7 +85,8 @@ public class ContextActionCastSpell : ContextAction
 			RulePerformAbility obj = new RulePerformAbility(abilityData, base.Target)
 			{
 				IgnoreCooldown = true,
-				ForceFreeAction = true
+				ForceFreeAction = true,
+				IsCutscene = CastAsForced
 			};
 			Rulebook.Trigger(obj);
 			obj.Context.RewindActionIndex();

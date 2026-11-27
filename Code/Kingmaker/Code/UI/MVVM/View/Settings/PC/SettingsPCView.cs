@@ -301,8 +301,14 @@ public class SettingsPCView : ViewBase<SettingsVM>, IInitializable
 			switchControlConsole.RightUpHint.SetLabel(UIStrings.Instance.NintendoSwitchTexts.ConsoleControlRightUpHint);
 			switchControlConsole.RightUpHint.SetActive(state: true);
 			AddDisposable(switchControlConsole.RightStickButtonHint.BindCustomAction(19, inputLayer));
-			switchControlConsole.RightStickButtonHint.SetLabel(UIStrings.Instance.NintendoSwitchTexts.ConsoleControlRightStickButtonHint);
+			switchControlConsole.RightStickButtonHint.SetLabel(UIStrings.Instance.SettingsUI.ConsoleControlRightStickButtonHint);
 			switchControlConsole.RightStickButtonHint.SetActive(state: true);
+			AddDisposable(switchControlConsole.DeclineSkipCutseneHint.BindCustomAction(9, inputLayer));
+			switchControlConsole.DeclineSkipCutseneHint.SetLabel(UIStrings.Instance.CommonTexts.SkipHold);
+			switchControlConsole.DeclineSkipCutseneHint.SetActive(state: true);
+			AddDisposable(switchControlConsole.LeftStickHint.BindCustomAction(18, inputLayer));
+			switchControlConsole.LeftStickHint.SetLabel(UIStrings.Instance.SettingsUI.ConsoleControlRightStickButtonHint);
+			switchControlConsole.LeftStickHint.SetActive(state: true);
 		}
 	}
 }

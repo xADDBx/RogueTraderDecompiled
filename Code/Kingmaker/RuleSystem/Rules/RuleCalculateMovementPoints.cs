@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Kingmaker.RuleSystem.Rules;
 
-public class RuleCalculateMovementPoints : RulebookEvent
+public class RuleCalculateMovementPoints : RulebookEvent, IRuleCalculatePoints
 {
 	public int Result { get; set; }
 
@@ -21,6 +21,12 @@ public class RuleCalculateMovementPoints : RulebookEvent
 
 	public int UppLimitValue { get; set; }
 
+	public bool OverrideMaxPoints { get; set; }
+
+	public int MaxPointsOverrideValue { get; set; }
+
+	private int MaxPointsOverride => Math.Max(0, MaxPointsOverrideValue);
+
 	public RuleCalculateMovementPoints([NotNull] MechanicEntity initiator)
 		: base(initiator)
 	{
@@ -30,17 +36,25 @@ public class RuleCalculateMovementPoints : RulebookEvent
 
 	public override void OnTrigger(RulebookEventContext context)
 	{
-		ModifiableValue modifiableValue = ((MechanicEntity)base.Initiator).GetCombatStateOptional()?.WarhammerInitialAPBlue;
-		int num = ((modifiableValue != null) ? ((int)modifiableValue) : 0);
-		Result = Mathf.RoundToInt((float)(num + Bonus) * Modifier);
 		if (base.Initiator is StarshipEntity starshipEntity)
 		{
 			Result = starshipEntity.Navigation.CurrentSpeed;
 		}
 		else
 		{
-			int num2 = ((MechanicEntity)base.Initiator).GetOrCreate<UnitPartJumpAsideDodge>()?.SpentMovePoints ?? 0;
-			Result -= num2;
+			ModifiableValue modifiableValue = ((MechanicEntity)base.Initiator).GetCombatStateOptional()?.WarhammerInitialAPBlue;
+			int num = ((modifiableValue != null) ? ((int)modifiableValue) : 0);
+			int num2 = (OverrideMaxPoints ? MaxPointsOverride : num);
+			Result = Mathf.RoundToInt((float)(num2 + Bonus) * Modifier);
+		}
+		if (OverrideMaxPoints)
+		{
+			Result = Math.Min(Result, MaxPointsOverride);
+		}
+		if (!(base.Initiator is StarshipEntity))
+		{
+			int num3 = ((MechanicEntity)base.Initiator).GetOrCreate<UnitPartJumpAsideDodge>()?.SpentMovePoints ?? 0;
+			Result -= num3;
 		}
 		if (SetUpperLimit)
 		{

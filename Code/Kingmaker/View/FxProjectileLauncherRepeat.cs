@@ -6,6 +6,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Projectiles;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.Utility.Attributes;
+using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.ManualCoroutines;
 using Kingmaker.Utility.Random;
 using Owlcat.Runtime.Core.Utility;
@@ -49,6 +50,10 @@ public class FxProjectileLauncherRepeat : MonoBehaviour
 
 	private List<Projectile> Projectiles = new List<Projectile>();
 
+	private ProjectileTargetWrapper m_LauncherWrapper;
+
+	private ProjectileTargetWrapper m_TargetWrapper;
+
 	private CoroutineHandler m_Coroutine;
 
 	private bool RandomRepeatDelayVisible
@@ -70,6 +75,9 @@ public class FxProjectileLauncherRepeat : MonoBehaviour
 
 	private void OnEnable()
 	{
+		m_LauncherWrapper = new ProjectileTargetWrapper(m_Start.transform);
+		Transform obj = ObjectExtensions.Or(m_End, null);
+		m_TargetWrapper = new ProjectileTargetWrapper((((object)obj != null) ? ObjectExtensions.Or(obj.transform, null) : null) ?? base.transform);
 		m_Coroutine = Game.Instance.CoroutinesController.Start(LaunchProjectileCoroutine());
 	}
 
@@ -108,21 +116,25 @@ public class FxProjectileLauncherRepeat : MonoBehaviour
 			}
 			if (Projectiles[num].Cleared)
 			{
-				Projectiles.Remove(Projectiles[num]);
+				Projectiles.RemoveAt(num);
 			}
 		}
 	}
 
 	private void CreateProjectile()
 	{
-		ProjectileTargetWrapper launcher = new ProjectileTargetWrapper(m_Start.transform);
-		Transform obj = ObjectExtensions.Or(m_End, null);
-		ProjectileTargetWrapper target = new ProjectileTargetWrapper((((object)obj != null) ? ObjectExtensions.Or(obj.transform, null) : null) ?? base.transform);
-		Projectile projectile = new ProjectileLauncher(Blueprint, launcher, target).AttackResult(AttackResult.Hit).Launch();
-		projectile.InvertUpDirectionForTrajectories = m_InvertUpDirectionForTrajectories;
-		projectile.FollowLauncher = true;
-		projectile.TargetUnitForHitSnapFx = ObjectExtensions.Or(HitTarget, null)?.EntityData;
-		Projectiles.Add(projectile);
+		using (ProfileScope.New("CreateProjectile"))
+		{
+			Projectile projectile = new Projectile(Blueprint, m_LauncherWrapper, m_TargetWrapper)
+			{
+				AttackResult = AttackResult.Hit
+			};
+			Game.Instance.ProjectileController.Launch(projectile, m_LauncherWrapper.Point);
+			projectile.InvertUpDirectionForTrajectories = m_InvertUpDirectionForTrajectories;
+			projectile.FollowLauncher = true;
+			projectile.TargetUnitForHitSnapFx = ObjectExtensions.Or(HitTarget, null)?.EntityData;
+			Projectiles.Add(projectile);
+		}
 	}
 
 	private void OnDisable()

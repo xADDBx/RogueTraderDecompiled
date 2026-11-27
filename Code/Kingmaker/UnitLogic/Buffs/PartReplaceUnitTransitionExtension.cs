@@ -10,4 +10,9 @@ public static class PartReplaceUnitTransitionExtension
 	{
 		return entity?.GetOptional<PartReplaceUnitTransition>();
 	}
+
+	public static bool IsInSuppressedUnitReplacement([CanBeNull] this MechanicEntity entity)
+	{
+		return entity.GetReplaceUnitTransitionOptional()?.IsSuppressingCombatTriggers ?? false;
+	}
 }

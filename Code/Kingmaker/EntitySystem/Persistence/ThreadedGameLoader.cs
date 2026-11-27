@@ -20,12 +20,17 @@ public static class ThreadedGameLoader
 {
 	public static async Task<string> Load(SaveInfo saveInfo, bool isSmokeTest)
 	{
+		Game game = Game.Instance;
 		await Awaiters.ThreadPoolYield;
 		ISaver mainSaver = saveInfo.Saver;
 		try
 		{
 			saveInfo.Saver = null;
 			List<string> allFiles = mainSaver.GetAllFiles();
+			foreach (string item in allFiles)
+			{
+				SafeSaveUtils.EnsureSafePath(AreaDataStash.Folder, item);
+			}
 			ConcurrentQueue<string> allFiles2 = new ConcurrentQueue<string>(allFiles);
 			mainSaver.Save();
 			Task[] array = new Task[Math.Min(allFiles.Count / 5 + 1, 6)];
@@ -64,25 +69,29 @@ public static class ThreadedGameLoader
 			KnownAreaEntry[] array2 = await deserializeKnownAreaListJson;
 			if (array2 != null && array2.Length != 0)
 			{
-				CreateKnownAreasState(array2);
+				CreateKnownAreasState(game, array2);
 			}
 			else
 			{
-				CreateStateData(allFiles);
+				CreateStateData(game, allFiles);
 			}
 			SavedFogMasks[] array3 = await deserializeFogIndexJson;
+			if (game != Game.Instance)
+			{
+				return null;
+			}
 			if (array3.Length != 0)
 			{
 				SavedFogMasks.AllMasks = array3;
 			}
 			else
 			{
-				foreach (string item in allFiles)
+				foreach (string item2 in allFiles)
 				{
-					if (item.EndsWith(".fog") && item.Length > 32 + ".fog".Length)
+					if (item2.EndsWith(".fog") && item2.Length > 32 + ".fog".Length)
 					{
-						string areaId = item.Substring(0, 32);
-						string text6 = item;
+						string areaId = item2.Substring(0, 32);
+						string text6 = item2;
 						string sceneName = text6.Substring(32, text6.Length - 4 - 32);
 						SavedFogMasks.Get(areaId).Register(sceneName);
 					}
@@ -92,14 +101,18 @@ public static class ThreadedGameLoader
 			SceneEntitiesState crossSceneState = await deserializeCrossSceneStateTask;
 			Player player = await deserializePlayerTask;
 			CoopData coopData = await deserializeCoopTask;
-			Game.Instance.State.InGameSettings = settings;
-			Game.Instance.State.CoopData = coopData;
+			if (game != Game.Instance)
+			{
+				return null;
+			}
+			game.State.InGameSettings = settings;
+			game.State.CoopData = coopData;
 			if (crossSceneState != null)
 			{
 				crossSceneState.SceneName = "[cross-area objects]";
 				player.CrossSceneState = crossSceneState;
 			}
-			Game.Instance.State.PlayerState = player;
+			game.State.PlayerState = player;
 			return statistics;
 		}
 		finally
@@ -163,12 +176,12 @@ public static class ThreadedGameLoader
 		}
 	}
 
-	private static void CreateKnownAreasState(KnownAreaEntry[] knownAreas)
+	private static void CreateKnownAreasState(Game game, KnownAreaEntry[] knownAreas)
 	{
 		for (int i = 0; i < knownAreas.Length; i++)
 		{
 			KnownAreaEntry knownAreaEntry = knownAreas[i];
-			AreaPersistentState state = GetState(knownAreaEntry.AreaGuid);
+			AreaPersistentState state = GetState(game, knownAreaEntry.AreaGuid);
 			state.ShouldLoad = true;
 			if (knownAreaEntry.AddStateScenes == null || knownAreaEntry.AddStateScenes.Length == 0)
 			{
@@ -185,7 +198,7 @@ public static class ThreadedGameLoader
 		}
 	}
 
-	private static void CreateStateData(List<string> allFiles)
+	private static void CreateStateData(Game game, List<string> allFiles)
 	{
 		foreach (string allFile in allFiles)
 		{
@@ -208,7 +221,7 @@ public static class ThreadedGameLoader
 				continue;
 			}
 			string sceneName = ((allFile.Length > 37) ? allFile.Substring(32, allFile.Length - 37) : null);
-			AreaPersistentState areaPersistentState = ((allFile.Length >= 32) ? GetState(allFile.Substring(0, 32)) : null);
+			AreaPersistentState areaPersistentState = ((allFile.Length >= 32) ? GetState(game, allFile.Substring(0, 32)) : null);
 			if (areaPersistentState != null)
 			{
 				areaPersistentState.ShouldLoad = true;
@@ -236,6 +249,8 @@ public static class ThreadedGameLoader
 			case "coop.json":
 			case "history":
 			case "statistic":
+			case "header.png":
+			case "highres.png":
 				continue;
 			}
 			if (isSmokeTest && !result.StartsWith(saveInfo.Area.AssetGuidThreadSafe))
@@ -271,12 +286,22 @@ public static class ThreadedGameLoader
 		return JsonUpgradeSystem.Upgrade(saveInfo, path, text);
 	}
 
-	private static AreaPersistentState GetState(string guid)
+	private static AreaPersistentState GetState(Game game, string guid)
 	{
-		AreaPersistentState areaPersistentState = Game.Instance.State.SavedAreaStates.FirstOrDefault((AreaPersistentState s) => s.AreaGuid == guid);
+		List<AreaPersistentState> savedAreaStates = game.State.SavedAreaStates;
+		AreaPersistentState areaPersistentState = null;
+		for (int i = 0; i < savedAreaStates.Count; i++)
+		{
+			AreaPersistentState areaPersistentState2 = savedAreaStates[i];
+			if (areaPersistentState2 != null && areaPersistentState2.AreaGuid == guid)
+			{
+				areaPersistentState = areaPersistentState2;
+				break;
+			}
+		}
 		if (areaPersistentState == null)
 		{
-			Game.Instance.State.SavedAreaStates.Add(areaPersistentState = new AreaPersistentState(guid));
+			savedAreaStates.Add(areaPersistentState = new AreaPersistentState(guid));
 		}
 		return areaPersistentState;
 	}

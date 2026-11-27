@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
+using Kingmaker.Utility.Serialization;
 
 namespace Kingmaker.EntitySystem.Persistence;
 
@@ -192,7 +193,8 @@ public class ZipSaver : ISaver, IDisposable
 		}
 		using AreaDataStashFileAccessor areaDataStashFileAccessor = AreaDataStash.AccessFile(fileName);
 		string fileName2 = Path.GetFileName(areaDataStashFileAccessor.Path);
-		ZipFile.CreateEntryFromFile(areaDataStashFileAccessor.Path, fileName2);
+		CompressionLevel compressionLevel = ((fileName2.EndsWith(".fog", StringComparison.Ordinal) && GZipUtils.IsCompressed(areaDataStashFileAccessor.Path)) ? CompressionLevel.NoCompression : CompressionLevel.Optimal);
+		ZipFile.CreateEntryFromFile(areaDataStashFileAccessor.Path, fileName2, compressionLevel);
 		return true;
 	}
 
@@ -205,22 +207,27 @@ public class ZipSaver : ISaver, IDisposable
 
 	public void Clear()
 	{
-		m_ZipFile?.Dispose();
-		m_ZipFile = null;
+		try
+		{
+			DisposeZipFile();
+		}
+		catch (Exception ex)
+		{
+			PFLog.Default.Exception(ex);
+		}
 		try
 		{
 			File.Delete(m_FileName);
 		}
-		catch (IOException ex)
+		catch (Exception ex2)
 		{
-			PFLog.Default.Exception(ex);
+			PFLog.Default.Exception(ex2);
 		}
 	}
 
 	public void Save()
 	{
-		m_ZipFile?.Dispose();
-		m_ZipFile = null;
+		DisposeZipFile();
 	}
 
 	public List<string> GetAllFiles()
@@ -230,10 +237,16 @@ public class ZipSaver : ISaver, IDisposable
 
 	public void SetMode(ISaver.Mode mode)
 	{
-		if (m_Mode != mode)
+		if (m_Mode == mode)
 		{
-			m_ZipFile?.Dispose();
-			m_ZipFile = null;
+			return;
+		}
+		try
+		{
+			DisposeZipFile();
+		}
+		finally
+		{
 			m_Mode = mode;
 		}
 	}
@@ -249,8 +262,7 @@ public class ZipSaver : ISaver, IDisposable
 
 	public void Dispose()
 	{
-		m_ZipFile?.Dispose();
-		m_ZipFile = null;
+		DisposeZipFile();
 	}
 
 	public ulong GetFileSize()
@@ -266,6 +278,13 @@ public class ZipSaver : ISaver, IDisposable
 		}
 		File.Move(m_FileName, newFileName);
 		m_FileName = newFileName;
+	}
+
+	private void DisposeZipFile()
+	{
+		ZipArchive zipFile = m_ZipFile;
+		m_ZipFile = null;
+		zipFile?.Dispose();
 	}
 
 	private ZipArchiveEntry FindEntry(string fullName)

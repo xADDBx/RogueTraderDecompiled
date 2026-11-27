@@ -116,21 +116,25 @@ public class AbilityCustomStarshipNPCTorpedoLaunch : AbilityCustomLogic
 	{
 		int direction = CustomGraphHelper.GuessDirection(spawnVector);
 		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)AstarPath.active.GetNearest(position).node;
-		for (int i = 0; i < boardOffset; i++)
+		int num = 0;
+		while (customGridNodeBase != null && num < boardOffset)
 		{
 			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(shipDirection);
+			num++;
 		}
-		for (int num = 0; num > boardOffset; num--)
+		int num2 = 0;
+		while (customGridNodeBase != null && num2 > boardOffset)
 		{
 			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(CustomGraphHelper.OppositeDirections[shipDirection]);
+			num2--;
 		}
 		bool flag = true;
-		int num2 = 0;
-		while (flag && num2 < metaTileSize + extraDistanceLimit)
+		int num3 = 0;
+		while (flag && customGridNodeBase != null && num3 < metaTileSize + extraDistanceLimit)
 		{
 			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(direction);
-			flag = WarhammerBlockManager.Instance.NodeContainsAny(customGridNodeBase);
-			num2++;
+			flag = customGridNodeBase == null || WarhammerBlockManager.Instance.NodeContainsAny(customGridNodeBase);
+			num3++;
 		}
 		if (!flag)
 		{

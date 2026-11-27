@@ -22,10 +22,10 @@ using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.View;
-using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using Pathfinding;
 using UnityEngine;
+using UnityEngine.Pool;
 using UnityEngine.Serialization;
 
 namespace Kingmaker.UnitLogic.Abilities.Components;
@@ -34,6 +34,8 @@ namespace Kingmaker.UnitLogic.Abilities.Components;
 [TypeId("e627a85beb904bf2bd6608ecdbcbadbc")]
 public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestriction
 {
+	private const int MaxReachabilityChecks = 4;
+
 	[SerializeField]
 	private bool m_OverrideMaxSpeed;
 
@@ -103,15 +105,22 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 		maybeMovementAgent.MaxSpeedOverride = (m_OverrideMaxSpeed ? new float?(m_MaxSpeedOverride) : null);
 		caster.State.IsCharging = true;
 		TargetWrapper target = targetWrapper;
-		if (TryGetExplicitTargetNode(caster, targetWrapper, out var result))
+		CustomGridNodeBase nearestNodeXZ = caster.Position.GetNearestNodeXZ();
+		if (TryGetExplicitTargetNode(context.Ability, targetWrapper, nearestNodeXZ, out var result))
 		{
+			if (result == nearestNodeXZ)
+			{
+				RunActionsAfterMoved(context, caster, targetWrapper, 0);
+				yield break;
+			}
 			target = new TargetWrapper(result.Vector3Position);
 		}
+		bool isAttackOfOpportunityDisabled = IsAttackOfOpportunityDisabled(caster);
 		if (m_PassThroughAllUnits)
 		{
 			caster.Features.CanPassThroughUnits.Retain();
 		}
-		using PathDisposable<WarhammerPathPlayer> pd = PathfindingService.Instance.FindPathTB_Delayed(caster.MaybeMovementAgent, target, limitRangeByActionPoints: false, 1, this);
+		using PathDisposable<WarhammerPathPlayer> pd = TurnBasedPathfindingService.Instance.FindPathTB_Delayed(caster.MaybeMovementAgent, target, limitRangeByActionPoints: false, 1, this, isAttackOfOpportunityDisabled);
 		WarhammerPathPlayer path = pd.Path;
 		while (!path.IsDoneAndPostProcessed())
 		{
@@ -127,12 +136,12 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 			yield break;
 		}
 		path.OverrideBlockMode(BlockMode.Ignore);
-		if (!targetWrapper.IsPoint && path.vectorPath.Count > 0 && path.vectorPath.Last().GetNearestNodeXZ().TryGetUnit(out var unit) && unit != null)
+		if (!targetWrapper.IsPoint && path.vectorPath.Last().GetNearestNodeXZ().TryGetUnit(out var unit) && unit != null && unit != caster)
 		{
 			path.vectorPath.RemoveAt(path.vectorPath.Count - 1);
 		}
 		UnitMoveToProperParams unitMoveToProperParams = new UnitMoveToProperParams(ForcedPath.Construct(path), 0f);
-		if (DisableAttacksOfOpportunity && (!DisableOnlyIfHasFact || caster.Facts.Contains(CheckedFact)))
+		if (isAttackOfOpportunityDisabled)
 		{
 			unitMoveToProperParams.DisableAttackOfOpportunity.Retain();
 		}
@@ -148,6 +157,11 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 				break;
 			}
 		}
+		RunActionsAfterMoved(context, caster, targetWrapper, path.path.Count - 1);
+	}
+
+	private void RunActionsAfterMoved(AbilityExecutionContext context, UnitEntity caster, TargetWrapper targetWrapper, int movedCells)
+	{
 		if (targetWrapper.Entity is UnitEntity entity)
 		{
 			using (context.GetDataScope(entity.ToITargetWrapper()))
@@ -155,12 +169,12 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 				m_ActionsOnTargetAfterMoved?.Run();
 				EventBus.RaiseEvent(delegate(IUnitMovedByAbilityHandler h)
 				{
-					h.HandleUnitMovedByAbility(context, path.path.Count - 1);
+					h.HandleUnitMovedByAbility(context, movedCells);
 				});
 			}
 		}
 		m_ActionsAfterMoved?.Run();
-		caster.CombatState.RegisterMoveCells(path.path.Count - 1);
+		caster.CombatState.RegisterMoveCells(movedCells);
 	}
 
 	public override void Cleanup(AbilityExecutionContext context)
@@ -176,17 +190,18 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 	public bool IsTargetRestrictionPassed(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
 		LocalizedString failReason;
-		return CheckTargetRestriction(ability.Caster, target, casterPosition, out failReason);
+		return CheckTargetRestriction(ability, target, casterPosition, out failReason);
 	}
 
 	public string GetAbilityTargetRestrictionUIText(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		CheckTargetRestriction(ability.Caster, target, casterPosition, out var failReason);
+		CheckTargetRestriction(ability, target, casterPosition, out var failReason);
 		return failReason;
 	}
 
-	private bool CheckTargetRestriction(MechanicEntity caster, TargetWrapper targetWrapper, Vector3 casterPosition, [CanBeNull] out LocalizedString failReason)
+	private bool CheckTargetRestriction(AbilityData ability, TargetWrapper targetWrapper, Vector3 casterPosition, [CanBeNull] out LocalizedString failReason)
 	{
+		MechanicEntity caster = ability.Caster;
 		IntRect toSize;
 		Vector3 forward;
 		if (targetWrapper.Entity == null)
@@ -211,13 +226,8 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 		}
 		if (AllowNotStraightMovement || m_CasterMustStandInTarget || m_CasterMustStandNearTarget)
 		{
-			if (!TryGetExplicitTargetNode(caster, targetWrapper, out var result))
-			{
-				failReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.PathBlocked;
-				return false;
-			}
-			List<CustomGridNodeBase> pathToTarget = GetPathToTarget(caster, casterPosition.GetNearestNodeXZ(), (CustomGridNodeBase)result);
-			if (pathToTarget[pathToTarget.Count - 1] != result)
+			CustomGridNodeBase nearestNodeXZ = casterPosition.GetNearestNodeXZ();
+			if (!TryGetExplicitTargetNode(ability, targetWrapper, nearestNodeXZ, out var result) || !IsPathReaching(ability, nearestNodeXZ, result))
 			{
 				failReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.PathBlocked;
 				return false;
@@ -227,10 +237,11 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 		return true;
 	}
 
-	private bool TryGetExplicitTargetNode(MechanicEntity caster, TargetWrapper targetWrapper, out GraphNode result)
+	private bool TryGetExplicitTargetNode(AbilityData ability, TargetWrapper targetWrapper, CustomGridNodeBase casterNode, out CustomGridNodeBase result)
 	{
+		MechanicEntity caster = ability.Caster;
 		result = null;
-		IntRect rect = ((targetWrapper.Entity != null) ? targetWrapper.Entity.SizeRect : default(IntRect));
+		IntRect intRect = ((targetWrapper.Entity != null) ? targetWrapper.Entity.SizeRect : default(IntRect));
 		if (m_CasterMustStandInTarget)
 		{
 			CustomGridNodeBase nearestNodeXZUnwalkable = targetWrapper.Point.GetNearestNodeXZUnwalkable();
@@ -243,18 +254,22 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 		else if (m_CasterMustStandNearTarget)
 		{
 			CustomGridNodeBase nearestNodeXZUnwalkable2 = targetWrapper.Point.GetNearestNodeXZUnwalkable();
-			foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(nearestNodeXZUnwalkable2, rect, Math.Max(caster.SizeRect.Height, caster.SizeRect.Width)))
+			List<CustomGridNodeBase> value;
+			using (CollectionPool<List<CustomGridNodeBase>, CustomGridNodeBase>.Get(out value))
 			{
-				if (!caster.CanStandHere(item))
+				value.AddRange(GridAreaHelper.GetNodesSpiralAround(nearestNodeXZUnwalkable2, intRect, Math.Max(caster.SizeRect.Height, caster.SizeRect.Width)));
+				int num = 0;
+				while (num < 4 && value.Count > 0)
 				{
-					continue;
-				}
-				foreach (CustomGridNodeBase node in GridAreaHelper.GetNodes(item, caster.SizeRect))
-				{
-					if (node.CellDistanceTo(nearestNodeXZUnwalkable2) <= 1)
+					CustomGridNodeBase customGridNodeBase = TakeNearest(value, casterNode);
+					if (WarhammerGeometryUtils.DistanceToInCells(customGridNodeBase.CoordinatesInGrid, caster.SizeRect, nearestNodeXZUnwalkable2.CoordinatesInGrid, intRect) <= 1 && caster.CanStandHere(customGridNodeBase))
 					{
-						result = item;
-						return true;
+						num++;
+						if (IsPathReaching(ability, casterNode, customGridNodeBase))
+						{
+							result = customGridNodeBase;
+							return true;
+						}
 					}
 				}
 			}
@@ -262,8 +277,45 @@ public class AbilityCustomMoveToTarget : AbilityCustomLogic, IAbilityTargetRestr
 		return false;
 	}
 
-	private List<CustomGridNodeBase> GetPathToTarget(MechanicEntity caster, CustomGridNodeBase casterNode, CustomGridNodeBase targetNode)
+	private static CustomGridNodeBase TakeNearest(List<CustomGridNodeBase> nodes, CustomGridNodeBase from)
 	{
-		return PathfindingService.Instance.FindPathTB_Blocking_Cached(caster.MaybeMovementAgent, casterNode.Vector3Position, targetNode.Vector3Position, Mathf.Max(-1, ((BlueprintAbility)base.OwnerBlueprint).GetRange() * 2), ignoreThreateningAreaCost: false, m_PassThroughAllUnits).path.Cast<CustomGridNodeBase>().ToTempList();
+		int index = 0;
+		int num = from.CellDistanceTo(nodes[0]);
+		for (int i = 1; i < nodes.Count; i++)
+		{
+			int num2 = from.CellDistanceTo(nodes[i]);
+			if (num2 < num)
+			{
+				index = i;
+				num = num2;
+			}
+		}
+		CustomGridNodeBase result = nodes[index];
+		nodes.RemoveAt(index);
+		return result;
+	}
+
+	private bool IsPathReaching(AbilityData ability, CustomGridNodeBase casterNode, CustomGridNodeBase targetNode)
+	{
+		MechanicEntity caster = ability.Caster;
+		List<GraphNode> path = TurnBasedPathfindingService.Instance.FindPathTB_Blocking_Cached(caster.MaybeMovementAgent, casterNode.Vector3Position, targetNode.Vector3Position, Mathf.Max(-1, ability.RangeCells * 2), IsAttackOfOpportunityDisabled(caster), m_PassThroughAllUnits).path;
+		if (path.Count > 0)
+		{
+			return path[path.Count - 1] == targetNode;
+		}
+		return false;
+	}
+
+	private bool IsAttackOfOpportunityDisabled(MechanicEntity caster)
+	{
+		if (DisableAttacksOfOpportunity)
+		{
+			if (DisableOnlyIfHasFact)
+			{
+				return caster.Facts.Contains(CheckedFact);
+			}
+			return true;
+		}
+		return false;
 	}
 }

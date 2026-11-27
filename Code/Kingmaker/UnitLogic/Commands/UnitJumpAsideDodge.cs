@@ -56,6 +56,7 @@ public class UnitJumpAsideDodge : UnitCommand<UnitJumpAsideDodgeParams>
 		if (featureCountableFlag != null && (bool)featureCountableFlag)
 		{
 			ForceFinish(ResultType.Fail);
+			return;
 		}
 		UnitEntityView view = base.Executor.View;
 		bool? obj;
@@ -72,7 +73,7 @@ public class UnitJumpAsideDodge : UnitCommand<UnitJumpAsideDodgeParams>
 		{
 			ForceFinish(ResultType.Success);
 		}
-		if (!base.Executor.View.MovementAgent.IsReallyMoving)
+		else if (!base.Executor.View.MovementAgent.IsReallyMoving)
 		{
 			if (base.ForcedPath != null)
 			{

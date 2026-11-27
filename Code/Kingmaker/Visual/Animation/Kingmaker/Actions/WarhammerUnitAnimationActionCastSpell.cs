@@ -269,7 +269,7 @@ public class WarhammerUnitAnimationActionCastSpell : UnitAnimationAction, IUnitA
 
 	private static void Update(UnitAnimationActionHandle handle)
 	{
-		if (handle.ActiveAnimation != null && !(handle.GetTime() < GetNextClipStartTime(handle)) && (!handle.NeedPreparingForShooting || !handle.IsPreparingForShooting) && (!handle.NeedPreparingForShooting || !(Math.Abs(handle.Manager.Orientation - handle.Manager.UseAbilityDirection) > 10f)) && !Next(handle))
+		if (handle.ActiveAnimation != null && !(handle.GetTime() < GetNextClipStartTime(handle)) && (!handle.NeedPreparingForShooting || !handle.IsPreparingForShooting) && (!handle.NeedPreparingForShooting || !(Mathf.Abs(Mathf.DeltaAngle(handle.Manager.Orientation, handle.Manager.UseAbilityDirection)) > 10f)) && !Next(handle))
 		{
 			handle.Release();
 		}

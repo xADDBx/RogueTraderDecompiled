@@ -31,6 +31,8 @@ public class UnitAnimationActionSpecialAttack : UnitAnimationAction, IUnitAnimat
 		public float[] BlendRanges;
 	}
 
+	private static readonly object StepOutMarker = new object();
+
 	[SerializeField]
 	private UnitAnimationSpecialAttackType m_AttackType;
 
@@ -78,6 +80,11 @@ public class UnitAnimationActionSpecialAttack : UnitAnimationAction, IUnitAnimat
 
 	public override void OnStart(UnitAnimationActionHandle handle)
 	{
+		if (handle.Manager.NeedStepOut && handle.Manager.StepOutDirectionAnimationType != 0 && handle.Manager.GetAction(UnitAnimationType.Cover) != null)
+		{
+			handle.ActionData = StepOutMarker;
+			return;
+		}
 		if (handle.AnimationClipWrapper != null)
 		{
 			handle.StartClip(handle.AnimationClipWrapper, ClipDurationType.Oneshot);
@@ -147,9 +154,27 @@ public class UnitAnimationActionSpecialAttack : UnitAnimationAction, IUnitAnimat
 
 	public override void OnUpdate(UnitAnimationActionHandle handle, float deltaTime)
 	{
-		if (handle.ActiveAnimation == null && handle.GetTime() > 0.1f)
+		if (handle.ActionData == StepOutMarker)
+		{
+			handle.SpeedScale = (handle.Manager.BlockAttackAnimation ? 0f : Game.CombatAnimSpeedUp);
+			UpdateStepOut(handle);
+		}
+		else if (handle.ActiveAnimation == null && handle.GetTime() > 0.1f)
 		{
 			handle.ActEventsCounter++;
+			handle.Release();
+		}
+	}
+
+	private static void UpdateStepOut(UnitAnimationActionHandle handle)
+	{
+		float time = handle.GetTime();
+		if (handle.ActEventsCounter < 1 && time >= 0.4f)
+		{
+			handle.ActEventsCounter = 1;
+		}
+		if (time >= 0.8f)
+		{
 			handle.Release();
 		}
 	}

@@ -47,14 +47,14 @@ public class PrerequisiteObsoleteFullStatValue : Prerequisite_Obsolete
 	private int GetFullStatValue(BaseUnitEntity unit)
 	{
 		int num = 0;
-		foreach (ModifiableValue.Modifier modifier in unit.Stats.GetStat(Stat).Modifiers)
+		foreach (ModifiableValue.Modifier modifier in unit.Stats.GetStatRaw(Stat).Modifiers)
 		{
 			if (modifier.ModDescriptor == ModifierDescriptor.CareerAdvancement)
 			{
 				num += modifier.ModValue;
 			}
 		}
-		int num2 = unit.Stats.GetStat(Stat).PermanentValue + num;
+		int num2 = unit.Stats.GetStatRaw(Stat).PermanentValue + num;
 		foreach (ReplaceStatForPrerequisites item in unit.Progression.Features.SelectComponents<ReplaceStatForPrerequisites>())
 		{
 			if (item.OldStat == Stat)

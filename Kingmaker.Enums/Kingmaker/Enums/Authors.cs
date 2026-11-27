@@ -5,8 +5,8 @@ namespace Kingmaker.Enums;
 
 public enum Authors
 {
-	[Description("al.gusev")]
-	[DescriptionEmail("<al.gusev@owlcat.games>")]
+	[Description("latyshev")]
+	[DescriptionEmail("<latyshev@owlcat.games>")]
 	Unknown = -1,
 	[InspectorName("LD/EugeneIvanov")]
 	[Description("ivanov")]
@@ -200,7 +200,7 @@ public enum Authors
 	[Description("larionova")]
 	[DescriptionEmail("<larionova@owlcat.games>")]
 	VeronikaLarionova = 303,
-	[InspectorName("ND/AlesandraHrolovich")]
+	[InspectorName("ND/AlesandraHrolovich (Inactive)")]
 	[Description("hrolovich")]
 	[DescriptionEmail("<hrolovich@owlcat.games>")]
 	AlesandraHrolovich = 304,
@@ -216,7 +216,7 @@ public enum Authors
 	[Description("beleckaya")]
 	[DescriptionEmail("<beleckaya@owlcat.games>")]
 	MargaritaBeleckaya = 307,
-	[InspectorName("ND/Sergey Timoshkin")]
+	[InspectorName("ND/Sergey Timoshkin (Inactive)")]
 	[Description("s.timoshkin")]
 	[DescriptionEmail("<s.timoshkin@owlcat.games>")]
 	SergeyTimoshkin = 308,
@@ -228,6 +228,22 @@ public enum Authors
 	[Description("k.rubanova")]
 	[DescriptionEmail("<k.rubanova@owlcat.games>")]
 	KseniyaRubanova = 310,
+	[InspectorName("ND/VyacheslavGinzburg")]
+	[Description("v.ginzburg")]
+	[DescriptionEmail("<v.ginzburg@owlcat.games>")]
+	VyacheslavGinzburg = 311,
+	[InspectorName("ND/AnastasyaShpilkova")]
+	[Description("a.shpilkova")]
+	[DescriptionEmail("<a.shpilkova@owlcat.games>")]
+	AnastasyaShpilkova = 312,
+	[InspectorName("ND/RatmirOdekov")]
+	[Description("r.odekov")]
+	[DescriptionEmail("<r.odekov@owlcat.games>")]
+	RatmirOdekov = 313,
+	[InspectorName("ND/FedoseySuchkov")]
+	[Description("f.suchkov")]
+	[DescriptionEmail("<f.suchkov@owlcat.games>")]
+	FedoseySuchkov = 314,
 	[InspectorName("CD/DenisPak")]
 	[Description("d.pak")]
 	[DescriptionEmail("<d.pak@owlcat.games>")]

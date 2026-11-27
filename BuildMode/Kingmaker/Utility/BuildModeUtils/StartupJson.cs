@@ -97,6 +97,8 @@ public class StartupJson
 
 	public bool NoSoundsLoading;
 
+	public bool DlcAudioSeparated;
+
 	public int ForceTextureMipLevel;
 
 	public bool EnableTextureQualityLoweringToReduceMemoryUsage;

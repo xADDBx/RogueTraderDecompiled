@@ -2,9 +2,11 @@ using DG.Tweening;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Space;
 using Kingmaker.Designers.Mechanics.Starships;
+using Kingmaker.GameModes;
 using Kingmaker.UI.Common.Animations;
 using Kingmaker.UI.Sound;
 using Kingmaker.Utility.Attributes;
+using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UniRx;
 using TMPro;
@@ -93,10 +95,22 @@ public class ShipHealthAndRepairBaseView : ViewBase<ShipHealthAndRepairVM>
 	[SerializeField]
 	private CanvasGroup[] m_HealthMark;
 
+	[Header("Health States")]
+	[Tooltip("Optional. Switched by the ship's health: layer \"Normal\" at half health and above, \"HalfHealth\" below half, \"LowHealth\" below a third. What each layer does (bar sprite swap, warning mark on the ship icon) is authored in the prefab. Unassigned on every HUD that does not need it.")]
+	[SerializeField]
+	private OwlcatMultiButton m_HealthState;
+
+	private const float HalfHealthRatio = 0.5f;
+
+	private const float LowHealthRatio = 1f / 3f;
+
 	private float m_MaxWidthHP;
+
+	private bool m_IsLowHealth;
 
 	protected override void BindViewImplementation()
 	{
+		m_IsLowHealth = false;
 		AddDisposable(base.ViewModel.ShouldShow.Subscribe(base.gameObject.SetActive));
 		m_ButtonRepairAnimator.gameObject.SetActive(value: false);
 		m_RepairHullText.text = UIStrings.Instance.SystemMap.RepairHullSimple;
@@ -148,6 +162,22 @@ public class ShipHealthAndRepairBaseView : ViewBase<ShipHealthAndRepairVM>
 			{
 				Blink(canvasGroup);
 			}
+			SetHealthState(num);
+		}
+	}
+
+	private void SetHealthState(float healthRatio)
+	{
+		if (!(m_HealthState == null))
+		{
+			string activeLayer = ((healthRatio < 1f / 3f) ? "LowHealth" : ((healthRatio < 0.5f) ? "HalfHealth" : "Normal"));
+			m_HealthState.SetActiveLayer(activeLayer);
+			bool flag = healthRatio < 1f / 3f;
+			if (flag && !m_IsLowHealth && Game.Instance.IsModeActive(GameModeType.ProcessionalMap))
+			{
+				UISounds.Instance.Sounds.ProcessionalMap.LowHealthAlert.Play();
+			}
+			m_IsLowHealth = flag;
 		}
 	}
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Kingmaker.Utility;
 using MemoryPack;
 using MemoryPack.Formatters;
 using MemoryPack.Internal;
@@ -56,14 +57,17 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 
 		public bool canStand;
 
-		public bool IsDiagonal => direction > 3;
+		public int escapeCost;
 
-		public void Reparent(DirectionalPathNode newParent)
+		public bool IsDiagonal => CustomGraphHelper.IsDiagonalDirection(direction);
+
+		public void Reparent(DirectionalPathNode newParent, int stepEscapeCost)
 		{
 			parent = newParent;
+			escapeCost = stepEscapeCost;
 			diagonalCount = newParent.diagonalCount + (IsDiagonal ? 1 : 0);
 			int num = ((diagonalCount % 2 != 0 || !IsDiagonal) ? 1 : 2);
-			lengthFromStart = newParent.lengthFromStart + num;
+			lengthFromStart = newParent.lengthFromStart + ((escapeCost > 0) ? escapeCost : num);
 			if (newParent.direction == direction)
 			{
 				straightDistance = newParent.straightDistance + num;
@@ -78,21 +82,22 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 
 		public int CompareTo(DirectionalPathNode b)
 		{
-			int num = lengthFromStart - b.lengthFromStart;
+			return CompareKeys(lengthFromStart, turnCount, straightDistance, b.lengthFromStart, b.turnCount, b.straightDistance);
+		}
+
+		internal static int CompareKeys(int aLength, int aTurns, int aStraight, int bLength, int bTurns, int bStraight)
+		{
+			int num = aLength - bLength;
 			if (num != 0)
 			{
 				return num;
 			}
-			int num2 = turnCount;
-			int num3 = b.turnCount;
-			int num4 = num2 - num3;
-			if (num4 != 0)
+			int num2 = aTurns - bTurns;
+			if (num2 != 0)
 			{
-				return num4;
+				return num2;
 			}
-			int num5 = straightDistance;
-			int num6 = b.straightDistance;
-			return -(num5 - num6);
+			return -(aStraight - bStraight);
 		}
 
 		public static bool operator <(DirectionalPathNode left, DirectionalPathNode right)
@@ -136,6 +141,78 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 		}
 	}
 
+	private class OpenSet
+	{
+		private readonly PriorityQueue<OpenEntry> Queue = new PriorityQueue<OpenEntry>(Comparer<OpenEntry>.Default, EqualityComparer<OpenEntry>.Default);
+
+		private readonly Dictionary<DirectionalPathNode, int> LatestPushIndices = new Dictionary<DirectionalPathNode, int>();
+
+		private int NextPushIndex;
+
+		public int Count => LatestPushIndices.Count;
+
+		public void Push(DirectionalPathNode node)
+		{
+			int num = NextPushIndex++;
+			LatestPushIndices[node] = num;
+			Queue.Enqueue(new OpenEntry(node, num));
+		}
+
+		public DirectionalPathNode PopMin()
+		{
+			while (Queue.Count > 0)
+			{
+				OpenEntry openEntry = Queue.Dequeue();
+				if (LatestPushIndices.TryGetValue(openEntry.Node, out var value) && value == openEntry.PushIndex)
+				{
+					LatestPushIndices.Remove(openEntry.Node);
+					return openEntry.Node;
+				}
+			}
+			return null;
+		}
+
+		public void Clear()
+		{
+			Queue.Clear();
+			LatestPushIndices.Clear();
+			NextPushIndex = 0;
+		}
+	}
+
+	private readonly struct OpenEntry : IComparable<OpenEntry>
+	{
+		public readonly DirectionalPathNode Node;
+
+		public readonly int PushIndex;
+
+		private readonly int Length;
+
+		private readonly int TurnCount;
+
+		private readonly int StraightDistance;
+
+		public OpenEntry(DirectionalPathNode node, int pushIndex)
+		{
+			Node = node;
+			PushIndex = pushIndex;
+			Length = node.lengthFromStart;
+			TurnCount = node.turnCount;
+			StraightDistance = node.straightDistance;
+		}
+
+		public int CompareTo(OpenEntry other)
+		{
+			int num = DirectionalPathNode.CompareKeys(Length, TurnCount, StraightDistance, other.Length, other.TurnCount, other.StraightDistance);
+			if (num == 0)
+			{
+				int pushIndex = PushIndex;
+				return pushIndex.CompareTo(other.PushIndex);
+			}
+			return num;
+		}
+	}
+
 	[Preserve]
 	private sealed class ShipPathFormatter : MemoryPackFormatter<ShipPath>
 	{
@@ -172,13 +249,15 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 
 	private TurnAngleType[] TurnAngles;
 
+	private int DeadEndTurnCost;
+
 	private DirectionalPathNode Current;
 
 	private static readonly ThreadLocal<Dictionary<int, DirectionalPathNode[]>> Cache;
 
 	private static readonly ThreadLocal<HashSet<DirectionalPathNode>> FinalPositions;
 
-	private static readonly ThreadLocal<HashSet<DirectionalPathNode>> OpenList;
+	private static readonly ThreadLocal<OpenSet> OpenList;
 
 	private static readonly ThreadLocal<DirectionalPathNode> TempNode;
 
@@ -202,10 +281,12 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 
 	public BlockMode PathBlockMode => BlockMode.AllExceptSelector;
 
-	public static ShipPath Construct(Vector3 start, int direction, int initialStraightDistance, int initialDiagonalsCount, int straightDistanceToTurn, int speed, IntRect shipSizeRect = default(IntRect), TurnAngleType[] turnAngles = null, OnPathDelegate callback = null)
+	private IWarhammerTraversalProvider Provider => (IWarhammerTraversalProvider)traversalProvider;
+
+	public static ShipPath Construct(Vector3 start, int direction, int initialStraightDistance, int initialDiagonalsCount, int straightDistanceToTurn, int speed, int deadEndTurnCost, IntRect shipSizeRect = default(IntRect), TurnAngleType[] turnAngles = null, OnPathDelegate callback = null)
 	{
 		ShipPath shipPath = PathPool.GetPath<ShipPath>();
-		shipPath.Setup(start, direction, initialStraightDistance, initialDiagonalsCount, straightDistanceToTurn, speed, shipSizeRect, turnAngles, callback);
+		shipPath.Setup(start, direction, initialStraightDistance, initialDiagonalsCount, straightDistanceToTurn, speed, deadEndTurnCost, shipSizeRect, turnAngles, callback);
 		return shipPath;
 	}
 
@@ -214,7 +295,7 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 		Error();
 	}
 
-	protected void Setup(Vector3 start, int direction, int initialStraightDistance, int initialDiagonalsCount, int straightDistanceToTurn, int speed, IntRect shipSizeRect, TurnAngleType[] turnAngles, OnPathDelegate callback)
+	protected void Setup(Vector3 start, int direction, int initialStraightDistance, int initialDiagonalsCount, int straightDistanceToTurn, int speed, int deadEndTurnCost, IntRect shipSizeRect, TurnAngleType[] turnAngles, OnPathDelegate callback)
 	{
 		base.callback = callback;
 		startPoint = start;
@@ -224,6 +305,7 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 		InitialStraightDistance = initialStraightDistance;
 		StraightDistanceToTurn = straightDistanceToTurn;
 		Speed = speed;
+		DeadEndTurnCost = deadEndTurnCost;
 		PathNodeSize = shipSizeRect.Width;
 		TurnAngles = turnAngles ?? new TurnAngleType[0];
 	}
@@ -240,6 +322,7 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 		InitialStraightDistance = 0;
 		StraightDistanceToTurn = 0;
 		Speed = 0;
+		DeadEndTurnCost = 0;
 	}
 
 	protected override void OnEnterPool()
@@ -350,13 +433,13 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 		}
 	}
 
-	private bool IsSuitableDirection(DirectionalPathNode from, int newDirection)
+	private bool IsSuitableDirection(DirectionalPathNode from, int newDirection, int straightDistanceToTurn)
 	{
 		if (from.direction == newDirection)
 		{
 			return true;
 		}
-		if (from.straightDistance < StraightDistanceToTurn)
+		if (from.straightDistance < straightDistanceToTurn)
 		{
 			return false;
 		}
@@ -414,67 +497,106 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 
 	private void AddOrUpdateOpen(DirectionalPathNode node)
 	{
-		if (!OpenList.Value.Contains(node))
-		{
-			OpenList.Value.Add(node);
-		}
+		OpenList.Value.Push(node);
 	}
 
 	private DirectionalPathNode RemoveOpen()
 	{
-		DirectionalPathNode directionalPathNode = OpenList.Value.OrderBy((DirectionalPathNode v) => v).FirstOrDefault();
-		if (directionalPathNode.node != null)
-		{
-			OpenList.Value.Remove(directionalPathNode);
-		}
-		return directionalPathNode;
+		return OpenList.Value.PopMin();
 	}
 
 	private void Open(DirectionalPathNode pathNode)
 	{
 		CustomGridNodeBase node = pathNode.node;
-		ushort num = pathHandler.PathID;
+		bool flag = false;
+		bool flag2 = false;
 		for (int i = 0; i < 8; i++)
 		{
-			CustomGridNodeBase nodeAlongDirection = GetNodeAlongDirection(node, i);
-			if (nodeAlongDirection == null || !((IWarhammerTraversalProvider)traversalProvider).CanTraverseAlongDirection(this, node, i) || !IsSuitableDirection(pathNode, i))
+			if (IsSuitableDirection(pathNode, i, StraightDistanceToTurn))
 			{
-				continue;
+				if (!TryStepAlongDirection(node, i, out var target, out var isCutByObstacle))
+				{
+					flag2 = flag2 || isCutByObstacle;
+				}
+				else
+				{
+					flag |= OpenSuccessor(pathNode, target, i, 0);
+				}
 			}
-			DirectionalPathNode pathNode2 = GetPathNode(nodeAlongDirection, i);
-			pathNode2.canStand = ((IWarhammerTraversalProvider)traversalProvider).CanTraverseEndNode(pathNode2.node, pathNode2.direction);
-			if (pathNode2.pathID != num)
+		}
+		if (!flag && flag2 && pathNode.canStand)
+		{
+			OpenDeadEndEscape(pathNode);
+		}
+	}
+
+	private void OpenDeadEndEscape(DirectionalPathNode pathNode)
+	{
+		if (DeadEndTurnCost <= 0 || pathNode.lengthFromStart + DeadEndTurnCost >= Speed)
+		{
+			return;
+		}
+		CustomGridNodeBase node = pathNode.node;
+		for (int i = 0; i < 8; i++)
+		{
+			if (IsSuitableDirection(pathNode, i, 0) && (TryStepAlongDirection(node, i, out var target, out var _) || TryCutCornerAlongDirection(node, i, out target)))
 			{
-				pathNode2.pathID = num;
-				pathNode2.Reparent(pathNode);
-				AddOrUpdateOpen(pathNode2);
-				continue;
-			}
-			TempNode.Value.pathID = num;
-			TempNode.Value.node = nodeAlongDirection;
-			TempNode.Value.direction = i;
-			TempNode.Value.Reparent(pathNode);
-			if (TempNode.Value < pathNode2)
-			{
-				pathNode2.Reparent(pathNode);
-				UpdateRecursiveG(pathNode2);
+				OpenSuccessor(pathNode, target, i, DeadEndTurnCost);
 			}
 		}
 	}
 
-	private CustomGridNodeBase GetNodeAlongDirection(CustomGridNodeBase sourceNode, int direction)
+	private bool OpenSuccessor(DirectionalPathNode pathNode, CustomGridNodeBase other, int direction, int escapeCost)
 	{
-		CustomGridNodeBase customGridNodeBase = sourceNode;
-		for (int i = 0; i < PathNodeSize; i++)
+		ushort num = pathHandler.PathID;
+		DirectionalPathNode pathNode2 = GetPathNode(other, direction);
+		pathNode2.canStand = Provider.CanTraverseEndNode(pathNode2.node, pathNode2.direction);
+		if (pathNode2.pathID != num)
 		{
-			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(direction);
+			pathNode2.pathID = num;
+			pathNode2.Reparent(pathNode, escapeCost);
+			AddOrUpdateOpen(pathNode2);
 		}
-		return customGridNodeBase;
+		else
+		{
+			TempNode.Value.pathID = num;
+			TempNode.Value.node = other;
+			TempNode.Value.direction = direction;
+			TempNode.Value.Reparent(pathNode, escapeCost);
+			if (TempNode.Value < pathNode2)
+			{
+				pathNode2.Reparent(pathNode, escapeCost);
+				UpdateRecursiveG(pathNode2);
+			}
+		}
+		return pathNode2.canStand;
+	}
+
+	private bool TryStepAlongDirection(CustomGridNodeBase sourceNode, int direction, out CustomGridNodeBase target, out bool isCutByObstacle)
+	{
+		target = null;
+		if (!Provider.CanTraverseShipStep(this, sourceNode, direction, PathNodeSize, out isCutByObstacle))
+		{
+			return false;
+		}
+		target = sourceNode.GetNodeAlongDirection(direction, PathNodeSize, checkConnectivity: false);
+		return true;
+	}
+
+	private bool TryCutCornerAlongDirection(CustomGridNodeBase sourceNode, int direction, out CustomGridNodeBase target)
+	{
+		target = null;
+		if (!CustomGraphHelper.IsDiagonalDirection(direction) || !Provider.CanTraverseAlongDirectionCuttingCorners(this, sourceNode, direction, PathNodeSize))
+		{
+			return false;
+		}
+		target = sourceNode.GetNodeAlongDirection(direction, PathNodeSize, checkConnectivity: false);
+		return true;
 	}
 
 	private void UpdateRecursiveG(DirectionalPathNode pathNode)
 	{
-		pathNode.Reparent(pathNode.parent);
+		pathNode.Reparent(pathNode.parent, pathNode.escapeCost);
 		AddOrUpdateOpen(pathNode);
 		ushort num = pathHandler.PathID;
 		for (int i = 0; i < 8; i++)
@@ -495,7 +617,7 @@ public class ShipPath : Path, IPathBlockModeOwner, IMemoryPackable<ShipPath>, IM
 	{
 		Cache = new ThreadLocal<Dictionary<int, DirectionalPathNode[]>>(() => new Dictionary<int, DirectionalPathNode[]>());
 		FinalPositions = new ThreadLocal<HashSet<DirectionalPathNode>>(() => new HashSet<DirectionalPathNode>());
-		OpenList = new ThreadLocal<HashSet<DirectionalPathNode>>(() => new HashSet<DirectionalPathNode>());
+		OpenList = new ThreadLocal<OpenSet>(() => new OpenSet());
 		TempNode = new ThreadLocal<DirectionalPathNode>(() => new DirectionalPathNode());
 		RegisterFormatter();
 	}

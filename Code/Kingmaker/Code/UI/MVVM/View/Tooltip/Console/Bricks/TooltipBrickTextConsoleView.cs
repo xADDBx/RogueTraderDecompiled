@@ -62,12 +62,12 @@ public class TooltipBrickTextConsoleView : TooltipBrickTextView, IConsoleTooltip
 	{
 		m_FloatNavigationBehaviour.Clear();
 		m_GridNavigationBehaviour.Clear();
-		AddDisposable(m_Text.SetLinkTooltip(null, null, new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: true)));
+		AddDisposable(m_Text.SetLinkTooltip(null, null, new TooltipConfig(InfoCallPCMethod.RightMouseButton, InfoCallConsoleMethod.LongRightStickButton, isGlossary: true), base.ViewModel.MechanicEntity));
 		if (m_TextContainer.sizeDelta.x == 0f || m_TextContainer.sizeDelta.y == 0f)
 		{
 			LayoutRebuilder.ForceRebuildLayoutImmediate(base.transform.parent.GetComponent<RectTransform>());
 		}
-		m_LinkEntities = TMPLinkNavigationGenerator.GenerateEntityList(m_Text, m_MultiButtonFirstFocus, m_MultiButtonSecondFocus, null, null, TooltipHelper.GetLinkTooltipTemplate);
+		m_LinkEntities = TMPLinkNavigationGenerator.GenerateEntityList(m_Text, m_MultiButtonFirstFocus, m_MultiButtonSecondFocus, null, null, (string key) => TooltipHelper.GetLinkTooltipTemplate(key, base.ViewModel.MechanicEntity));
 		bool flag = m_LinkEntities.Count > 0 || base.ViewModel.IsHeader;
 		m_TextContainer.gameObject.SetActive(flag);
 		if (!flag)

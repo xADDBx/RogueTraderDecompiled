@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 
 namespace Kingmaker.EntitySystem.Persistence;
 
@@ -15,7 +14,7 @@ internal class AreaDataStashFileAccessor : IDisposable
 	{
 		m_GameHistoryFile = gameHistoryFile;
 		m_IsHistoryFile = filename == "history";
-		Path = System.IO.Path.Combine(folder, filename);
+		Path = SafeSaveUtils.GetSafePath(folder, filename);
 		if (m_IsHistoryFile)
 		{
 			m_GameHistoryFile.Close();

@@ -94,9 +94,9 @@ public class OwlcatModificationsManager : IResourceReplacementProvider
 					}
 					PFLog.Mods.Log("Active modifications ");
 					{
-						foreach (string disabledModification2 in m_Settings.DisabledModifications)
+						foreach (string activeModification in m_Settings.ActiveModifications)
 						{
-							PFLog.Mods.Log("Active : " + disabledModification2);
+							PFLog.Mods.Log("Active : " + activeModification);
 						}
 						return;
 					}
@@ -292,6 +292,7 @@ public class OwlcatModificationsManager : IResourceReplacementProvider
 			return;
 		}
 		List<OwlcatModification> list = new List<OwlcatModification>();
+		List<OwlcatModification> list2 = new List<OwlcatModification>();
 		string[] enabledModifications = m_Settings.EnabledModifications;
 		foreach (string modificationName in enabledModifications)
 		{
@@ -316,39 +317,27 @@ public class OwlcatModificationsManager : IResourceReplacementProvider
 			{
 				PFLog.Mods.Error("Modification with same name already loaded: " + modificationName);
 			}
-			else if (CheckDependencies(manifest, list))
+			else if (m_Settings.DisabledModifications.Contains(modificationName))
+			{
+				PFLog.Mods.Log("Skip disabled modification: " + modificationName);
+				owlcatModification.Enabled = false;
+				list.Add(owlcatModification);
+			}
+			else if (CheckDependencies(manifest, list2))
 			{
 				PFLog.Mods.Log("Apply modification: " + manifest.UniqueName + " (" + path + ")");
 				owlcatModification.Apply();
+				owlcatModification.Enabled = true;
 				list.Add(owlcatModification);
-			}
-		}
-		List<string> list2 = new List<string>();
-		foreach (OwlcatModification item in list)
-		{
-			string modId = item.UniqueName;
-			if (m_Settings.DisabledModifications.Contains((string mod) => mod == modId))
-			{
-				PFLog.Mods.Error("Disabled contains " + modId);
-				item.Enabled = false;
-				list2.Add(item.UniqueName);
-			}
-			else if (m_Settings.ActiveModifications.Contains((string mod) => mod == modId))
-			{
-				item.Enabled = true;
-			}
-			else
-			{
-				item.Enabled = true;
-				m_Settings.ActiveModifications.Add(item.UniqueName);
+				list2.Add(owlcatModification);
+				if (!m_Settings.ActiveModifications.Contains(modificationName))
+				{
+					m_Settings.ActiveModifications.Add(modificationName);
+				}
 			}
 		}
 		InstalledModifications = list.ToArray();
-		foreach (string modId in list2)
-		{
-			AppliedModifications.Remove((OwlcatModification x) => x.UniqueName == modId);
-		}
-		AppliedModifications = list.ToArray();
+		AppliedModifications = list2.ToArray();
 		SaveSettings();
 	}
 
@@ -532,7 +521,7 @@ public class OwlcatModificationsManager : IResourceReplacementProvider
 	}
 
 	[UsedImplicitly]
-	[Cheat(Name = "reload_modifications_data", Description = "Reload data for all modifications", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "reload_modifications_data", Description = "Reload data for all modifications", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "System")]
 	public static void CheatReloadData()
 	{
 		OwlcatModification[] appliedModifications = Instance.AppliedModifications;

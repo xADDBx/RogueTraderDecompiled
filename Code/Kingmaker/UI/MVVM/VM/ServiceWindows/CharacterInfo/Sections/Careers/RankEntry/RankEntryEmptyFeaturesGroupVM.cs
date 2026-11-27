@@ -8,6 +8,8 @@ public class RankEntryEmptyFeaturesGroupVM : RankEntryFeatureGroupVM
 {
 	private readonly string m_Description;
 
+	private RankEntryDescriptionVM m_DescriptionVM;
+
 	public RankEntryEmptyFeaturesGroupVM(string description)
 		: base(new List<BaseRankEntryFeatureVM>())
 	{
@@ -21,8 +23,11 @@ public class RankEntryEmptyFeaturesGroupVM : RankEntryFeatureGroupVM
 		{
 			return list;
 		}
-		RankEntryDescriptionVM disposable = new RankEntryDescriptionVM(m_Description);
-		list.Add(AddDisposableAndReturn(disposable));
+		if (m_DescriptionVM == null)
+		{
+			m_DescriptionVM = AddDisposableAndReturn(new RankEntryDescriptionVM(m_Description));
+		}
+		list.Add(m_DescriptionVM);
 		return list;
 	}
 }

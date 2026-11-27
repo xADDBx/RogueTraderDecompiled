@@ -50,7 +50,7 @@ public class SyncNetManager
 		return PhotonManager.Instance.Region + "_" + PhotonManager.Instance.RoomName;
 	}
 
-	[Cheat(Name = "net_desync_default", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "net_desync_default", Description = "Switches desync detection to the default (report-every-step) strategy.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 	public static void ForceDefaultDesyncDetectionStrategy()
 	{
 		PhotonManager.Sync.m_DesyncDetectionStrategy = new DefaultDesyncDetectionStrategy();

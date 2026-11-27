@@ -140,7 +140,7 @@ public class PartyPCView : ViewBase<PartyVM>, IGameModeHandler, ISubscriber, IFu
 			HideAnimation(hide: true);
 			return;
 		}
-		if (RootUIContext.Instance.IsSpace && m_FullScreenUIType == FullScreenUIType.Unknown)
+		if ((RootUIContext.Instance.IsSpace || RootUIContext.Instance.IsProcessionalMap) && m_FullScreenUIType == FullScreenUIType.Unknown)
 		{
 			HideAnimation(hide: true);
 			return;
@@ -162,6 +162,7 @@ public class PartyPCView : ViewBase<PartyVM>, IGameModeHandler, ISubscriber, IFu
 			FullScreenUIType.LocalMap => true, 
 			FullScreenUIType.ShipCustomization => true, 
 			FullScreenUIType.ColonyManagement => true, 
+			FullScreenUIType.GroupChanger => true, 
 			_ => false, 
 		};
 		bool flag2 = base.ViewModel.ModalWindowUIType == ModalWindowUIType.Respec;

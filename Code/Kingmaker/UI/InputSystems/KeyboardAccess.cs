@@ -147,6 +147,8 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 
 	public readonly CountingGuard Disabled = new CountingGuard();
 
+	private readonly HashSet<string> m_SuppressedBindings = new HashSet<string>();
+
 	public static readonly KeyCode[] AltCodes = new KeyCode[3]
 	{
 		KeyCode.AltGr,
@@ -165,6 +167,8 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 		KeyCode.LeftShift,
 		KeyCode.RightShift
 	};
+
+	public IReadOnlyDictionary<string, List<Action>> BindingCallbacks => m_BindingCallbacks;
 
 	private static bool IsConsole
 	{
@@ -189,6 +193,18 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 				Services.RegisterServiceInstance(new KeyboardAccess());
 			}
 			return Services.GetInstance<KeyboardAccess>();
+		}
+	}
+
+	public void SetBindingSuppressed(string bindingName, bool suppressed)
+	{
+		if (suppressed)
+		{
+			m_SuppressedBindings.Add(bindingName);
+		}
+		else
+		{
+			m_SuppressedBindings.Remove(bindingName);
 		}
 	}
 
@@ -243,7 +259,7 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 
 	private void OnCallbackByBinding(Binding binding, bool force = false)
 	{
-		if (binding.GameMode != Game.Instance.CurrentMode || (Game.Instance.PauseController.IsPausedByLocalPlayer && !binding.WorksWhenUIPaused) || !m_BindingCallbacks.TryGetValue(binding.Name, out var value) || value.Count == 0 || (!binding.InputMatched() && !force) || (OwlcatModificationsWindow.IsActive && UISettingsRoot.Instance.UIKeybindGeneralSettings.OpenModificationsWindow.name != binding.Name))
+		if (m_SuppressedBindings.Contains(binding.Name) || binding.GameMode != Game.Instance.CurrentMode || (Game.Instance.PauseController.IsPausedByLocalPlayer && !binding.WorksWhenUIPaused) || !m_BindingCallbacks.TryGetValue(binding.Name, out var value) || value.Count == 0 || (!binding.InputMatched() && !force) || (OwlcatModificationsWindow.IsActive && UISettingsRoot.Instance.UIKeybindGeneralSettings.OpenModificationsWindow.name != binding.Name))
 		{
 			return;
 		}
@@ -462,6 +478,7 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 			RegisterBinding("AoELoot", KeyCode.G, gameModesArray, ctrl: true, alt: false, shift: true);
 			RegisterBinding("Action", KeyCode.O, gameModesArray);
 			RegisterBinding("PersistantQuickSave", KeyCode.F5, gameModesArray, ctrl: false, alt: false, shift: true);
+			RegisterBinding("DialogRewind", KeyCode.R, gameModesArray, ctrl: true, alt: true, shift: true);
 			RegisterBinding("DebugQuestNext", KeyCode.Keypad2, gameModesArray, ctrl: true, alt: false, shift: true);
 			RegisterBinding("DebugQuestPrevious", KeyCode.Keypad8, gameModesArray, ctrl: true, alt: false, shift: true);
 			RegisterBinding("DebugObjectiveNext", KeyCode.Keypad4, gameModesArray, ctrl: true, alt: false, shift: true);
@@ -476,6 +493,7 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 			RegisterBinding("ChangeUINextPlatform", KeyCode.RightArrow, gameModesArray, ctrl: false, alt: true, shift: true);
 			RegisterBinding("ChangeUIPrevPlatform", KeyCode.LeftArrow, gameModesArray, ctrl: false, alt: true, shift: true);
 			RegisterBinding("ShowDebugBubble", KeyCode.E, gameModesArray, ctrl: true, alt: true, shift: false);
+			RegisterBinding("DisableQaAndStacktrace", KeyCode.Q, gameModesArray, ctrl: true, alt: false, shift: false);
 		}
 		else
 		{
@@ -509,7 +527,7 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 	{
 		return gameModesGroup switch
 		{
-			GameModesGroup.All => new GameModeType[12]
+			GameModesGroup.All => new GameModeType[14]
 			{
 				GameModeType.None,
 				GameModeType.Default,
@@ -518,13 +536,15 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 				GameModeType.SpaceCombat,
 				GameModeType.StarSystem,
 				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap,
 				GameModeType.Pause,
 				GameModeType.Cutscene,
 				GameModeType.GameOver,
 				GameModeType.BugReport,
-				GameModeType.CutsceneGlobalMap
+				GameModeType.CutsceneGlobalMap,
+				GameModeType.CutsceneProcessionalMap
 			}, 
-			GameModesGroup.AllExceptBugReport => new GameModeType[11]
+			GameModesGroup.AllExceptBugReport => new GameModeType[13]
 			{
 				GameModeType.None,
 				GameModeType.Default,
@@ -533,10 +553,12 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 				GameModeType.SpaceCombat,
 				GameModeType.StarSystem,
 				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap,
 				GameModeType.Pause,
 				GameModeType.Cutscene,
 				GameModeType.GameOver,
-				GameModeType.CutsceneGlobalMap
+				GameModeType.CutsceneGlobalMap,
+				GameModeType.CutsceneProcessionalMap
 			}, 
 			GameModesGroup.Dialog => new GameModeType[1] { GameModeType.Dialog }, 
 			GameModesGroup.World => new GameModeType[4]
@@ -546,37 +568,41 @@ public class KeyboardAccess : IFocusHandler, ISubscriber, IService, IDisposable
 				GameModeType.SpaceCombat,
 				GameModeType.StarSystem
 			}, 
-			GameModesGroup.WorldFullscreenUI => new GameModeType[5]
-			{
-				GameModeType.Default,
-				GameModeType.Pause,
-				GameModeType.SpaceCombat,
-				GameModeType.StarSystem,
-				GameModeType.GlobalMap
-			}, 
-			GameModesGroup.ForPause => new GameModeType[5]
-			{
-				GameModeType.Default,
-				GameModeType.Pause,
-				GameModeType.SpaceCombat,
-				GameModeType.StarSystem,
-				GameModeType.GlobalMap
-			}, 
-			GameModesGroup.ServiceWindows => new GameModeType[5]
-			{
-				GameModeType.Default,
-				GameModeType.Pause,
-				GameModeType.SpaceCombat,
-				GameModeType.StarSystem,
-				GameModeType.GlobalMap
-			}, 
-			GameModesGroup.CameraControls => new GameModeType[6]
+			GameModesGroup.WorldFullscreenUI => new GameModeType[6]
 			{
 				GameModeType.Default,
 				GameModeType.Pause,
 				GameModeType.SpaceCombat,
 				GameModeType.StarSystem,
 				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap
+			}, 
+			GameModesGroup.ForPause => new GameModeType[6]
+			{
+				GameModeType.Default,
+				GameModeType.Pause,
+				GameModeType.SpaceCombat,
+				GameModeType.StarSystem,
+				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap
+			}, 
+			GameModesGroup.ServiceWindows => new GameModeType[6]
+			{
+				GameModeType.Default,
+				GameModeType.Pause,
+				GameModeType.SpaceCombat,
+				GameModeType.StarSystem,
+				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap
+			}, 
+			GameModesGroup.CameraControls => new GameModeType[7]
+			{
+				GameModeType.Default,
+				GameModeType.Pause,
+				GameModeType.SpaceCombat,
+				GameModeType.StarSystem,
+				GameModeType.GlobalMap,
+				GameModeType.ProcessionalMap,
 				GameModeType.Dialog
 			}, 
 			_ => Array.Empty<GameModeType>(), 

@@ -107,7 +107,7 @@ public class LightweightUnitOvertipView : BaseOvertipView<LightweightUnitOvertip
 	{
 		m_InnerCanvasGroup.alpha = 0f;
 		base.BindViewImplementation();
-		base.gameObject.name = base.ViewModel.UnitUIWrapper.Name + "_UnitOvertip";
+		base.gameObject.name = base.ViewModel.UnitUIWrapper.BlueprintName + "_UnitOvertip";
 		m_NameBlockPCView.Bind(base.ViewModel.NameBlockVM);
 		m_BarkBlockPCView.Bind(base.ViewModel.BarkBlockVM);
 		AddDisposable(base.ViewModel.UnitState.ForceHotKeyPressed.Subscribe(EnableAdditionalRaycasts));

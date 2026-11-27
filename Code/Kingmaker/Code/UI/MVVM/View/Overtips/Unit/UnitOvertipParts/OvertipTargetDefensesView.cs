@@ -72,6 +72,13 @@ public class OvertipTargetDefensesView : ViewBase<OvertipHitChanceBlockVM>
 	[SerializeField]
 	private CanvasGroup m_ShieldBlockCanvasGroup;
 
+	[Header("Blood")]
+	[SerializeField]
+	private GameObject m_BloodBlock;
+
+	[SerializeField]
+	private CanvasGroup m_BloodBlockCanvasGroup;
+
 	private ReactiveProperty<string> m_CoverHint = new ReactiveProperty<string>();
 
 	private StringBuilder m_StringBuilder = new StringBuilder();
@@ -110,6 +117,7 @@ public class OvertipTargetDefensesView : ViewBase<OvertipHitChanceBlockVM>
 			SetValues(value.chance, value.visible, DefenseType.Cover);
 		}));
 		AddDisposable(base.ViewModel.ShieldEquipped.Subscribe(OnShieldEquippedHandlerSetValue));
+		AddDisposable(base.ViewModel.HasWoundsCost.Subscribe(OnWoundsCostHandlerSetValue));
 		for (int i = 0; i < Enum.GetNames(typeof(DefenseType)).Length; i++)
 		{
 			AddDisposable(m_HintPlaces[i].SetHint(m_Hints[i], null, m_Labels[i].color));
@@ -136,5 +144,11 @@ public class OvertipTargetDefensesView : ViewBase<OvertipHitChanceBlockVM>
 	{
 		m_ShieldBlock.SetActive(value);
 		m_ShieldBlockCanvasGroup.blocksRaycasts = value;
+	}
+
+	private void OnWoundsCostHandlerSetValue(bool value)
+	{
+		m_BloodBlock.SetActive(value);
+		m_BloodBlockCanvasGroup.blocksRaycasts = value;
 	}
 }

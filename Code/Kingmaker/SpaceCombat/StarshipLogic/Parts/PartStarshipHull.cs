@@ -155,7 +155,7 @@ public class PartStarshipHull : StarshipPart, IHashable
 		};
 		int AggregateArmorSources(StatType statType, Func<BlueprintItemArmorPlating, int?> fItemArmor, Func<StarshipArmorBonus, int> fBonusArmor)
 		{
-			int num = base.Owner.Stats.GetStat(statType);
+			int num = base.Owner.Stats.GetStatRaw(statType);
 			int num2 = base.Owner.Facts.GetComponents<StarshipArmorBonus>().Select(fBonusArmor).Aggregate(fItemArmor(base.Owner.ArmorPlatings).GetValueOrDefault(), (int a, int b) => a + b);
 			return num + num2;
 		}

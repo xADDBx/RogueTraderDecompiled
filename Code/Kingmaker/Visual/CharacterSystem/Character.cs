@@ -12,6 +12,7 @@ using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
 using Kingmaker.ResourceLinks;
+using Kingmaker.Utility;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.UnityExtensions;
@@ -33,6 +34,7 @@ using Unity.Collections;
 using Unity.Jobs;
 using UnityEngine;
 using UnityEngine.Jobs;
+using UnityEngine.Rendering;
 using UnityEngine.Serialization;
 
 namespace Kingmaker.Visual.CharacterSystem;
@@ -244,6 +246,8 @@ public class Character : RegisteredBehaviour, IUpdatable
 	private const BodyPartType LegCoverageMask = BodyPartType.Feet | BodyPartType.KneeCops | BodyPartType.LowerLegs;
 
 	private static readonly BodyPartType[] _AuxArmTypes = new BodyPartType[1] { BodyPartType.LowerArmsExtra };
+
+	public static bool DisableShadows => ApplicationHelper.IsRunningOnSwitch2;
 
 	public bool OverlaysMerged { get; private set; } = true;
 
@@ -592,6 +596,10 @@ public class Character : RegisteredBehaviour, IUpdatable
 					{
 						m_BackEquipmentIsDirty = false;
 						this.OnBackEquipmentUpdated?.Invoke();
+						if (ParticlesSnapMap != null && m_Skeleton != null && m_Skeleton.CharacterFxBonesMap != null)
+						{
+							ParticlesSnapMap.Init();
+						}
 					}
 					ProbeAnchorOverrider.UpdateProbeAnchorsOnObject(base.gameObject, Renderers);
 				}
@@ -600,7 +608,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 					IsDirty = false;
 				}
 			}
-			if (!OverlaysMerged && m_OverlayBodyParts != null && Services.GetInstance<CharacterAtlasService>().RequestsCount == 0 && Services.GetInstance<DxtCompressorServiceNew>().RequestsCount == 0)
+			if (!OverlaysMerged && m_OverlayBodyParts != null && Services.GetInstance<CharacterAtlasService>().CanStartBake)
 			{
 				MergeOverlays(m_OverlayBodyParts);
 			}
@@ -1229,6 +1237,10 @@ public class Character : RegisteredBehaviour, IUpdatable
 		{
 			return false;
 		}
+		if (m_EquipmentEntityToSlot.TryGetValue(fromEntity, out var value) && value is AugmentSlot)
+		{
+			return false;
+		}
 		if (!m_ShowGloves && IsGlovesType(bodyPart))
 		{
 			return true;
@@ -1265,6 +1277,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 		equipmentEntity.ShowAboveAllIgnoreLayer = ee.ShowAboveAllIgnoreLayer;
 		equipmentEntity.Layer = 999;
 		equipmentEntity.HideBodyParts = ee.HideBodyParts;
+		equipmentEntity.PinnedBodyParts = ee.PinnedBodyParts;
 		equipmentEntity.ShowLowerMaterials = ee.ShowLowerMaterials;
 		equipmentEntity.SkeletonModifiers = ee.SkeletonModifiers;
 		if (ee.PrimaryColorsProfile != null)
@@ -1353,22 +1366,25 @@ public class Character : RegisteredBehaviour, IUpdatable
 			}
 			foreach (BodyPart bodyPart in item2.BodyParts)
 			{
-				if (bodyPart == null || ShouldHideBodyPartFromEquippedItem(bodyPart, item2) || (bodyPartType & bodyPart.Type) != 0 || bodyPart.SkinnedRenderer == null || bodyPart.Material == null)
+				if (bodyPart == null || ShouldHideBodyPartFromEquippedItem(bodyPart, item2) || ((bodyPartType & bodyPart.Type) != (BodyPartType)0L && !IsPinnedBodyPart(item2, bodyPart.Type)) || bodyPart.SkinnedRenderer == null || bodyPart.Material == null)
 				{
 					continue;
 				}
 				bool flag = bodyPart.Type == BodyPartType.Forearms || bodyPart.Type == BodyPartType.Hands || bodyPart.Type == BodyPartType.UpperArms || bodyPart.Type == BodyPartType.ForearmAugRight || bodyPart.Type == BodyPartType.HandsAugRight || bodyPart.Type == BodyPartType.UpperArmsAugRight;
 				bool flag2 = item2.IsAugmentation && item2.AugmentationArmSide != EquipmentEntity.AugmentArmSide.None && flag;
 				KeyValuePair<BodyPart, EquipmentEntity> keyValuePair = dictionary.FirstOrDefault((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == bodyPart.Type);
-				if (keyValuePair.Key != null)
+				if (keyValuePair.Key == null || !(keyValuePair.Value != item2) || !IsPinnedBodyPart(keyValuePair.Value, bodyPart.Type))
 				{
-					bool flag3 = bodyPart.Type == BodyPartType.Forearms;
-					if ((!flag3 || (flag3 && !item2.isOnlyRightBP && !flag2)) && !flag2)
+					if (IsRightArmReplacementPart(item2, bodyPart.Type))
+					{
+						RemoveRightArmReplacementParts(dictionary, GetRightArmReplacementArmType(bodyPart.Type));
+					}
+					else if (keyValuePair.Key != null && !flag2)
 					{
 						dictionary.Remove(keyValuePair.Key);
 					}
+					dictionary[bodyPart] = item2;
 				}
-				dictionary[bodyPart] = item2;
 			}
 		}
 		m_OverlayBodyParts = new List<BodyPart>();
@@ -1378,7 +1394,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 			item3.Deconstruct(out var key, out var value);
 			BodyPart bodyPart2 = key;
 			EquipmentEntity entity = value;
-			List<BodyPart> bodyParts = (entity.IsAugmentation ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+			List<BodyPart> bodyParts = (UsesAugmentationAtlas(entity) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
 			if (entity.ShowLowerMaterials)
 			{
 				foreach (EquipmentEntity item4 in from ee in m_ProxyEquipmentEntities
@@ -1388,12 +1404,16 @@ public class Character : RegisteredBehaviour, IUpdatable
 				{
 					if (!ShouldHideEquipmentEntity(item4) && !IsHelmetThatShouldBeHidden(item4))
 					{
-						List<BodyPart> bodyParts2 = (item4.IsAugmentation ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+						List<BodyPart> bodyParts2 = (UsesAugmentationAtlas(item4) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
 						AddBodyParts(bodyParts2, bodyPart2.Type, item4);
 					}
 				}
 			}
 			AddBodyParts(bodyParts, bodyPart2.Type, entity);
+			if (IsPinnedBodyPart(entity, bodyPart2.Type))
+			{
+				continue;
+			}
 			foreach (EquipmentEntity item5 in from ee in m_ProxyEquipmentEntities
 				where ee != null && ee != entity && ee.Layer > entity.Layer && !IsHelmetThatShouldBeHidden(ee)
 				orderby ee.Layer
@@ -1401,7 +1421,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 			{
 				if (!ShouldHideEquipmentEntity(item5) && !IsHelmetThatShouldBeHidden(item5))
 				{
-					List<BodyPart> bodyParts3 = (item5.IsAugmentation ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+					List<BodyPart> bodyParts3 = (UsesAugmentationAtlas(item5) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
 					AddBodyParts(bodyParts3, bodyPart2.Type, item5);
 				}
 			}
@@ -1422,7 +1442,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 				}
 			}
 		}
-		if ((false || !LoadingProcess.Instance.IsLoadingInProcess) && makeTextures)
+		if ((false || !LoadingProcess.Instance.IsLoadingInProcess || (m_AugOverlayBodyParts != null && m_AugOverlayBodyParts.Count > 0)) && makeTextures)
 		{
 			MergeOverlays(m_OverlayBodyParts);
 		}
@@ -1436,22 +1456,28 @@ public class Character : RegisteredBehaviour, IUpdatable
 		PFLog.TechArt.Log(string.Format("[UpdateCharacter] COMPLETED: Renderers count={0}, m_AtlasRenderer={1}", Renderers.Count, m_AtlasRenderer?.name ?? "null"));
 	}
 
+	private static bool IsPinnedBodyPart(EquipmentEntity entity, BodyPartType type)
+	{
+		return (entity.PinnedBodyParts & type) != 0;
+	}
+
 	private void AddBodyParts(List<BodyPart> bodyParts, BodyPartType type, EquipmentEntity entity)
 	{
-		foreach (BodyPart bodyPart3 in entity.BodyParts)
+		foreach (BodyPart bodyPart2 in entity.BodyParts)
 		{
-			if (ShouldHideBodyPartFromEquippedItem(bodyPart3, entity))
+			if (ShouldHideBodyPartFromEquippedItem(bodyPart2, entity) || bodyPart2.Type != type)
 			{
 				continue;
 			}
-			if (bodyPart3.Type == BodyPartType.Forearms && entity.isOnlyRightBP)
+			BodyPartType augmentationAtlasSlot = GetAugmentationAtlasSlot(entity, bodyPart2.Type);
+			if (augmentationAtlasSlot != bodyPart2.Type)
 			{
 				BodyPart bodyPart = new BodyPart
 				{
-					Type = BodyPartType.Augment1,
-					RendererPrefab = bodyPart3.RendererPrefab,
-					Material = bodyPart3.Material,
-					Textures = bodyPart3.Textures
+					Type = augmentationAtlasSlot,
+					RendererPrefab = bodyPart2.RendererPrefab,
+					Material = bodyPart2.Material,
+					Textures = bodyPart2.Textures
 				};
 				bool flag = true;
 				foreach (CharacterTextureDescription texture in bodyPart.Textures)
@@ -1470,68 +1496,24 @@ public class Character : RegisteredBehaviour, IUpdatable
 				{
 					bodyParts.Add(bodyPart);
 				}
+				continue;
 			}
-			else
+			bool flag2 = true;
+			foreach (CharacterTextureDescription texture2 in bodyPart2.Textures)
 			{
-				if (bodyPart3.Type != type)
+				if (texture2.GetSourceTexture() == null)
 				{
-					continue;
-				}
-				if (entity.IsAugmentation && entity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right)
-				{
-					BodyPartType bodyPartType = bodyPart3.Type switch
+					if (Application.isEditor)
 					{
-						BodyPartType.Forearms => BodyPartType.ForearmAugRight, 
-						BodyPartType.Hands => BodyPartType.HandsAugRight, 
-						BodyPartType.UpperArms => BodyPartType.UpperArmsAugRight, 
-						_ => bodyPart3.Type, 
-					};
-					if (bodyPartType != bodyPart3.Type)
-					{
-						BodyPart bodyPart2 = new BodyPart
-						{
-							Type = bodyPartType,
-							RendererPrefab = bodyPart3.RendererPrefab,
-							Material = bodyPart3.Material,
-							Textures = bodyPart3.Textures
-						};
-						bool flag2 = true;
-						foreach (CharacterTextureDescription texture2 in bodyPart2.Textures)
-						{
-							if (texture2.GetSourceTexture() == null)
-							{
-								if (Application.isEditor)
-								{
-									PFLog.TechArt.Error($"Missing texture in {type} body part in {entity} when merging overlays for {this}");
-								}
-								flag2 = false;
-								break;
-							}
-						}
-						if (flag2)
-						{
-							bodyParts.Add(bodyPart2);
-						}
-						continue;
+						PFLog.TechArt.Error($"Missing texture in {type} body part in {entity} when merging overlays for {this}");
 					}
+					flag2 = false;
+					break;
 				}
-				bool flag3 = true;
-				foreach (CharacterTextureDescription texture3 in bodyPart3.Textures)
-				{
-					if (texture3.GetSourceTexture() == null)
-					{
-						if (Application.isEditor)
-						{
-							PFLog.TechArt.Error($"Missing texture in {type} body part in {entity} when merging overlays for {this}");
-						}
-						flag3 = false;
-						break;
-					}
-				}
-				if (flag3)
-				{
-					bodyParts.Add(bodyPart3);
-				}
+			}
+			if (flag2)
+			{
+				bodyParts.Add(bodyPart2);
 			}
 		}
 	}
@@ -1584,12 +1566,12 @@ public class Character : RegisteredBehaviour, IUpdatable
 		{
 			return null;
 		}
-		if (ee.PrimaryRamps.Count < selectedRampIndices.PrimaryIndex)
+		if (selectedRampIndices.PrimaryIndex < 0 || selectedRampIndices.PrimaryIndex >= ee.PrimaryRamps.Count)
 		{
 			PFLog.TechArt.Error("Character " + base.gameObject.name + ". Can't find color ramp index " + selectedRampIndices.PrimaryIndex + " in EE: " + ee.name);
 			return null;
 		}
-		if (ee.SecondaryRamps.Count < selectedRampIndices.SecondaryIndex)
+		if (selectedRampIndices.SecondaryIndex < 0 || selectedRampIndices.SecondaryIndex >= ee.SecondaryRamps.Count)
 		{
 			PFLog.TechArt.Error("Character " + base.gameObject.name + ". Can't find color ramp index " + selectedRampIndices.SecondaryIndex + " in EE: " + ee.name);
 			return null;
@@ -1994,15 +1976,11 @@ public class Character : RegisteredBehaviour, IUpdatable
 				name = "Character"
 			};
 			mesh.Clear();
-			GameObject gameObject = null;
-			if (geometryBodyParts.Count((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == BodyPartType.Forearms && !kvp.Value.IsAugmentation) > 1)
-			{
-				gameObject = EditForearmRightMesh(geometryBodyParts);
-			}
 			foreach (KeyValuePair<BodyPart, EquipmentEntity> geometryBodyPart in geometryBodyParts)
 			{
 				PFLog.TechArt.Log($"[BuildMesh PRE-CUT] Type={geometryBodyPart.Key.Type}, EE='{geometryBodyPart.Value?.name}', IsAug={geometryBodyPart.Value?.IsAugmentation}, ArmSide={geometryBodyPart.Value?.AugmentationArmSide}, Renderer={geometryBodyPart.Key.RendererPrefab?.name}");
 			}
+			DropRightArmReplacementUnderAugment(geometryBodyParts);
 			List<GameObject> list6 = EditAugmentationArmMesh(geometryBodyParts);
 			foreach (KeyValuePair<BodyPart, EquipmentEntity> geometryBodyPart2 in geometryBodyParts)
 			{
@@ -2030,11 +2008,11 @@ public class Character : RegisteredBehaviour, IUpdatable
 				List<CombineInstance> list10;
 				if (geometryBodyPart3.Value != null)
 				{
-					num = (geometryBodyPart3.Value.IsAugmentation ? 1 : 0);
+					num = (UsesAugmentationAtlas(geometryBodyPart3.Value) ? 1 : 0);
 					if (num != 0)
 					{
 						list10 = list7;
-						goto IL_03d9;
+						goto IL_03ac;
 					}
 				}
 				else
@@ -2042,8 +2020,8 @@ public class Character : RegisteredBehaviour, IUpdatable
 					num = 0;
 				}
 				list10 = list4;
-				goto IL_03d9;
-				IL_03d9:
+				goto IL_03ac;
+				IL_03ac:
 				List<CombineInstance> list11 = list10;
 				List<Vector2> list12 = ((num != 0) ? list8 : list5);
 				List<BoneWeight> boneWeights = ((num != 0) ? list9 : list2);
@@ -2147,12 +2125,12 @@ public class Character : RegisteredBehaviour, IUpdatable
 			{
 				skinnedMeshRenderer.sharedMaterial = m_AtlasMaterial;
 			}
+			if (DisableShadows)
+			{
+				skinnedMeshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+			}
 			Animator.Rebind();
 			PFLog.TechArt.Log($"[BuildMesh] Created SkinnedMeshRenderer: {skinnedMeshRenderer.name}, mesh={mesh.name}, bones={list.Count}");
-			if (gameObject != null)
-			{
-				UnityEngine.Object.DestroyImmediate(gameObject);
-			}
 			if (list6 != null)
 			{
 				foreach (GameObject item2 in list6)
@@ -2171,130 +2149,97 @@ public class Character : RegisteredBehaviour, IUpdatable
 		PFLog.TechArt.Log($"[BuildMesh] COMPLETED: Renderers count={Renderers.Count}");
 	}
 
-	private GameObject EditForearmRightMesh(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts)
+	private static bool UsesAugmentationAtlas(EquipmentEntity entity)
 	{
-		GameObject newRendererPrefab = null;
-		KeyValuePair<BodyPart, EquipmentEntity> keyValuePair = geometryBodyParts.FirstOrDefault((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == BodyPartType.Forearms && !kvp.Value.isOnlyRightBP);
-		if (keyValuePair.Key.SkinnedRenderer != null)
+		if (!entity.IsAugmentation)
 		{
-			Mesh mesh = UnityEngine.Object.Instantiate(keyValuePair.Key.SkinnedRenderer.sharedMesh);
-			Vector3[] vertices = mesh.vertices;
-			Vector2[] uv = mesh.uv;
-			int[] triangles = mesh.triangles;
-			Vector3[] normals = mesh.normals;
-			Vector4[] tangents = mesh.tangents;
-			BoneWeight[] boneWeights = mesh.boneWeights;
-			Matrix4x4[] bindposes = mesh.bindposes;
-			Transform[] bones = keyValuePair.Key.SkinnedRenderer.bones;
-			HashSet<int> hashSet = new HashSet<int>();
-			for (int i = 0; i < bones.Length; i++)
-			{
-				if (bones[i] != null && bones[i].name.StartsWith("R_"))
-				{
-					hashSet.Add(i);
-				}
-			}
-			bool[] array = new bool[vertices.Length];
-			for (int j = 0; j < vertices.Length; j++)
-			{
-				BoneWeight boneWeight = boneWeights[j];
-				bool flag = (!hashSet.Contains(boneWeight.boneIndex0) || !(boneWeight.weight0 > 0.01f)) && (!hashSet.Contains(boneWeight.boneIndex1) || !(boneWeight.weight1 > 0.01f)) && (!hashSet.Contains(boneWeight.boneIndex2) || !(boneWeight.weight2 > 0.01f)) && (!hashSet.Contains(boneWeight.boneIndex3) || !(boneWeight.weight3 > 0.01f));
-				array[j] = flag;
-			}
-			int num = 0;
-			for (int k = 0; k < vertices.Length; k++)
-			{
-				if (array[k])
-				{
-					num++;
-				}
-			}
-			int[] array2 = new int[vertices.Length];
-			Vector3[] array3 = new Vector3[num];
-			Vector2[] array4 = new Vector2[num];
-			Vector3[] array5 = new Vector3[num];
-			Vector4[] array6 = new Vector4[num];
-			BoneWeight[] array7 = new BoneWeight[num];
-			int num2 = 0;
-			for (int l = 0; l < vertices.Length; l++)
-			{
-				if (array[l])
-				{
-					array2[l] = num2;
-					array3[num2] = vertices[l];
-					array4[num2] = uv[l];
-					array5[num2] = normals[l];
-					array6[num2] = tangents[l];
-					array7[num2] = boneWeights[l];
-					num2++;
-				}
-				else
-				{
-					array2[l] = -1;
-				}
-			}
-			List<int> list = new List<int>();
-			for (int m = 0; m < triangles.Length; m += 3)
-			{
-				int num3 = array2[triangles[m]];
-				int num4 = array2[triangles[m + 1]];
-				int num5 = array2[triangles[m + 2]];
-				if (num3 != -1 && num4 != -1 && num5 != -1)
-				{
-					list.Add(num3);
-					list.Add(num4);
-					list.Add(num5);
-				}
-			}
-			int[] array8 = list.ToArray();
-			if (array3.Length == 0 || array8.Length == 0)
-			{
-				PFLog.TechArt.Error("Результат фильтрации пустой: вершины или треугольники отсутствуют.");
-				UnityEngine.Object.Destroy(mesh);
-				return null;
-			}
-			mesh.Clear();
-			mesh.vertices = array3;
-			mesh.uv = array4;
-			mesh.normals = array5;
-			mesh.tangents = array6;
-			mesh.boneWeights = array7;
-			mesh.bindposes = bindposes;
-			mesh.triangles = array8;
-			mesh.RecalculateBounds();
-			newRendererPrefab = UnityEngine.Object.Instantiate(keyValuePair.Key.RendererPrefab);
-			newRendererPrefab.name = "Modified_Forearms_Prefab";
-			SkinnedMeshRenderer componentInChildren = newRendererPrefab.GetComponentInChildren<SkinnedMeshRenderer>();
-			componentInChildren.sharedMesh = mesh;
-			componentInChildren.rootBone = keyValuePair.Key.SkinnedRenderer.rootBone;
-			componentInChildren.bones = keyValuePair.Key.SkinnedRenderer.bones;
-			EquipmentEntity equipmentEntity = UnityEngine.Object.Instantiate(keyValuePair.Value);
-			equipmentEntity.name = keyValuePair.Value.name + "_Modified";
-			for (int n = 0; n < equipmentEntity.BodyParts.Count; n++)
-			{
-				if (equipmentEntity.BodyParts[n].Type == BodyPartType.Forearms && equipmentEntity.BodyParts[n].RendererPrefab == keyValuePair.Key.RendererPrefab)
-				{
-					equipmentEntity.BodyParts[n] = new BodyPart
-					{
-						RendererPrefab = newRendererPrefab,
-						Type = keyValuePair.Key.Type,
-						Material = keyValuePair.Key.Material,
-						Textures = new List<CharacterTextureDescription>(keyValuePair.Key.Textures)
-					};
-					break;
-				}
-			}
-			geometryBodyParts.Remove(keyValuePair.Key);
-			geometryBodyParts.Add(equipmentEntity.BodyParts.Find((BodyPart bp) => bp.Type == BodyPartType.Forearms && bp.RendererPrefab == newRendererPrefab), equipmentEntity);
+			return entity.isOnlyRightBP;
 		}
-		return newRendererPrefab;
+		return true;
+	}
+
+	private static BodyPartType GetRightArmReplacementArmType(BodyPartType type)
+	{
+		switch (type)
+		{
+		case BodyPartType.Forearms:
+		case BodyPartType.ShimmerShield:
+			return BodyPartType.Forearms;
+		case BodyPartType.Hands:
+		case BodyPartType.ShimmerHands:
+			return BodyPartType.Hands;
+		default:
+			return (BodyPartType)0L;
+		}
+	}
+
+	private static bool IsRightArmReplacementPart(EquipmentEntity entity, BodyPartType type)
+	{
+		if (entity != null && entity.isOnlyRightBP)
+		{
+			return GetRightArmReplacementArmType(type) != (BodyPartType)0L;
+		}
+		return false;
+	}
+
+	private static void RemoveRightArmReplacementParts(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts, BodyPartType armType)
+	{
+		foreach (BodyPart item in (from kvp in geometryBodyParts
+			where IsRightArmReplacementPart(kvp.Value, kvp.Key.Type) && GetRightArmReplacementArmType(kvp.Key.Type) == armType
+			select kvp.Key).ToList())
+		{
+			geometryBodyParts.Remove(item);
+		}
+	}
+
+	private static BodyPartType GetAugmentationAtlasSlot(EquipmentEntity entity, BodyPartType type)
+	{
+		if (entity.isOnlyRightBP)
+		{
+			return type switch
+			{
+				BodyPartType.Forearms => BodyPartType.ShimmerShield, 
+				BodyPartType.Hands => BodyPartType.ShimmerHands, 
+				_ => type, 
+			};
+		}
+		if (entity.IsAugmentation && entity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right)
+		{
+			return type switch
+			{
+				BodyPartType.Forearms => BodyPartType.ForearmAugRight, 
+				BodyPartType.Hands => BodyPartType.HandsAugRight, 
+				BodyPartType.UpperArms => BodyPartType.UpperArmsAugRight, 
+				_ => type, 
+			};
+		}
+		return type;
+	}
+
+	private void DropRightArmReplacementUnderAugment(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts)
+	{
+		List<KeyValuePair<BodyPart, EquipmentEntity>> list = geometryBodyParts.Where((KeyValuePair<BodyPart, EquipmentEntity> kvp) => IsRightArmReplacementPart(kvp.Value, kvp.Key.Type)).ToList();
+		if (list.Count == 0)
+		{
+			return;
+		}
+		DetectArmAugmentSides(geometryBodyParts, out var _, out var right);
+		if (!right)
+		{
+			return;
+		}
+		foreach (KeyValuePair<BodyPart, EquipmentEntity> item in list)
+		{
+			geometryBodyParts.Remove(item.Key);
+		}
+		PFLog.TechArt.Log("[RightArmReplacement] Removed '" + list[0].Value.name + "' — right arm is augmented");
 	}
 
 	private static bool IsArmType(BodyPartType t)
 	{
-		if (t != BodyPartType.Forearms && t != BodyPartType.Hands && t != BodyPartType.UpperArms && t != BodyPartType.ForearmAugRight && t != BodyPartType.HandsAugRight)
+		if (t != BodyPartType.Forearms && t != BodyPartType.Hands && t != BodyPartType.UpperArms && t != BodyPartType.ForearmAugRight && t != BodyPartType.HandsAugRight && t != BodyPartType.UpperArmsAugRight && t != BodyPartType.ShimmerShield)
 		{
-			return t == BodyPartType.UpperArmsAugRight;
+			return t == BodyPartType.ShimmerHands;
 		}
 		return true;
 	}
@@ -2324,27 +2269,9 @@ public class Character : RegisteredBehaviour, IUpdatable
 	private List<GameObject> EditAugmentationArmMesh(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts)
 	{
 		List<GameObject> list = new List<GameObject>();
-		bool flag = false;
-		bool flag2 = false;
-		foreach (EquipmentEntity proxyEquipmentEntity in m_ProxyEquipmentEntities)
-		{
-			if (!(proxyEquipmentEntity == null) && proxyEquipmentEntity.IsAugmentation)
-			{
-				if (proxyEquipmentEntity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Left)
-				{
-					flag = true;
-				}
-				if (proxyEquipmentEntity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right)
-				{
-					flag2 = true;
-				}
-			}
-		}
-		if (!flag2)
-		{
-			flag2 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == BodyPartType.ForearmAugRight || kvp.Key.Type == BodyPartType.HandsAugRight || kvp.Key.Type == BodyPartType.UpperArmsAugRight);
-		}
-		if (!flag && !flag2)
+		DetectArmAugmentSides(geometryBodyParts, out var left, out var right);
+		bool flag = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => IsRightArmReplacementPart(kvp.Value, kvp.Key.Type));
+		if (!left && !right && !flag)
 		{
 			return list;
 		}
@@ -2357,31 +2284,65 @@ public class Character : RegisteredBehaviour, IUpdatable
 		foreach (BodyPartType armType in array)
 		{
 			BodyPartType augRightType = ((armType == BodyPartType.Forearms) ? BodyPartType.ForearmAugRight : ((armType == BodyPartType.Hands) ? BodyPartType.HandsAugRight : BodyPartType.UpperArmsAugRight));
-			bool flag3 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Left && kvp.Key.Type == armType);
-			bool flag4 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => (kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right && kvp.Key.Type == armType) || kvp.Key.Type == augRightType);
-			if (!flag3 && !flag4)
+			bool flag2 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Left && kvp.Key.Type == armType);
+			bool flag3 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => (kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right && kvp.Key.Type == armType) || kvp.Key.Type == augRightType || (IsRightArmReplacementPart(kvp.Value, kvp.Key.Type) && GetRightArmReplacementArmType(kvp.Key.Type) == armType));
+			if (!flag2 && !flag3)
 			{
 				PFLog.TechArt.Log($"[EditAugmentationArmMesh] Type={armType}: no aug coverage for this type — non-aug body parts kept intact");
 			}
 			else
 			{
-				CutArmBodyPartsOfType(geometryBodyParts, armType, flag3, flag4, list);
+				CutArmBodyPartsOfType(geometryBodyParts, armType, flag2, flag3, list);
 			}
 		}
 		array = _AuxArmTypes;
 		foreach (BodyPartType armType2 in array)
 		{
-			if (flag || flag2)
+			if (left || right)
 			{
-				CutArmBodyPartsOfType(geometryBodyParts, armType2, flag, flag2, list);
+				CutArmBodyPartsOfType(geometryBodyParts, armType2, left, right, list);
+			}
+		}
+		if (flag)
+		{
+			CutArmBodyPartsOfType(geometryBodyParts, BodyPartType.Cuffs, cutLeft: false, cutRight: true, list);
+			foreach (BodyPart item in (from kvp in geometryBodyParts
+				where kvp.Key.Type == BodyPartType.CuffR && !UsesAugmentationAtlas(kvp.Value)
+				select kvp.Key).ToList())
+			{
+				geometryBodyParts.Remove(item);
 			}
 		}
 		return list;
 	}
 
+	private void DetectArmAugmentSides(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts, out bool left, out bool right)
+	{
+		left = false;
+		right = false;
+		foreach (EquipmentEntity proxyEquipmentEntity in m_ProxyEquipmentEntities)
+		{
+			if (!(proxyEquipmentEntity == null) && proxyEquipmentEntity.IsAugmentation)
+			{
+				if (proxyEquipmentEntity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Left)
+				{
+					left = true;
+				}
+				if (proxyEquipmentEntity.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right)
+				{
+					right = true;
+				}
+			}
+		}
+		if (!right)
+		{
+			right = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == BodyPartType.ForearmAugRight || kvp.Key.Type == BodyPartType.HandsAugRight || kvp.Key.Type == BodyPartType.UpperArmsAugRight);
+		}
+	}
+
 	private void CutArmBodyPartsOfType(Dictionary<BodyPart, EquipmentEntity> geometryBodyParts, BodyPartType armType, bool cutLeft, bool cutRight, List<GameObject> createdPrefabs)
 	{
-		List<KeyValuePair<BodyPart, EquipmentEntity>> list = geometryBodyParts.Where((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == armType && !kvp.Value.IsAugmentation && kvp.Key.SkinnedRenderer != null).ToList();
+		List<KeyValuePair<BodyPart, EquipmentEntity>> list = geometryBodyParts.Where((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Key.Type == armType && !kvp.Value.IsAugmentation && !kvp.Value.isOnlyRightBP && kvp.Key.SkinnedRenderer != null).ToList();
 		if (list.Count == 0)
 		{
 			return;

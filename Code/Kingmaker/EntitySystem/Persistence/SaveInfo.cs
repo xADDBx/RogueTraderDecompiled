@@ -237,6 +237,9 @@ public class SaveInfo : IDisposable, IMemoryPackable<SaveInfo>, IMemoryPackForma
 	public ISaver Saver { get; set; }
 
 	[MemoryPackIgnore]
+	public bool IsReceivedFromOtherPlayer { get; set; }
+
+	[MemoryPackIgnore]
 	public string LocalizedDescription
 	{
 		get

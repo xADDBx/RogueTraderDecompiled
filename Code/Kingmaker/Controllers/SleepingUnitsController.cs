@@ -46,7 +46,10 @@ public class SleepingUnitsController : IControllerTick, IController, IController
 				{
 					if (allUnit.LifeState.IsFinallyDead)
 					{
-						allUnit.LifeState.IsDeathRevealed = allUnit.IsInCameraFrustum && allUnit.IsVisibleForPlayer;
+						bool isInCameraFrustumDeterministic = allUnit.IsInCameraFrustumDeterministic;
+						bool isVisibleForPlayer = allUnit.IsVisibleForPlayer;
+						bool isDeathRevealed = isInCameraFrustumDeterministic && isVisibleForPlayer;
+						allUnit.LifeState.IsDeathRevealed = isDeathRevealed;
 					}
 				}
 				allUnit.IsSleeping = ShouldBeSleeping(allUnit);
@@ -66,7 +69,7 @@ public class SleepingUnitsController : IControllerTick, IController, IController
 		{
 			return true;
 		}
-		if (!unit.Sleepless && unit.FreezeOutsideCamera && CutsceneControlledUnit.IsFreezingAllowed(unit) && !unit.IsInCameraFrustum)
+		if (!unit.Sleepless && unit.FreezeOutsideCamera && !unit.IsInCombat && CutsceneControlledUnit.IsFreezingAllowed(unit) && !unit.IsInCameraFrustumDeterministic)
 		{
 			return true;
 		}
@@ -83,7 +86,7 @@ public class SleepingUnitsController : IControllerTick, IController, IController
 		{
 			return false;
 		}
-		if (unit.IsExtra && !unit.IsDead && (unit.IsInFogOfWar || !unit.IsInCameraFrustum))
+		if (unit.IsExtra && !unit.IsDead && (unit.IsInFogOfWar || !unit.IsInCameraFrustumDeterministic))
 		{
 			return true;
 		}

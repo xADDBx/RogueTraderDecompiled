@@ -86,11 +86,11 @@ public abstract class SkillUseRestrictionPart<T> : InteractionRestrictionPart<T>
 		{
 			return -1;
 		}
-		if ((user.Stats.GetStat(base.Settings.GetSkill())?.ModifiedValue ?? 0) <= 0 && !Game.Instance.Player.CapitalPartyMode)
+		if ((user.Stats.GetStatRaw(base.Settings.GetSkill())?.ModifiedValue ?? 0) <= 0 && !Game.Instance.Player.CapitalPartyMode)
 		{
 			return -1;
 		}
-		return user.Stats.GetStat(base.Settings.GetSkill());
+		return user.Stats.GetStatRaw(base.Settings.GetSkill());
 	}
 
 	public override bool CheckRestriction(BaseUnitEntity user)
@@ -113,8 +113,8 @@ public abstract class SkillUseRestrictionPart<T> : InteractionRestrictionPart<T>
 		}
 		foreach (BaseUnitEntity item in Game.Instance.Player.Party.OrderByDescending((BaseUnitEntity x) => x.Stats.GetStatOptional(base.Settings.GetSkill())?.ModifiedValue ?? 0))
 		{
-			ModifiableValue stat = item.Stats.GetStat(base.Settings.GetSkill());
-			if (stat != null && stat.ModifiedValue <= 0)
+			ModifiableValue statRaw = item.Stats.GetStatRaw(base.Settings.GetSkill());
+			if (statRaw != null && statRaw.ModifiedValue <= 0)
 			{
 				break;
 			}

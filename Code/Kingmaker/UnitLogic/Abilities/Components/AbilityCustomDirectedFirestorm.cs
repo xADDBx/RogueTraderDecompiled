@@ -15,6 +15,7 @@ using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
@@ -104,8 +105,8 @@ public class AbilityCustomDirectedFirestorm : AbilityCustomLogic
 			}
 		}
 		WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType attackType = ((caster.Facts.Contains(Upgrade3Fact) && caster.Facts.Contains(Upgrade4Fact)) ? WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType.LowestCostButBurstOrAoE : (caster.Facts.Contains(Upgrade4Fact) ? WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType.LowestCostButAoE : ((!caster.Facts.Contains(Upgrade3Fact)) ? WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType.LowestCost : WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType.LowestCostButBurst)));
-		List<AbstractUnitEntity> list = enumerable2.Where((AbstractUnitEntity p1) => enemies.Any((UnitEntity p2) => LosCalculations.GetWarhammerLos(p1, p2).CoverType != LosCalculations.CoverType.Invisible && WarhammerContextActionAttackNearestTarget.SelectAttackAbility(p1, p2, attackType, new List<BlueprintAbilityGroupReference>()) != null)).ToList();
-		if (caster.Facts.Contains(Upgrade1Fact))
+		List<AbstractUnitEntity> list = enumerable2.Where((AbstractUnitEntity p1) => enemies.Any((UnitEntity p2) => CanBeShotBy(p1, p2, attackType))).ToList();
+		if (list.Count > 0 && caster.Facts.Contains(Upgrade1Fact))
 		{
 			list.Add(list.Random(PFStatefulRandom.Mechanics));
 			if (list.Contains(caster))
@@ -115,7 +116,12 @@ public class AbilityCustomDirectedFirestorm : AbilityCustomLogic
 		}
 		foreach (AbstractUnitEntity ally in list)
 		{
-			UnitEntity unitEntity2 = enemies.Where((UnitEntity p) => LosCalculations.GetWarhammerLos(ally, p).CoverType != LosCalculations.CoverType.Invisible && WarhammerContextActionAttackNearestTarget.SelectAttackAbility(ally, p, attackType, new List<BlueprintAbilityGroupReference>()) != null).ToList().Random(PFStatefulRandom.Mechanics);
+			List<UnitEntity> list2 = enemies.Where((UnitEntity p) => CanBeShotBy(ally, p, attackType)).ToList();
+			if (list2.Count == 0)
+			{
+				continue;
+			}
+			UnitEntity unitEntity2 = list2.Random(PFStatefulRandom.Mechanics);
 			Ability ability = WarhammerContextActionAttackNearestTarget.SelectAttackAbility(ally, unitEntity2, attackType, new List<BlueprintAbilityGroupReference>());
 			if (ability != null)
 			{
@@ -147,6 +153,15 @@ public class AbilityCustomDirectedFirestorm : AbilityCustomLogic
 		{
 			caster.Buffs.Add(DesperateMeasureCasterBuff, context, duration2);
 		}
+	}
+
+	private static bool CanBeShotBy(AbstractUnitEntity shooter, UnitEntity enemy, WarhammerContextActionAttackNearestTarget.PriorityTargetAttackSelectType attackType)
+	{
+		if (!enemy.IsUntargetableFor(shooter) && LosCalculations.GetWarhammerLos(shooter, enemy).CoverType != LosCalculations.CoverType.Invisible)
+		{
+			return WarhammerContextActionAttackNearestTarget.SelectAttackAbility(shooter, enemy, attackType, new List<BlueprintAbilityGroupReference>()) != null;
+		}
+		return false;
 	}
 
 	public override void Cleanup(AbilityExecutionContext context)

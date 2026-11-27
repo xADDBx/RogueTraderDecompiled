@@ -91,10 +91,15 @@ public class AreaEffectsController : IControllerTick, IController, ITeleportHand
 		areaEffectView.OnUnit = onUnit;
 		areaEffectView.InitAtRuntime(parentContext.CloneFor(blueprint, null, null, target), blueprint, target, Game.Instance.TimeController.GameTime, duration, overridenPattern, getOrientationFromCaster);
 		AreaEffectEntity areaEffectEntity = (AreaEffectEntity)Game.Instance.EntitySpawner.SpawnEntityWithView(areaEffectView, state);
+		if (overridenPattern.HasValue || getOrientationFromCaster)
+		{
+			areaEffectEntity.GetOrCreate<AreaEffectSpawnOverridePart>().Capture(overridenPattern, getOrientationFromCaster);
+		}
 		EventBus.RaiseEvent((IAreaEffectEntity)areaEffectEntity, (Action<IAreaEffectHandler>)delegate(IAreaEffectHandler h)
 		{
 			h.HandleAreaEffectSpawned();
 		}, isCheckRuntime: true);
+		areaEffectEntity.MarkRadiusResolved();
 		blueprint.HandleSpawn(parentContext, areaEffectEntity);
 		return areaEffectEntity;
 	}

@@ -13,6 +13,8 @@ using Kingmaker.Items;
 using Kingmaker.Items.Slots;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.PubSubSystem;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
@@ -60,11 +62,11 @@ public sealed class UnitAttackOfOpportunity : UnitCommand<UnitAttackOfOpportunit
 	{
 		get
 		{
-			if (Target == null || Ability.IsRangeUnrestrictedForTarget(Target))
+			if (Target == null)
 			{
 				return true;
 			}
-			if (!base.Executor.InRangeInCells(Target, Ability.RangeCells) && !base.FromCutscene)
+			if (!base.FromCutscene && !Ability.IsRangeUnrestrictedForTarget(Target) && !base.Executor.InRangeInCells(Target, Ability.RangeCells))
 			{
 				return false;
 			}
@@ -91,7 +93,7 @@ public sealed class UnitAttackOfOpportunity : UnitCommand<UnitAttackOfOpportunit
 
 	public int ActionsCount => Ability.ActionsCount;
 
-	private AbilityData Ability { get; set; }
+	public AbilityData Ability { get; private set; }
 
 	private WeaponAnimationStyle WeaponStyle
 	{
@@ -338,6 +340,10 @@ public sealed class UnitAttackOfOpportunity : UnitCommand<UnitAttackOfOpportunit
 			}
 			return ResultType.None;
 		}
+		EventBus.RaiseEvent((IMechanicEntity)base.Executor, (Action<IUnitCommandWillActHandler>)delegate(IUnitCommandWillActHandler h)
+		{
+			h.HandleUnitCommandWillAct(this);
+		}, isCheckRuntime: true);
 		AbilityExecutionContext context = Ability.CreateExecutionContext(Target);
 		ExecutionProcess = Game.Instance.AbilityExecutor.Execute(context);
 		if (ExecutionProcess == null)

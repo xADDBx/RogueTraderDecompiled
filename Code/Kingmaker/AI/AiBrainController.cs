@@ -20,19 +20,19 @@ namespace Kingmaker.AI;
 
 public class AiBrainController : IControllerTick, IController, ITurnStartHandler, ISubscriber<IMechanicEntity>, ISubscriber, IInterruptTurnStartHandler, IContinueTurnHandler, IInterruptTurnContinueHandler, ITurnBasedModeHandler, IAbilityExecutionProcessHandler
 {
-	[Cheat]
+	[Cheat(Description = "Auto-combat: seconds the AI waits before starting its turn (default 0.5).", Category = "AI")]
 	public static float SecondsToWaitAtStart { get; set; } = 0.5f;
 
 
-	[Cheat]
+	[Cheat(Description = "Auto-combat: seconds the AI waits after finishing its turn (default 0.5).", Category = "AI")]
 	public static float SecondsToWaitAtEnd { get; set; } = 0.5f;
 
 
-	[Cheat]
+	[Cheat(Description = "Auto-combat: max seconds allowed for one AI turn before timing out (default 40).", Category = "AI")]
 	public static float SecondsAiTimeout { get; set; } = 40f;
 
 
-	[Cheat]
+	[Cheat(Description = "Toggles AI auto-play of the party during combat.", Category = "AI")]
 	public static bool AutoCombat { get; set; } = false;
 
 
@@ -63,7 +63,7 @@ public class AiBrainController : IControllerTick, IController, ITurnStartHandler
 			}
 			foreach (MechanicEntity item in Game.Instance.TurnController.UnitsInCombat)
 			{
-				if (item.HasRunningOrQueuedCommands || item.IsDoingJumping)
+				if (item.HasRunningOrQueuedCommands || item.IsDoingJumping || item.IsForceMoved)
 				{
 					return true;
 				}

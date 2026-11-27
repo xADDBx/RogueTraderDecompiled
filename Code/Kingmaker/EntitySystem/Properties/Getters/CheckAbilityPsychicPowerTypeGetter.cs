@@ -18,7 +18,7 @@ public class CheckAbilityPsychicPowerTypeGetter : PropertyGetter, PropertyContex
 	protected override int GetBaseValue()
 	{
 		AbilityData ability = base.PropertyContext.Ability;
-		if (((object)ability == null || (ability.Blueprint.AbilityParamsSource & WarhammerAbilityParamsSource.PsychicPower) != 0) && base.PropertyContext.Ability?.Blueprint.PsychicPower == m_PowerType)
+		if (((object)ability == null || (ability.Blueprint.AbilityParamsSource & WarhammerAbilityParamsSource.PsychicPower) != 0) && base.PropertyContext.Ability?.PsychicPowerLevel == m_PowerType)
 		{
 			return 1;
 		}

@@ -18,7 +18,7 @@ public static class AllCheats
 			{
 				ReportingCheats.IsDebugSaveFileChecksumEnabled = value;
 			}
-		}, "is_debug_savefilechecksum_enabled", "", "", ExecutionPolicy.PlayMode, "bool"),
+		}, "is_debug_savefilechecksum_enabled", "Toggles verifying the save-file checksum when building bug reports.", "", ExecutionPolicy.PlayMode, "bool", "Reporting"),
 		new CheatPropertyInfoInternal(new CheatPropertyMethods
 		{
 			Getter = (Func<bool>)(() => ReportingCheats.IsDebugOpenReportLastIssueInBrowser),
@@ -26,7 +26,7 @@ public static class AllCheats
 			{
 				ReportingCheats.IsDebugOpenReportLastIssueInBrowser = value;
 			}
-		}, "is_debug_open_report_last_issue_in_browser_enabled", "", "", ExecutionPolicy.All, "bool"),
+		}, "is_debug_open_report_last_issue_in_browser_enabled", "Toggles auto-opening the last submitted issue in the browser after reporting.", "", ExecutionPolicy.All, "bool", "Reporting"),
 		new CheatPropertyInfoInternal(new CheatPropertyMethods
 		{
 			Getter = (Func<bool>)(() => ReportingCheats.IsNetReport),
@@ -34,7 +34,7 @@ public static class AllCheats
 			{
 				ReportingCheats.IsNetReport = value;
 			}
-		}, "net_report", "", "", ExecutionPolicy.PlayMode, "bool")
+		}, "net_report", "Toggles including network/multiplayer data in bug reports.", "", ExecutionPolicy.PlayMode, "bool", "Reporting")
 	};
 
 	public static readonly List<(ArgumentConverter.ConvertDelegate, int)> ArgConverters = new List<(ArgumentConverter.ConvertDelegate, int)>();

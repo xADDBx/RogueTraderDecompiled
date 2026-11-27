@@ -22,6 +22,8 @@ namespace Kingmaker.UnitLogic.Abilities.Components.PatternAttack;
 
 public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnumerator, IDisposable
 {
+	private readonly int m_SidePatternDamagePercent;
+
 	private readonly IEnumerator<AbilityDeliveryTarget> m_Process;
 
 	public AbilityExecutionContext Context { get; }
@@ -50,6 +52,7 @@ public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnum
 		Settings = patternSettings;
 		IsWeaponAttack = attackSettings.IsWeaponAttack;
 		AdditionalDamageInstancesCount = attackSettings.AdditionalDamageInstancesCount;
+		m_SidePatternDamagePercent = attackSettings.SidePatternDamagePercent;
 		m_Process = Deliver(context, attackSettings, fromNode, toNode);
 	}
 
@@ -88,6 +91,7 @@ public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnum
 		RulePerformAttack rulePerformAttack = new RulePerformAttack(context.Caster, target, context.Ability, 0, WeaponAttackDamageDisabled, DodgeForAllyDisabled, effectiveCasterPosition)
 		{
 			AdditionalDamageInstancesCount = AdditionalDamageInstancesCount,
+			DamagePercent = AoEPatternHelper.GetDamagePercent(target, in pattern, m_SidePatternDamagePercent),
 			Reason = context
 		};
 		rulePerformAttack.RollPerformAttackRule.DangerArea.UnionWith(pattern.Nodes);
@@ -126,11 +130,11 @@ public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnum
 					continue;
 				}
 				float distance2 = ((!projectile.IsHit) ? projectile.PassedDistance : float.MaxValue);
-				if (!AoEPatternHelper.WouldTargetEntityPattern(mechanicEntity, context.Pattern, castPosition, distance2, out var los) || !usedUnits.Add(mechanicEntity))
+				if (!AoEPatternHelper.WouldTargetEntityPattern(mechanicEntity, context.Pattern, castPosition, context.Caster.SizeRect, distance2, out var los) || !usedUnits.Add(mechanicEntity))
 				{
 					continue;
 				}
-				if ((LosCalculations.CoverType)los != 0 && Rulebook.Trigger(new RuleRollCoverHit(context.Caster, mechanicEntity, context.Ability, los, los.ObstacleEntity, null)).ResultIsHit)
+				if ((LosCalculations.CoverType)los != 0 && !IsCoveredByCaster(context, los) && Rulebook.Trigger(new RuleRollCoverHit(context.Caster, mechanicEntity, context.Ability, los, los.ObstacleEntity, null)).ResultIsHit)
 				{
 					if (los.ObstacleEntity != null)
 					{
@@ -176,12 +180,12 @@ public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnum
 				}
 				bool isIgnoreLos = Settings.IsIgnoreLos;
 				CustomGridNodeBase applicationNode = context.Pattern.ApplicationNode;
-				LosDescription warhammerLos = LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : fromNode.Vector3Position, default(IntRect), mechanicEntity);
-				if (!isIgnoreLos && (LosCalculations.CoverType)warhammerLos != 0 && Rulebook.Trigger(new RuleRollCoverHit(context.Caster, mechanicEntity, context.Ability, warhammerLos, warhammerLos.ObstacleEntity, null)).ResultIsHit)
+				LosDescription losDescription = (applicationNode.Walkable ? LosCalculations.GetWarhammerLos(applicationNode.Vector3Position, default(IntRect), mechanicEntity) : LosCalculations.GetWarhammerLos(fromNode.Vector3Position, context.Caster.SizeRect, mechanicEntity));
+				if (!isIgnoreLos && (LosCalculations.CoverType)losDescription != 0 && !IsCoveredByCaster(context, losDescription) && Rulebook.Trigger(new RuleRollCoverHit(context.Caster, mechanicEntity, context.Ability, losDescription, losDescription.ObstacleEntity, null)).ResultIsHit)
 				{
-					if (warhammerLos.ObstacleEntity != null)
+					if (losDescription.ObstacleEntity != null)
 					{
-						yield return DeliverHit(context, warhammerLos.ObstacleEntity, pattern, projectile);
+						yield return DeliverHit(context, losDescription.ObstacleEntity, pattern, projectile);
 					}
 				}
 				else
@@ -261,6 +265,11 @@ public class AbilityAoEPatternAttack : IEnumerator<AbilityDeliveryTarget>, IEnum
 			return false;
 		}
 		return true;
+	}
+
+	private static bool IsCoveredByCaster(AbilityExecutionContext context, LosDescription los)
+	{
+		return los.ObstacleEntity == context.Caster;
 	}
 
 	public void DisableWeaponAttackDamage()

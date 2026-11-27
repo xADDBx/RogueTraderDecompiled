@@ -5,6 +5,7 @@ using Kingmaker.Designers.EventConditionActionSystem.Events;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using StateHasher.Core;
 using UnityEngine;
@@ -14,7 +15,7 @@ namespace Kingmaker.Designers.Mechanics.Facts;
 [AllowMultipleComponents]
 [AllowedOn(typeof(BlueprintUnitFact))]
 [TypeId("fca6137076d25cf4ebcb31fb2c6efe6a")]
-public class WarhammerDefenseTriggerTarget : WarhammerDefenseTriggerBase, IInitiatorRulebookHandler<RulePerformDodge>, IRulebookHandler<RulePerformDodge>, ISubscriber, IInitiatorRulebookSubscriber, IInitiatorRulebookHandler<RuleRollParry>, IRulebookHandler<RuleRollParry>, IInitiatorRulebookHandler<RuleRollBlock>, IRulebookHandler<RuleRollBlock>, ITargetRulebookHandler<RuleRollCoverHit>, IRulebookHandler<RuleRollCoverHit>, ITargetRulebookSubscriber, IHashable
+public class WarhammerDefenseTriggerTarget : WarhammerDefenseTriggerBase, IInitiatorRulebookHandler<RulePerformDodge>, IRulebookHandler<RulePerformDodge>, ISubscriber, IInitiatorRulebookSubscriber, IInitiatorRulebookHandler<RuleRollParry>, IRulebookHandler<RuleRollParry>, IInitiatorRulebookHandler<RuleRollBlock>, IRulebookHandler<RuleRollBlock>, ITargetRulebookHandler<RuleRollCoverHit>, IRulebookHandler<RuleRollCoverHit>, ITargetRulebookSubscriber, IInitiatorRulebookHandler<RuleRollAttackRedirection>, IRulebookHandler<RuleRollAttackRedirection>, IHashable
 {
 	public void OnEventAboutToTrigger(RulePerformDodge evt)
 	{
@@ -50,6 +51,15 @@ public class WarhammerDefenseTriggerTarget : WarhammerDefenseTriggerBase, IIniti
 	public void OnEventDidTrigger(RuleRollBlock evt)
 	{
 		TryTriggerBlockActions(evt);
+	}
+
+	public void OnEventAboutToTrigger(RuleRollAttackRedirection evt)
+	{
+	}
+
+	public void OnEventDidTrigger(RuleRollAttackRedirection evt)
+	{
+		TryTriggerRedirectActions(evt);
 	}
 
 	public override Hash128 GetHash128()

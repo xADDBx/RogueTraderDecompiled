@@ -3,6 +3,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Controllers;
 using Kingmaker.Designers.EventConditionActionSystem.ContextData;
+using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
@@ -31,12 +32,17 @@ public class ContextActionSpawnAreaEffect : ContextAction
 	[Tooltip("Set FactData ContextData as SourceFact")]
 	public bool SetSourceFact;
 
+	[SerializeField]
+	[KDB("Если в целевой точке уже есть такая же зона, то новая не спавнится, а только обнуляется ее продолжительность")]
+	private bool m_RefreshExisting;
+
 	public BlueprintAbilityAreaEffect AreaEffect => m_AreaEffect?.Get();
 
 	public override string GetCaption()
 	{
 		string arg = ((AreaEffect != null) ? AreaEffect.ToString() : "<undefined>");
-		return $"Spawn {arg} for {DurationValue}";
+		string arg2 = (m_RefreshExisting ? " (or refresh existing)" : "");
+		return $"Spawn{arg2} {arg} for {DurationValue}";
 	}
 
 	protected override void RunAction()
@@ -45,19 +51,28 @@ public class ContextActionSpawnAreaEffect : ContextAction
 		{
 			return;
 		}
-		TimeSpan seconds = DurationValue.Calculate(base.Context).Seconds;
-		AreaEffectEntity areaEffectEntity = (OnUnit ? AreaEffectsController.SpawnAttachedToTarget(base.Context, AreaEffect, (BaseUnitEntity)base.Target.Entity, seconds) : AreaEffectsController.Spawn(base.Context, AreaEffect, base.Target, seconds));
-		if (SetSourceFact && areaEffectEntity != null && ContextData<FactData>.Current?.Fact is UnitFact { SourceFact: { } sourceFact } unitFact && sourceFact.Owner is Entity)
+		if (m_RefreshExisting && !OnUnit)
 		{
-			areaEffectEntity.SourceFact = new EntityFactRef(unitFact.SourceFact);
+			AreaEffectEntity areaEffectEntity = FindExistingAreaAt(base.Target.Point);
+			if (areaEffectEntity != null)
+			{
+				areaEffectEntity.ResetLifetime();
+				return;
+			}
 		}
-		if (areaEffectEntity == null || base.AbilityContext == null)
+		TimeSpan seconds = DurationValue.Calculate(base.Context).Seconds;
+		AreaEffectEntity areaEffectEntity2 = (OnUnit ? AreaEffectsController.SpawnAttachedToTarget(base.Context, AreaEffect, (BaseUnitEntity)base.Target.Entity, seconds) : AreaEffectsController.Spawn(base.Context, AreaEffect, base.Target, seconds));
+		if (SetSourceFact && areaEffectEntity2 != null && ContextData<FactData>.Current?.Fact is UnitFact { SourceFact: { } sourceFact } unitFact && sourceFact.Owner is Entity)
+		{
+			areaEffectEntity2.SourceFact = new EntityFactRef(unitFact.SourceFact);
+		}
+		if (areaEffectEntity2 == null || base.AbilityContext == null)
 		{
 			return;
 		}
 		foreach (BaseUnitEntity u in Game.Instance.State.AllBaseUnits)
 		{
-			if (!u.LifeState.IsDead && u.IsInGame && !areaEffectEntity.Blueprint.IsAllArea && areaEffectEntity.Contains(u) && (areaEffectEntity.AffectEnemies || !base.AbilityContext.Caster.IsEnemy(u)))
+			if (!u.LifeState.IsDead && u.IsInGame && !areaEffectEntity2.Blueprint.IsAllArea && areaEffectEntity2.Contains(u) && (areaEffectEntity2.AffectEnemies || !base.AbilityContext.Caster.IsEnemy(u)))
 			{
 				EventBus.RaiseEvent(delegate(IApplyAbilityEffectHandler h)
 				{
@@ -65,5 +80,17 @@ public class ContextActionSpawnAreaEffect : ContextAction
 				});
 			}
 		}
+	}
+
+	private AreaEffectEntity FindExistingAreaAt(Vector3 point)
+	{
+		foreach (AreaEffectEntity areaEffect in Game.Instance.State.AreaEffects)
+		{
+			if (areaEffect.Blueprint == AreaEffect && !areaEffect.IsEnded && areaEffect.Contains(point))
+			{
+				return areaEffect;
+			}
+		}
+		return null;
 	}
 }

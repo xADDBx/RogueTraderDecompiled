@@ -127,9 +127,15 @@ public class DataTransporter
 		}
 	}
 
-	public async Task SendSave(List<PhotonActorNumber> targetActors, ArraySegment<byte> saveBytes, CancellationToken cancellationToken, IProgress<DataTransferProgressInfo> progress)
+	public async Task<bool> SendSave(List<PhotonActorNumber> targetActors, ArraySegment<byte> saveBytes, CancellationToken cancellationToken, IProgress<DataTransferProgressInfo> progress)
+	{
+		return (await m_PhotonManager.SaveTransfer.Send(targetActors, saveBytes, cancellationToken, progress)).PhotonFallbackEnabled;
+	}
+
+	internal async Task<bool> SendSaveViaPhoton(List<PhotonActorNumber> targetActors, ArraySegment<byte> saveBytes, CancellationToken cancellationToken, IProgress<DataTransferProgressInfo> progress)
 	{
 		PFLog.Net.Log("[DataTransporter.SendSave]");
+		bool fallbackEnabled;
 		await using (cancellationToken.Register(m_SendersFullStopCts.Cancel))
 		{
 			SaveSender sender = new SaveSender(targetActors, saveBytes, ++m_SenderUniqueNumber, m_PhotonManager, default(CancellationToken), m_SendersFullStopCts.Token, progress);
@@ -137,7 +143,9 @@ public class DataTransporter
 			m_Senders.Add(item);
 			ProcessSenders();
 			await item.TaskCompletionSource.Task;
+			fallbackEnabled = sender.FallbackEnabled;
 		}
+		return fallbackEnabled;
 	}
 
 	public void OnMessage(byte code, PhotonActorNumber player, ReadOnlySpan<byte> bytes)
@@ -170,7 +178,14 @@ public class DataTransporter
 			}
 			break;
 		case 32:
-			m_Receivers[0].OnCancel();
+			if (m_Receivers.Count > 0)
+			{
+				m_Receivers[0].OnCancel();
+			}
+			else
+			{
+				PFLog.Net.Warning("[DataTransporter.OnMessage] CancelDataSend without an active receiver");
+			}
 			break;
 		default:
 			PFLog.Net.Error($"[DataTransporter.OnReceived] not handled msg = {code}");

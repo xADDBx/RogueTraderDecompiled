@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Clicks;
+using Kingmaker.Items;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -38,6 +39,8 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 	private readonly List<AbilityTargetUIData> m_AbilityTargets = new List<AbilityTargetUIData>();
 
 	private readonly List<AbilityTargetUIData> m_SavedAbilityTargets = new List<AbilityTargetUIData>();
+
+	private readonly List<CustomGridNodeBase> m_ContourCells = new List<CustomGridNodeBase>();
 
 	private int MinRangeCells => Ability.MinRangeCells;
 
@@ -91,6 +94,12 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 		{
 			cellMarker.SetActive(value: false);
 		}
+		IAbilityAoEPatternProvider patternProvider = PatternProvider;
+		if (patternProvider == null)
+		{
+			m_CurrentPattern = OrientedPatternData.Empty;
+			return;
+		}
 		PointerController clickEventsController = Game.Instance.ClickEventsController;
 		TargetWrapper target = Game.Instance.SelectedAbilityHandler.GetTarget(clickEventsController.PointerOn, clickEventsController.WorldPosition, Ability, desiredCastPosition);
 		Vector3 vector = ((target != null) ? target.Point : clickEventsController.WorldPosition);
@@ -105,16 +114,28 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 		CustomGridNodeBase customGridNodeBase2 = AoEPatternHelper.GetActualCastNode(Ability.Caster, customGridNodeBase, vector, MinRangeCells, MaxRangeCells);
 		if (Game.Instance.IsSpaceCombat)
 		{
-			customGridNodeBase2 = AoEPatternHelper.GetGridNode(AdjustTargetWithAngleRestriction(customGridNodeBase2.Vector3Position));
+			customGridNodeBase2 = AoEPatternHelper.GetGridNode(AdjustTargetWithAngleRestriction(customGridNodeBase2.Vector3Position, patternProvider));
 		}
 		if (!(m_CachedCasterNode != customGridNodeBase || m_CachedTargetNode != customGridNodeBase2 || ignoreCache))
 		{
 			return;
 		}
+		bool isIgnorePreviewLos = patternProvider.IsIgnorePreviewLos;
 		OrientedPatternData pattern;
 		using (ProfileScope.New("GetOrientedPattern"))
 		{
-			pattern = PatternProvider.GetOrientedPattern(Ability, customGridNodeBase, customGridNodeBase2);
+			using (isIgnorePreviewLos ? AoEPatternHelper.EnterIgnorePreviewLos() : default(AoEPatternHelper.IgnorePreviewLosScope))
+			{
+				pattern = patternProvider.GetOrientedPattern(Ability, customGridNodeBase, customGridNodeBase2);
+			}
+		}
+		OrientedPatternData pattern2 = pattern;
+		if (isIgnorePreviewLos && AoEPatternHelper.PreviewLosWasIgnored)
+		{
+			using (ProfileScope.New("GetOrientedPatternForTargets"))
+			{
+				pattern2 = patternProvider.GetOrientedPattern(Ability, customGridNodeBase, customGridNodeBase2, coveredTargetsOnly: true);
+			}
 		}
 		if (!m_SavedPattern.IsEmpty)
 		{
@@ -132,25 +153,34 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 		m_AbilityTargets.Clear();
 		using (ProfileScope.New("GatherAffectedTargetsData"))
 		{
-			Ability.GatherAffectedTargetsData(pattern, node.Vector3Position, target, in m_AbilityTargets);
+			Ability.GatherAffectedTargetsData(in pattern2, node.Vector3Position, target, in m_AbilityTargets);
 			CombineAbilityTargetsWithSaved(m_AbilityTargets);
 		}
-		int effectiveRange = ((Ability.Weapon != null) ? (MaxRangeCells / 2 + 1) : 0);
+		m_ContourCells.Clear();
+		Ability.CollectContourPreview(pattern, node.Vector3Position, target, in m_ContourCells, in m_AbilityTargets);
+		bool flag2 = m_ContourCells.Count > 0;
+		if (flag2)
+		{
+			m_CurrentPattern = AbilityDataHelper.BuildCoreHighlight(m_CurrentPattern);
+		}
+		ItemEntityWeapon weapon = Ability.Weapon;
+		int effectiveRange = ((weapon != null && weapon.Blueprint.IsRanged) ? (MaxRangeCells / 2 + 1) : 0);
 		Vector3 position = (flag ? node.Vector3Position : desiredCastPosition);
 		NodeList nodes = Ability.Caster.GetOccupiedNodes(position);
 		if (GridPatterns.TryGetEnclosingRect(in nodes, out var result))
 		{
-			bool flag2 = Ability.RestrictedFiringArc != RestrictedFiringArc.None;
-			bool flag3 = Ability.Blueprint.ComponentsArray.HasItem((BlueprintComponent c) => c is WarhammerAbilityAttackDelivery warhammerAbilityAttackDelivery && warhammerAbilityAttackDelivery.Special == WarhammerAbilityAttackDelivery.SpecialType.Burst);
+			bool flag3 = Ability.RestrictedFiringArc != RestrictedFiringArc.None;
+			bool flag4 = Ability.Blueprint.ComponentsArray.HasItem((BlueprintComponent c) => c is WarhammerAbilityAttackDelivery warhammerAbilityAttackDelivery && warhammerAbilityAttackDelivery.Special == WarhammerAbilityAttackDelivery.SpecialType.Burst);
 			CombatHUDRenderer.AbilityAreaHudInfo abilityAreaHudInfo = default(CombatHUDRenderer.AbilityAreaHudInfo);
 			abilityAreaHudInfo.pattern = m_CurrentPattern;
 			abilityAreaHudInfo.casterRect = result;
 			abilityAreaHudInfo.minRange = MinRangeCells;
 			abilityAreaHudInfo.maxRange = MaxRangeCells;
 			abilityAreaHudInfo.effectiveRange = effectiveRange;
-			abilityAreaHudInfo.ignoreRangesByDefault = flag2 || !flag3;
+			abilityAreaHudInfo.ignoreRangesByDefault = flag3 || !flag4 || flag2;
 			abilityAreaHudInfo.ignorePatternPrimaryAreaByDefault = false;
 			abilityAreaHudInfo.combatHudCommandsOverride = Ability.Blueprint.CombatHudCommandsOverride;
+			abilityAreaHudInfo.contourNodes = (flag2 ? m_ContourCells : null);
 			CombatHUDRenderer.AbilityAreaHudInfo abilityAreaHUD = abilityAreaHudInfo;
 			CombatHUDRenderer.Instance.SetAbilityAreaHUD(abilityAreaHUD);
 		}
@@ -208,7 +238,7 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 		m_SavedAbilityTargets.Clear();
 	}
 
-	private Vector3 AdjustTargetWithAngleRestriction(Vector3 target)
+	private Vector3 AdjustTargetWithAngleRestriction(Vector3 target, IAbilityAoEPatternProvider patternProvider)
 	{
 		RestrictedFiringArc restrictedFiringArc = Ability.RestrictedFiringArc;
 		if (restrictedFiringArc == RestrictedFiringArc.None)
@@ -222,7 +252,7 @@ public class AbilityPatternRange : AbilityRange, IShowAoEAffectedUIHandler, ISub
 		{
 			num = Math.Min(num, component.RestrictedAngleDegrees);
 		}
-		num = Math.Max(num - PatternProvider.PatternAngle, 0);
+		num = Math.Max(num - patternProvider.PatternAngle, 0);
 		Vector3 position = Ability.Caster.View.ViewTransform.position;
 		Vector3 to = target - position;
 		int num2 = (int)Vector3.SignedAngle(restrictedFiringArcDirection, to, Vector3.up);

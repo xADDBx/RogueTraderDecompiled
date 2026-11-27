@@ -25,5 +25,7 @@ public enum WeaponAnimationStyle
 	OneHandedHammer = 24,
 	TwoHandedHammer = 25,
 	ShotgunOneHanded = 26,
-	BrutalTwoHandedInOneHand = 27
+	BrutalTwoHandedInOneHand = 27,
+	GrenadeLauncher = 28,
+	EldarHeavyOnHipInOneHand = 29
 }

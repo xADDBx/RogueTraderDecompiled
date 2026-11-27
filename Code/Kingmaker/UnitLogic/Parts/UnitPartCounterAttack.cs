@@ -255,7 +255,7 @@ public class UnitPartCounterAttack : UnitPart, ITargetRulebookHandler<RulePerfor
 		{
 			m_DelayedCounterAttackFn = delegate
 			{
-				ProvokeAttackOfOpportunity(evt.InitiatorUnit, entry);
+				ProvokeAttackOfOpportunityAsync(evt.InitiatorUnit, entry);
 			};
 		}
 		bool IsRestrictionPassed(Entry currentEntry)
@@ -286,11 +286,13 @@ public class UnitPartCounterAttack : UnitPart, ITargetRulebookHandler<RulePerfor
 			Entry entry2 = FindBestEntry((Entry _) => true, (CounterAttack.TriggerType componentTrigger) => componentTrigger == CounterAttack.TriggerType.BeforeAttack);
 			if (entry2 != null && ComputeTargetAllyUnit(unitUseAbility) == base.Owner && Rulebook.Trigger(new RuleCalculateCounterAttackChance(base.Owner, target)).Result > 0)
 			{
-				UnitCommandHandle unitCommandHandle = ProvokeAttackOfOpportunity(target, entry2);
-				if (unitCommandHandle != null)
+				ProvokeAttackOfOpportunityAsync(target, entry2, canMove: false, delegate(UnitCommandHandle handle)
 				{
-					cmd.BlockOn(unitCommandHandle.Cmd);
-				}
+					if (handle != null)
+					{
+						cmd.BlockOn(handle.Cmd);
+					}
+				});
 			}
 		}
 		if (cmd.Executor == base.Owner || cmd.TargetUnit == base.Owner)
@@ -306,7 +308,7 @@ public class UnitPartCounterAttack : UnitPart, ITargetRulebookHandler<RulePerfor
 		{
 			if (cmd.Executor is BaseUnitEntity target2)
 			{
-				ProvokeAttackOfOpportunity(target2, entry, canMove: true);
+				ProvokeAttackOfOpportunityAsync(target2, entry, canMove: true);
 			}
 		};
 		if (entry.Component.Trigger == CounterAttack.TriggerType.BeforeAttack)
@@ -315,6 +317,7 @@ public class UnitPartCounterAttack : UnitPart, ITargetRulebookHandler<RulePerfor
 		}
 	}
 
+	[Obsolete("To remove after success tests of async version")]
 	private UnitCommandHandle ProvokeAttackOfOpportunity(BaseUnitEntity target, Entry entry, bool canMove = false)
 	{
 		UnitCommandHandle unitCommandHandle = Game.Instance.AttackOfOpportunityController.Provoke(target, base.Owner, entry.Fact.Blueprint, entry.Component.CanUseInRange, canMove && entry.Component.GuardAlliesCanMove, entry.Component.Ability);
@@ -325,9 +328,21 @@ public class UnitPartCounterAttack : UnitPart, ITargetRulebookHandler<RulePerfor
 		return unitCommandHandle;
 	}
 
+	private void ProvokeAttackOfOpportunityAsync(BaseUnitEntity target, Entry entry, bool canMove = false, Action<UnitCommandHandle> callback = null)
+	{
+		Game.Instance.AttackOfOpportunityController.ProvokeAsync(target, base.Owner, entry.Fact.Blueprint, entry.Component.CanUseInRange, canMove && entry.Component.GuardAlliesCanMove, entry.Component.Ability, delegate(UnitCommandHandle handle)
+		{
+			if (handle != null)
+			{
+				entry.Use();
+			}
+			callback?.Invoke(handle);
+		}, isCounterAttack: true);
+	}
+
 	public void HandleUnitCommandDidEnd(AbstractUnitCommand cmd)
 	{
-		if (m_DelayedCounterAttackFn != null)
+		if (m_DelayedCounterAttackFn != null && (Game.Instance.TurnController.CurrentUnit != base.Owner || !base.Owner.Commands.HasRunningOrQueuedCommands))
 		{
 			m_DelayedCounterAttackFn();
 			m_DelayedCounterAttackFn = null;

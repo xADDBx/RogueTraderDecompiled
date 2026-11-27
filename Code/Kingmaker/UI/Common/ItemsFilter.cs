@@ -344,7 +344,7 @@ public static class ItemsFilter
 		int defaultTypeCompareValue2 = CharacteristicSorter.GetDefaultTypeCompareValue(b, filter);
 		if (defaultTypeCompareValue == defaultTypeCompareValue2)
 		{
-			return 0;
+			return CompareByType(a, b, filter);
 		}
 		if (defaultTypeCompareValue >= defaultTypeCompareValue2)
 		{

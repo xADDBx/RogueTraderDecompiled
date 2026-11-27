@@ -75,22 +75,34 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 
 	public bool IgnoreCooldown => base.Params.IgnoreCooldown;
 
+	public bool IgnoreAmmo => base.Params.IgnoreAmmo;
+
 	[NotNull]
 	public AbilityData Ability => base.Params.Ability;
 
 	public bool IgnoreAbilityUsingInThreateningArea => base.Params.IgnoreAbilityUsingInThreateningArea;
 
-	public bool IsInstantDeliver => Ability.IsInstantDeliver;
-
 	public int ActionsCount => Ability.ActionsCount;
 
 	public int CurrentActionIndex => ExecutionProcess?.Context.ActionIndex ?? 0;
+
+	public bool IsForcedCast
+	{
+		get
+		{
+			if (!base.FromCutscene)
+			{
+				return base.Params.ForcedCast;
+			}
+			return true;
+		}
+	}
 
 	public bool ForceCastOnBadTarget
 	{
 		get
 		{
-			if (!base.FromCutscene)
+			if (!IsForcedCast)
 			{
 				return (base.Target?.Entity?.IsCheater).GetValueOrDefault();
 			}
@@ -122,7 +134,11 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 			}
 			if (Ability.Weapon != null)
 			{
-				return base.Executor.View.HandsEquipment?.GetWeaponStyleForWeapon(Ability.Weapon) ?? Ability.Weapon.GetAnimationStyle();
+				WeaponAnimationStyle weaponAnimationStyle = base.Executor.View.HandsEquipment?.GetWeaponStyleForWeapon(Ability.Weapon) ?? Ability.Weapon.GetAnimationStyle();
+				if (weaponAnimationStyle != 0)
+				{
+					return weaponAnimationStyle;
+				}
 			}
 			return base.Executor.View.HandsEquipment?.GetWeaponStyleForHand(base.Executor.Body.PrimaryHand) ?? WeaponAnimationStyle.None;
 		}
@@ -170,15 +186,17 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 	{
 		get
 		{
-			if (base.Target == null || Ability.IsRangeUnrestrictedForTarget(base.Target))
+			if (base.Target == null || base.Params.ForcedCast)
 			{
 				return true;
 			}
-			if (!base.FromCutscene)
+			if (!base.FromCutscene && !Ability.IsRangeUnrestrictedForTarget(base.Target))
 			{
 				MechanicEntity caster;
 				MechanicEntity mechanicEntity = (Ability.TryGetCasterForDistanceCalculation(out caster) ? caster : base.Executor);
-				if (!(Ability.TryGetCastNodeOverride(mechanicEntity.CurrentUnwalkableNode, out var node) ? mechanicEntity.InRangeInCells(node.Vector3Position, base.Target, Ability.RangeCells) : mechanicEntity.InRangeInCells(base.Target, Ability.RangeCells)))
+				CustomGridNodeBase node;
+				CustomGridNodeBase customGridNodeBase = (Ability.TryGetCastNodeOverride(mechanicEntity.CurrentUnwalkableNode, out node) ? node : GetCellRangeCheckNode(mechanicEntity));
+				if (!((customGridNodeBase != null) ? mechanicEntity.InRangeInCells(customGridNodeBase.Vector3Position, base.Target, Ability.RangeCells) : mechanicEntity.InRangeInCells(base.Target, Ability.RangeCells)))
 				{
 					return false;
 				}
@@ -238,7 +256,16 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 		}
 	}
 
-	protected override int ExpectedActEventsCount => ActionsCount;
+	protected override int ExpectedActEventsCount
+	{
+		get
+		{
+			using (ContextData<AbilityData.IgnoreAmmo>.RequestIf(IgnoreAmmo))
+			{
+				return ActionsCount;
+			}
+		}
+	}
 
 	protected override float PretendActDelay
 	{
@@ -250,6 +277,16 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 			}
 			return component.PretendActDelay;
 		}
+	}
+
+	[CanBeNull]
+	private CustomGridNodeBase GetCellRangeCheckNode(MechanicEntity caster)
+	{
+		if (!(base.Target.Entity is DestructibleEntity) || TurnController.IsInTurnBasedCombat())
+		{
+			return null;
+		}
+		return caster.CurrentUnwalkableNode;
 	}
 
 	public UnitUseAbility([NotNull] UnitUseAbilityParams @params)
@@ -275,12 +312,12 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 		{
 			Ability.FXSettingsOverride = overrideAbilityFxSettings.FXSettings;
 		}
-		if (!base.FromCutscene && !Ability.CanTarget(base.Target, out var unavailableReason))
+		if (!IsForcedCast && !Ability.CanTarget(base.Target, out var unavailableReason))
 		{
 			PFLog.Default.Error($"{Ability.Blueprint.NameSafe()}: cannot target {base.Target} because of {unavailableReason}. Cast by {base.Executor}");
 			QAModeExceptionReporter.MaybeShowError($"{Ability.Blueprint.NameSafe()}: cannot target {base.Target} because of {unavailableReason}. Cast by {base.Executor}");
 		}
-		if (!base.FromCutscene)
+		if (!IsForcedCast)
 		{
 			Ability fact = Ability.Fact;
 			if (fact != null && !fact.Active)
@@ -319,140 +356,149 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 
 	protected override void TriggerAnimation()
 	{
-		if (base.Executor.Blueprint.GetComponent<UniqueEogannCompanionComponent>() == null)
+		bool isCornerAttack;
+		using (ContextData<AbilityData.IgnoreAmmo>.RequestIf(IgnoreAmmo))
 		{
-			AbilityData ability = Ability;
-			if ((object)ability != null && !ability.SourceItemIsWeapon && ability.OverrideWeapon == null && Ability.Blueprint.GetComponent<AbilityCustomBladeDance>() == null)
+			if (base.Executor.Blueprint.GetComponent<UniqueEogannCompanionComponent>() == null)
 			{
-				base.Executor.View.HideOffWeapon(hide: true);
-			}
-		}
-		TryStopBuffLoopAction();
-		AbilityCustomBladeDance component = Ability.Blueprint.GetComponent<AbilityCustomBladeDance>();
-		if (component != null)
-		{
-			m_BladeDanceFirstTarget = component.GetFirstTargetToTurnTo(base.Executor);
-			if (!component.UseOnSourceWeapon)
-			{
-				Ability.OverrideWeapon = (component.UseSecondWeapon ? (base.Executor.GetSecondaryHandWeapon() ?? base.Executor.GetFirstWeapon()) : ((base.Executor.GetFirstWeapon() != null && component.UseSpecificWeaponClassification && base.Executor.GetFirstWeapon()?.Blueprint.Classification == component.Classification) ? base.Executor.GetFirstWeapon() : ((component.UseSpecificWeaponClassification && base.Executor.GetSecondaryHandWeapon()?.Blueprint.Classification == component.Classification) ? base.Executor.GetSecondaryHandWeapon() : base.Executor.GetFirstWeapon())));
-			}
-		}
-		if (Ability.Blueprint.GetComponent<UseCurrentWeaponAnimation>() != null && Ability.Blueprint.GetComponent<UseCurrentWeaponAnimation>()?.GetWeapon(base.Executor) != null)
-		{
-			Ability.OverrideWeapon = Ability.Blueprint.GetComponent<UseCurrentWeaponAnimation>()?.GetWeapon(base.Executor);
-		}
-		if (base.Target != null)
-		{
-			Vector3 vector = base.Target.Point - base.Executor.Position;
-			BlueprintAbilityFXSettings fXSettings = Ability.FXSettings;
-			if (fXSettings != null && fXSettings.ShouldOffsetTargetRelativePosition)
-			{
-				Vector3 vector2 = Quaternion.LookRotation((base.ApproachPoint - base.Executor.Position).normalized) * Ability.FXSettings.OffsetTargetPosition;
-				vector = base.ApproachPoint + vector2;
-				if (base.Executor.MaybeAnimationManager != null)
+				AbilityData ability = Ability;
+				if ((object)ability != null && !ability.SourceItemIsWeapon && ability.OverrideWeapon == null && Ability.Blueprint.GetComponent<AbilityCustomBladeDance>() == null)
 				{
-					base.Executor.MaybeAnimationManager.UseAbilityDirection = base.Executor.GetLookAtAngle(vector);
+					base.Executor.View.HideOffWeapon(hide: true);
 				}
 			}
-			else
+			PlayLoopAnimationByBuff.ResetLoopActions(base.Executor, base.Executor.AnimationManager);
+			AbilityCustomBladeDance component = Ability.Blueprint.GetComponent<AbilityCustomBladeDance>();
+			if (component != null)
 			{
-				vector.y = 0f;
-				if (base.Executor.MaybeAnimationManager != null)
+				m_BladeDanceFirstTarget = component.GetFirstTargetToTurnTo(base.Executor);
+				if (!component.UseOnSourceWeapon)
 				{
-					base.Executor.MaybeAnimationManager.UseAbilityDirection = ((vector == Vector3.zero) ? 0f : Quaternion.LookRotation(vector).eulerAngles.y);
+					Ability.OverrideWeapon = (component.UseSecondWeapon ? (base.Executor.GetSecondaryHandWeapon() ?? base.Executor.GetFirstWeapon()) : ((base.Executor.GetFirstWeapon() != null && component.UseSpecificWeaponClassification && base.Executor.GetFirstWeapon()?.Blueprint.Classification == component.Classification) ? base.Executor.GetFirstWeapon() : ((component.UseSpecificWeaponClassification && base.Executor.GetSecondaryHandWeapon()?.Blueprint.Classification == component.Classification) ? base.Executor.GetSecondaryHandWeapon() : base.Executor.GetFirstWeapon())));
 				}
 			}
-		}
-		if (Ability.NeedLoS && base.Executor.GetOptional<UnitPartJump>()?.Active == null)
-		{
-			CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)(GraphNode)base.Executor.CurrentNode;
-			CustomGridNodeBase customGridNodeBase2 = (Ability.UseBestShootingPosition ? Ability.GetBestShootingPosition(customGridNodeBase, base.Target) : customGridNodeBase);
-			if ((object)base.Executor.MaybeAnimationManager != null)
+			UseCurrentWeaponAnimation component2 = Ability.Blueprint.GetComponent<UseCurrentWeaponAnimation>();
+			if (component2 != null)
 			{
-				int num = (customGridNodeBase2.XCoordinateInGrid - customGridNodeBase.XCoordinateInGrid) * (base.Target.NearestNode.ZCoordinateInGrid - customGridNodeBase.ZCoordinateInGrid) - (customGridNodeBase2.ZCoordinateInGrid - customGridNodeBase.ZCoordinateInGrid) * (base.Target.NearestNode.XCoordinateInGrid - customGridNodeBase.XCoordinateInGrid);
-				UnitAnimationManager maybeAnimationManager = base.Executor.MaybeAnimationManager;
-				UnitAnimationActionCover.StepOutDirectionAnimationType stepOutDirectionAnimationType = ((num > 0) ? UnitAnimationActionCover.StepOutDirectionAnimationType.Right : ((num < 0) ? UnitAnimationActionCover.StepOutDirectionAnimationType.Left : UnitAnimationActionCover.StepOutDirectionAnimationType.None));
-				maybeAnimationManager.StepOutDirectionAnimationType = stepOutDirectionAnimationType;
-				base.Executor.MaybeAnimationManager.AbilityIsSpell = Ability.Blueprint.IsSpell;
-			}
-		}
-		bool isCornerAttack = false;
-		ItemEntityWeapon weapon = Ability.Weapon;
-		if (weapon != null && weapon.Blueprint.IsMelee)
-		{
-			Int3 position = base.Executor.CurrentNode.node.position;
-			Int3? @int = base.Target?.NearestNode.position;
-			if (@int.HasValue)
-			{
-				Int3 value = position;
-				Int3? int2 = @int;
-				Int3? int3 = value - int2;
-				isCornerAttack = (int3.Value.x != 0 && int3.Value.z != 0) || (int3.Value.x == 0 && int3.Value.z == 0);
-			}
-		}
-		IAbilityCustomAnimation abilityCustomAnimation = base.Params.CustomAnimationOverride ?? Ability.Blueprint.GetComponent<IAbilityCustomAnimation>();
-		if (abilityCustomAnimation != null)
-		{
-			UnitAnimationAction unitAnimationAction = abilityCustomAnimation.GetAbilityAction(base.Executor)?.Load();
-			if (!unitAnimationAction)
-			{
-				ScheduleAct();
-			}
-			else if (base.Executor.View.AnimationManager?.CreateHandle(unitAnimationAction) is UnitAnimationActionHandle unitAnimationActionHandle)
-			{
-				if (unitAnimationActionHandle.Action is UnitAnimationActionSimple unitAnimationActionSimple && abilityCustomAnimation is AbilityCustomAnimationByBuff { OverrideAnimationType: not UnitAnimationType.Unused } abilityCustomAnimationByBuff)
+				ItemEntityWeapon weapon = component2.GetWeapon(base.Executor);
+				if (weapon != null)
 				{
-					unitAnimationActionSimple.OverrideUnitAnimationType(abilityCustomAnimationByBuff.OverrideAnimationType);
+					Ability.OverrideWeapon = weapon;
 				}
-				SetHandlesParameters(unitAnimationActionHandle);
-				unitAnimationActionHandle.IsCornerAttack = isCornerAttack;
-				StartAnimation(unitAnimationActionHandle);
 			}
-			else
+			if (base.Target != null)
 			{
-				PFLog.Default.Error(base.Executor.View, $"{base.Executor} cannot start custom animation {unitAnimationAction} for {Ability.Blueprint}");
-				ScheduleAct();
+				Vector3 vector = base.Target.Point - base.Executor.Position;
+				BlueprintAbilityFXSettings fXSettings = Ability.FXSettings;
+				if (fXSettings != null && fXSettings.ShouldOffsetTargetRelativePosition)
+				{
+					Vector3 vector2 = Quaternion.LookRotation((base.ApproachPoint - base.Executor.Position).normalized) * Ability.FXSettings.OffsetTargetPosition;
+					vector = base.ApproachPoint + vector2;
+					if (base.Executor.MaybeAnimationManager != null)
+					{
+						base.Executor.MaybeAnimationManager.UseAbilityDirection = base.Executor.GetLookAtAngle(vector);
+					}
+				}
+				else
+				{
+					vector.y = 0f;
+					if (base.Executor.MaybeAnimationManager != null)
+					{
+						base.Executor.MaybeAnimationManager.UseAbilityDirection = ((vector == Vector3.zero) ? 0f : Quaternion.LookRotation(vector).eulerAngles.y);
+					}
+				}
 			}
-		}
-		else
-		{
-			UnitAnimationActionLink unitAnimationActionLink = Ability.FXSettings?.GetAnimation(IsMainHandAttack(Ability), isCornerAttack, WeaponStyle);
-			UnitPartFXSettingOverride optional = base.Executor.GetOptional<UnitPartFXSettingOverride>();
-			if (optional != null && unitAnimationActionLink != null && optional.ActionsOverride.TryGetValue(unitAnimationActionLink, out var value2))
+			if (Ability.NeedLoS && base.Executor.GetOptional<UnitPartJump>()?.Active == null)
 			{
-				unitAnimationActionLink = value2;
+				CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)(GraphNode)base.Executor.CurrentNode;
+				CustomGridNodeBase customGridNodeBase2 = (Ability.UseBestShootingPosition ? Ability.GetBestShootingPosition(customGridNodeBase, base.Target) : customGridNodeBase);
+				if ((object)base.Executor.MaybeAnimationManager != null)
+				{
+					int num = (customGridNodeBase2.XCoordinateInGrid - customGridNodeBase.XCoordinateInGrid) * (base.Target.NearestNode.ZCoordinateInGrid - customGridNodeBase.ZCoordinateInGrid) - (customGridNodeBase2.ZCoordinateInGrid - customGridNodeBase.ZCoordinateInGrid) * (base.Target.NearestNode.XCoordinateInGrid - customGridNodeBase.XCoordinateInGrid);
+					UnitAnimationManager maybeAnimationManager = base.Executor.MaybeAnimationManager;
+					UnitAnimationActionCover.StepOutDirectionAnimationType stepOutDirectionAnimationType = ((num > 0) ? UnitAnimationActionCover.StepOutDirectionAnimationType.Right : ((num < 0) ? UnitAnimationActionCover.StepOutDirectionAnimationType.Left : UnitAnimationActionCover.StepOutDirectionAnimationType.None));
+					maybeAnimationManager.StepOutDirectionAnimationType = stepOutDirectionAnimationType;
+					base.Executor.MaybeAnimationManager.AbilityIsSpell = Ability.Blueprint.IsSpell;
+				}
 			}
-			if ((object)unitAnimationActionLink != null && unitAnimationActionLink.Exists())
+			isCornerAttack = false;
+			ItemEntityWeapon weapon2 = Ability.Weapon;
+			if (weapon2 != null && weapon2.Blueprint.IsMelee)
 			{
-				StartPatternAnimation(unitAnimationActionLink.Load());
+				Int3 position = base.Executor.CurrentNode.node.position;
+				Int3? @int = base.Target?.NearestNode.position;
+				if (@int.HasValue)
+				{
+					Int3 value = position;
+					Int3? int2 = @int;
+					Int3? int3 = value - int2;
+					isCornerAttack = (int3.Value.x != 0 && int3.Value.z != 0) || (int3.Value.x == 0 && int3.Value.z == 0);
+				}
 			}
-			else if (base.Executor.IsInSquad && !Ability.Blueprint.IsSpell && IsMainHandAttack(Ability) && Ability.Weapon != null && !Ability.Weapon.Blueprint.IsMelee && base.Executor.View != null && base.Executor.View.AnimationManager != null && base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare != null)
+			IAbilityCustomAnimation abilityCustomAnimation = base.Params.CustomAnimationOverride ?? Ability.Blueprint.GetComponent<IAbilityCustomAnimation>();
+			if (abilityCustomAnimation != null)
 			{
-				base.Animation = base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare;
-				base.HasAnimation = true;
-				if (base.Animation == null)
+				UnitAnimationAction unitAnimationAction = abilityCustomAnimation.GetAbilityAction(base.Executor)?.Load();
+				if (!unitAnimationAction)
 				{
 					ScheduleAct();
-					return;
 				}
-				base.Animation.AttackWeaponStyle = WeaponStyle;
-				base.Animation.AlternativeStyle = Ability.Blueprint.GetComponent<WarhammerAttackAlternativeAnimationStyle>()?.WeaponAnimationStyle ?? AnimationAlternativeStyle.None;
-				base.Animation.IsBurst = Ability.IsBurstAttack;
-				base.Animation.BurstCount = Ability.BurstAttacksCount;
-				base.Animation.BurstAnimationDelay = Ability.Weapon?.Blueprint.VisualParameters.BurstAnimationDelay ?? 0f;
-				base.Animation.IsPreparingForShooting = false;
-				base.Animation.StartInternal();
+				else if (base.Executor.View.AnimationManager?.CreateHandle(unitAnimationAction) is UnitAnimationActionHandle unitAnimationActionHandle)
+				{
+					if (unitAnimationActionHandle.Action is UnitAnimationActionSimple unitAnimationActionSimple && abilityCustomAnimation is AbilityCustomAnimationByBuff { OverrideAnimationType: not UnitAnimationType.Unused } abilityCustomAnimationByBuff)
+					{
+						unitAnimationActionSimple.OverrideUnitAnimationType(abilityCustomAnimationByBuff.OverrideAnimationType);
+					}
+					SetHandlesParameters(unitAnimationActionHandle);
+					unitAnimationActionHandle.IsCornerAttack = isCornerAttack;
+					StartAnimation(unitAnimationActionHandle);
+				}
+				else
+				{
+					PFLog.Default.Error(base.Executor.View, $"{base.Executor} cannot start custom animation {unitAnimationAction} for {Ability.Blueprint}");
+					ScheduleAct();
+				}
 			}
 			else
 			{
-				if (base.Executor.View?.AnimationManager?.CurrentMainHandAttackForPrepare != null)
+				UnitAnimationActionLink unitAnimationActionLink = Ability.FXSettings?.GetAnimation(IsMainHandAttack(Ability), isCornerAttack, WeaponStyle);
+				UnitPartFXSettingOverride optional = base.Executor.GetOptional<UnitPartFXSettingOverride>();
+				if (optional != null && unitAnimationActionLink != null && optional.ActionsOverride.TryGetValue(unitAnimationActionLink, out var value2))
 				{
-					base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare.Release();
+					unitAnimationActionLink = value2;
 				}
-				StartAnimation((!Ability.Blueprint.IsSpell) ? (IsMainHandAttack(Ability) ? UnitAnimationType.MainHandAttack : UnitAnimationType.OffHandAttack) : ((Ability.Blueprint.Animation == UnitAnimationActionCastSpell.CastAnimationStyle.Reload) ? UnitAnimationType.Reload : UnitAnimationType.CastSpell), UnitAnimationActionHandleInitializer);
+				if ((object)unitAnimationActionLink != null && unitAnimationActionLink.Exists())
+				{
+					StartPatternAnimation(unitAnimationActionLink.Load());
+				}
+				else if (base.Executor.IsInSquad && !Ability.Blueprint.IsSpell && IsMainHandAttack(Ability) && Ability.Weapon != null && !Ability.Weapon.Blueprint.IsMelee && base.Executor.View != null && base.Executor.View.AnimationManager != null && base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare != null)
+				{
+					base.Animation = base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare;
+					base.HasAnimation = true;
+					if (base.Animation == null)
+					{
+						ScheduleAct();
+						return;
+					}
+					base.Animation.AttackWeaponStyle = WeaponStyle;
+					base.Animation.AlternativeStyle = Ability.Blueprint.GetComponent<WarhammerAttackAlternativeAnimationStyle>()?.GetWeaponAnimationStyle(base.Executor) ?? AnimationAlternativeStyle.None;
+					base.Animation.IsBurst = Ability.IsBurstAttack;
+					base.Animation.BurstCount = Ability.BurstAttacksCount;
+					base.Animation.BurstAnimationDelay = Ability.Weapon?.Blueprint.VisualParameters.BurstAnimationDelay ?? 0f;
+					base.Animation.IsPreparingForShooting = false;
+					base.Animation.StartInternal();
+				}
+				else
+				{
+					if (base.Executor.View?.AnimationManager?.CurrentMainHandAttackForPrepare != null)
+					{
+						base.Executor.View.AnimationManager.CurrentMainHandAttackForPrepare.Release();
+					}
+					StartAnimation((!Ability.Blueprint.IsSpell) ? (IsMainHandAttack(Ability) ? UnitAnimationType.MainHandAttack : UnitAnimationType.OffHandAttack) : ((Ability.Blueprint.Animation == UnitAnimationActionCastSpell.CastAnimationStyle.Reload) ? UnitAnimationType.Reload : UnitAnimationType.CastSpell), UnitAnimationActionHandleInitializer);
+				}
 			}
+			base.TriggerAnimation();
 		}
-		base.TriggerAnimation();
 		void StartPatternAnimation(UnitAnimationAction action)
 		{
 			if (((base.Executor.View.AnimationManager != null) ? base.Executor.View.AnimationManager.CreateHandle(action) : null) is UnitAnimationActionHandle unitAnimationActionHandle2)
@@ -477,24 +523,13 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 		}
 	}
 
-	private void TryStopBuffLoopAction()
-	{
-		base.Executor.Facts.GetAll((EntityFact ef) => ef.GetComponent<PlayLoopAnimationByBuff>() != null).ForEach(delegate(EntityFact ef)
-		{
-			ef.CallComponents(delegate(PlayLoopAnimationByBuff playLoop)
-			{
-				playLoop.TryResetAction(base.Executor.AnimationManager);
-			});
-		});
-	}
-
 	private void SetHandlesParameters(UnitAnimationActionHandle h)
 	{
 		h.CastingTime = m_CastTime;
 		h.Spell = Ability.Blueprint;
 		h.SpecialCastBehaviour = m_Special;
 		h.AttackWeaponStyle = WeaponStyle;
-		h.AlternativeStyle = Ability.Blueprint.GetComponent<WarhammerAttackAlternativeAnimationStyle>()?.WeaponAnimationStyle ?? AnimationAlternativeStyle.None;
+		h.AlternativeStyle = Ability.Blueprint.GetComponent<WarhammerAttackAlternativeAnimationStyle>()?.GetWeaponAnimationStyle(base.Executor) ?? AnimationAlternativeStyle.None;
 		h.AttackTargetDistance = (base.Target.Point - base.Executor.Position).magnitude;
 		h.IsBurst = Ability.IsBurstAttack;
 		h.BurstCount = Ability.BurstAttacksCount;
@@ -530,8 +565,7 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 	{
 		ItemEntityWeapon weapon = Ability.Weapon;
 		MechadendritesType mechadendritesType = ((weapon == null || weapon.Blueprint.IsMelee) ? Ability.Blueprint.UsedMechadendrite : MechadendritesType.Ballistic);
-		ItemEntityWeapon weapon2 = Ability.Weapon;
-		if (((weapon2 != null && !weapon2.Blueprint.IsMelee) || Ability.Blueprint.UseOnMechadendrite) && base.Executor.GetOptional<UnitPartMechadendrites>() != null)
+		if (((Ability.OverrideWeapon == null && !(Ability.Weapon?.Blueprint.IsMelee ?? true)) || Ability.Blueprint.UseOnMechadendrite) && base.Executor.GetOptional<UnitPartMechadendrites>() != null)
 		{
 			UnitPartMechadendrites optional = base.Executor.GetOptional<UnitPartMechadendrites>();
 			if (optional != null && optional.Mechadendrites.ContainsKey(mechadendritesType))
@@ -610,11 +644,24 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 		{
 			m_RotateIsDone = false;
 		}
+		if (!TryLookAtOverriddenPoint())
+		{
+			base.TurnToTarget();
+		}
+		UnitAnimationManager maybeAnimationManager = base.Executor.MaybeAnimationManager;
+		if ((object)maybeAnimationManager != null)
+		{
+			maybeAnimationManager.UseAbilityDirection = base.Executor.DesiredOrientation;
+		}
+	}
+
+	private bool TryLookAtOverriddenPoint()
+	{
 		MechanicEntity mechanicEntity = ExecutionProcess?.Context.BladeDanceTarget ?? m_BladeDanceFirstTarget;
 		if (mechanicEntity != null)
 		{
 			base.Executor.LookAt(mechanicEntity.Position);
-			return;
+			return true;
 		}
 		BlueprintAbilityFXSettings fXSettings = Ability.FXSettings;
 		if (fXSettings != null && fXSettings.ShouldOffsetTargetRelativePosition)
@@ -622,11 +669,9 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 			Vector3 vector = Quaternion.LookRotation((base.ApproachPoint - base.Executor.Position).normalized) * Ability.FXSettings.OffsetTargetPosition;
 			Vector3 point = base.ApproachPoint + vector;
 			base.Executor.LookAt(point);
+			return true;
 		}
-		else
-		{
-			base.TurnToTarget();
-		}
+		return false;
 	}
 
 	protected override void OnStart()
@@ -726,7 +771,7 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 				ForceFinish(ResultType.Success);
 			}
 		}
-		if (!base.IsActed && !Ability.CanTarget(base.Target) && !base.FromCutscene)
+		if (!base.IsActed && base.Executor.GetOptional<UnitPartJump>()?.Active == null && !Ability.CanTarget(base.Target) && !IsForcedCast)
 		{
 			Interrupt();
 		}
@@ -734,132 +779,128 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 
 	protected override ResultType OnAction()
 	{
-		if (SyncRotationAndAttack && !RotateIsDone)
+		using (ContextData<AbilityData.IgnoreAmmo>.RequestIf(IgnoreAmmo))
 		{
-			return ResultType.None;
-		}
-		if (CurrentActionIndex > 0)
-		{
-			if (CurrentActionIndex >= ActionsCount)
+			if (SyncRotationAndAttack && !RotateIsDone)
 			{
-				PFLog.Default.Error($"CurrentActionIndex {CurrentActionIndex} >= ActionsCount {ActionsCount}");
+				return ResultType.None;
+			}
+			if (CurrentActionIndex > 0)
+			{
+				if (CurrentActionIndex >= ActionsCount)
+				{
+					PFLog.Default.Error($"CurrentActionIndex {CurrentActionIndex} >= ActionsCount {ActionsCount}");
+					return ResultType.Fail;
+				}
+				if (ExecutionProcess == null)
+				{
+					PFLog.Default.Error("ExecutionProcess == null");
+					return ResultType.Fail;
+				}
+				ExecutionProcess.Context.NextAction();
+				return (!ExecutionProcess.IsEngageUnit && CurrentActionIndex >= ActionsCount) ? ResultType.Success : ResultType.None;
+			}
+			using (ContextData<AbilityData.IgnoreCooldown>.RequestIf(IgnoreCooldown))
+			{
+				using (ContextData<AbilityData.ForceFreeAction>.RequestIf(base.IsFreeAction))
+				{
+					if (!ForceCastOnBadTarget && !Ability.IsAvailable)
+					{
+						return ResultType.Fail;
+					}
+				}
+			}
+			if (IsTargetingDeadUnit)
+			{
 				return ResultType.Fail;
 			}
-			if (ExecutionProcess == null)
+			if (!ForceCastOnBadTarget)
 			{
-				PFLog.Default.Error("ExecutionProcess == null");
-				return ResultType.Fail;
-			}
-			ExecutionProcess.Context.NextAction();
-			if (!ExecutionProcess.IsEngageUnit && CurrentActionIndex >= ActionsCount)
-			{
-				return ResultType.Success;
-			}
-			return ResultType.None;
-		}
-		using (ContextData<AbilityData.IgnoreCooldown>.RequestIf(IgnoreCooldown))
-		{
-			using (ContextData<AbilityData.ForceFreeAction>.RequestIf(base.IsFreeAction))
-			{
-				if (!ForceCastOnBadTarget && !Ability.IsAvailable)
+				MechanicEntity entity = base.Target.Entity;
+				if (entity != null && !entity.IsInGame)
 				{
 					return ResultType.Fail;
 				}
 			}
-		}
-		if (IsTargetingDeadUnit)
-		{
-			return ResultType.Fail;
-		}
-		if (!ForceCastOnBadTarget)
-		{
-			MechanicEntity entity = base.Target.Entity;
-			if (entity != null && !entity.IsInGame)
+			if (!IsForcedCast && !Ability.CanTarget(base.Target))
 			{
 				return ResultType.Fail;
 			}
-		}
-		if (!base.FromCutscene && !Ability.CanTarget(base.Target))
-		{
-			return ResultType.Fail;
-		}
-		if (!base.FromCutscene)
-		{
-			ItemEntity sourceItem = Ability.SourceItem;
-			if (sourceItem != null && sourceItem.IsSpendCharges && sourceItem.Charges <= 0)
+			if (!base.FromCutscene)
+			{
+				ItemEntity sourceItem = Ability.SourceItem;
+				if (sourceItem != null && sourceItem.IsSpendCharges && sourceItem.Charges <= 0)
+				{
+					return ResultType.Fail;
+				}
+			}
+			bool isBonusUsage = Ability.IsBonusUsage;
+			int num = Ability.CalculateActionPointCost();
+			EventBus.RaiseEvent((IMechanicEntity)base.Executor, (Action<IUnitCommandWillActHandler>)delegate(IUnitCommandWillActHandler h)
+			{
+				h.HandleUnitCommandWillAct(this);
+			}, isCheckRuntime: true);
+			Vector3 casterPosition = Ability.OverrideCastPosition ?? Ability.Caster.Position;
+			RulePerformAbility rulePerformAbility = new RulePerformAbility(Ability, base.Target, casterPosition);
+			rulePerformAbility.IsCutscene = IsForcedCast;
+			rulePerformAbility.Context.DisableLog = DisableLog;
+			rulePerformAbility.Context.HitPolicy = HitPolicy;
+			rulePerformAbility.Context.DamagePolicy = DamagePolicy;
+			rulePerformAbility.Context.KillTarget = KillTarget;
+			rulePerformAbility.Context.AllTargets = base.Params.AllTargets;
+			rulePerformAbility.Context.DoNotClearMovementPoints = base.Params.DoNotClearMovementPoints;
+			rulePerformAbility.Context.IgnoreAmmo = IgnoreAmmo;
+			rulePerformAbility.Context.BladeDanceTarget = m_BladeDanceFirstTarget;
+			rulePerformAbility.DisableGameLog = DisableLog;
+			rulePerformAbility.IgnoreCooldown = IgnoreCooldown;
+			rulePerformAbility.ForceFreeAction = base.IsFreeAction;
+			RulePerformAbility rulePerformAbility2 = rulePerformAbility;
+			rulePerformAbility2.Context.SetSourceAbility(base.Params.OriginatedFrom);
+			Rulebook.Trigger(rulePerformAbility2);
+			ExecutionProcess = rulePerformAbility2.Result;
+			if (ExecutionProcess == null)
 			{
 				return ResultType.Fail;
 			}
-		}
-		bool isBonusUsage = Ability.IsBonusUsage;
-		int num = Ability.CalculateActionPointCost();
-		Vector3 casterPosition = Ability.OverrideCastPosition ?? Ability.Caster.Position;
-		RulePerformAbility rulePerformAbility = new RulePerformAbility(Ability, base.Target, casterPosition);
-		rulePerformAbility.IsCutscene = base.FromCutscene;
-		rulePerformAbility.Context.DisableLog = DisableLog;
-		rulePerformAbility.Context.HitPolicy = HitPolicy;
-		rulePerformAbility.Context.DamagePolicy = DamagePolicy;
-		rulePerformAbility.Context.KillTarget = KillTarget;
-		rulePerformAbility.Context.AllTargets = base.Params.AllTargets;
-		rulePerformAbility.Context.DoNotClearMovementPoints = base.Params.DoNotClearMovementPoints;
-		rulePerformAbility.Context.BladeDanceTarget = m_BladeDanceFirstTarget;
-		rulePerformAbility.DisableGameLog = DisableLog;
-		rulePerformAbility.IgnoreCooldown = IgnoreCooldown;
-		rulePerformAbility.ForceFreeAction = base.IsFreeAction;
-		RulePerformAbility rulePerformAbility2 = rulePerformAbility;
-		rulePerformAbility2.Context.SetSourceAbility(base.Params.OriginatedFrom);
-		Rulebook.Trigger(rulePerformAbility2);
-		ExecutionProcess = rulePerformAbility2.Result;
-		if (ExecutionProcess == null)
-		{
-			return ResultType.Fail;
-		}
-		if (IsInstantDeliver)
-		{
-			ExecutionProcess.InstantDeliver();
-		}
-		if (!base.FromCutscene)
-		{
-			Ability.RollAndTrySpend();
-		}
-		if (!rulePerformAbility2.Success)
-		{
-			return ResultType.Fail;
-		}
-		if (m_HandFxObjects != null)
-		{
-			foreach (GameObject handFxObject in m_HandFxObjects)
+			if (!base.FromCutscene)
 			{
-				FxHelper.Destroy(handFxObject);
+				Ability.RollAndTrySpend();
 			}
-			m_HandFxObjects = null;
-		}
-		if (m_GroundFxObjects != null)
-		{
-			foreach (GameObject groundFxObject in m_GroundFxObjects)
+			if (!rulePerformAbility2.Success)
 			{
-				FxHelper.Destroy(groundFxObject);
+				return ResultType.Fail;
 			}
-			m_GroundFxObjects = null;
-		}
-		if (!base.IsFreeAction && num > 0)
-		{
-			base.Executor.CombatState.SpendActionPoints(num);
-			EventBus.RaiseEvent(delegate(IUnitActionPointsHandler h)
+			if (m_HandFxObjects != null)
 			{
-				h.HandleActionPointsSpent(base.Executor);
-			});
+				foreach (GameObject handFxObject in m_HandFxObjects)
+				{
+					FxHelper.Destroy(handFxObject);
+				}
+				m_HandFxObjects = null;
+			}
+			if (m_GroundFxObjects != null)
+			{
+				foreach (GameObject groundFxObject in m_GroundFxObjects)
+				{
+					FxHelper.Destroy(groundFxObject);
+				}
+				m_GroundFxObjects = null;
+			}
+			if (!base.IsFreeAction && num > 0)
+			{
+				base.Executor.CombatState.SpendActionPoints(num);
+				EventBus.RaiseEvent(delegate(IUnitActionPointsHandler h)
+				{
+					h.HandleActionPointsSpent(base.Executor);
+				});
+			}
+			if (!base.FromCutscene && !IgnoreCooldown && !isBonusUsage)
+			{
+				base.Executor.GetAbilityCooldownsOptional()?.StartCooldown(Ability);
+			}
+			ExecutionProcess.Context.NextAction();
+			return (!ExecutionProcess.IsEngageUnit && CurrentActionIndex >= ActionsCount) ? ResultType.Success : ResultType.None;
 		}
-		if (!base.FromCutscene && !IgnoreCooldown && !isBonusUsage)
-		{
-			base.Executor.GetAbilityCooldownsOptional()?.StartCooldown(Ability);
-		}
-		ExecutionProcess.Context.NextAction();
-		if (!ExecutionProcess.IsEngageUnit && CurrentActionIndex >= ActionsCount)
-		{
-			return ResultType.Success;
-		}
-		return ResultType.None;
 	}
 
 	protected override void OnEnded()
@@ -873,6 +914,7 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 		if (base.Executor?.View != null)
 		{
 			base.Executor.View.HideOffWeapon(hide: false);
+			base.Executor.View.HandsEquipment?.UpdateVisibility(base.Executor.View.IsVisible);
 		}
 		if ((m_Special != UnitAnimationActionCastSpell.SpecialBehaviourType.NoCast || base.Result != ResultType.Success) && m_HandFxObjects != null)
 		{

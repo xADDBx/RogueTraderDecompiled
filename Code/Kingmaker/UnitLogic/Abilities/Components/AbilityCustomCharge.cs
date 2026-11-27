@@ -59,7 +59,7 @@ public class AbilityCustomCharge : AbilityCustomLogic, IAbilityTargetRestriction
 		}
 		caster.View.StopMoving();
 		caster.View.MovementAgent.IsCharging = true;
-		using PathDisposable<WarhammerPathPlayer> pd = PathfindingService.Instance.FindPathTB_Delayed(caster.View.MovementAgent, target.Position, limitRangeByActionPoints: false, 1, this);
+		using PathDisposable<WarhammerPathPlayer> pd = TurnBasedPathfindingService.Instance.FindPathTB_Delayed(caster.View.MovementAgent, target.Position, limitRangeByActionPoints: false, 1, this);
 		WarhammerPathPlayer path = pd.Path;
 		while (!path.IsDoneAndPostProcessed())
 		{

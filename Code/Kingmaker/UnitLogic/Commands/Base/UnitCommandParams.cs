@@ -207,7 +207,15 @@ public abstract class UnitCommandParams
 	protected virtual bool DefaultSlowMotionRequired => false;
 
 	[MemoryPackIgnore]
+	public virtual SlowMotionRelease SlowMotionRelease => SlowMotionRelease.OnAct;
+
+	[MemoryPackIgnore]
 	public virtual bool IsDirectionCorrect => true;
+
+	internal void SetTarget([CanBeNull] TargetWrapper target)
+	{
+		Target = target;
+	}
 
 	[MemoryPackConstructor]
 	protected UnitCommandParams()

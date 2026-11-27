@@ -9,5 +9,6 @@ public enum RollType
 	Parry = 2,
 	Attack = 4,
 	Skill = 8,
-	Attribute = 0x10
+	Attribute = 0x10,
+	Save = 0x20
 }

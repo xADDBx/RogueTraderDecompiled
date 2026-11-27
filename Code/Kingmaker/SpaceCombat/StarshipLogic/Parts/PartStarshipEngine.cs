@@ -85,7 +85,10 @@ public class PartStarshipEngine : StarshipPart, IInGameHandler<EntitySubscriber>
 			if (!((double)Mathf.Abs(healthPercent - m_HealthPercent) < 0.01))
 			{
 				m_HealthPercent = healthPercent;
-				settings?.SetParamStarshipHealth(engineSoundId.Value, healthPercent);
+				if (engineSoundId.HasValue)
+				{
+					settings?.SetParamStarshipHealth(engineSoundId.Value, healthPercent);
+				}
 			}
 		}
 	}
@@ -100,18 +103,22 @@ public class PartStarshipEngine : StarshipPart, IInGameHandler<EntitySubscriber>
 	public void StopEngineSound()
 	{
 		EngineSound?.Stop();
+		EngineSound = null;
 	}
 
 	public void UpdateEngineSound(bool isMoving)
 	{
-		if (EngineSound == null)
+		if (base.Owner.IsInGame && !(base.Owner.View == null))
 		{
-			EngineSound = new EngineSoundHandler(base.Owner);
-			EngineSound.Play();
+			if (EngineSound == null)
+			{
+				EngineSound = new EngineSoundHandler(base.Owner);
+				EngineSound.Play();
+			}
+			EngineSound.SetParamMovementStatus(isMoving);
+			EngineSound.SetParamEngineStatus(base.Owner.Navigation.SpeedMode != PartStarshipNavigation.SpeedModeType.FullStop);
+			UpdateStarshipHealthSoundParam();
 		}
-		EngineSound.SetParamMovementStatus(isMoving);
-		EngineSound.SetParamEngineStatus(base.Owner.Navigation.SpeedMode != PartStarshipNavigation.SpeedModeType.FullStop);
-		UpdateStarshipHealthSoundParam();
 	}
 
 	private void UpdateStarshipHealthSoundParam()

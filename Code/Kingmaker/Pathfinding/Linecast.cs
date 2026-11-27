@@ -38,6 +38,25 @@ public static class Linecast
 		}
 	}
 
+	[StructLayout(LayoutKind.Sequential, Size = 1)]
+	public readonly struct HasConnectionOrDiagonalWalkableTransition : ICanTransitionBetweenCells
+	{
+		public static HasConnectionOrDiagonalWalkableTransition Instance;
+
+		public bool CanTransitionBetweenCells(CustomGridNodeBase nodeFrom, CustomGridNodeBase nodeTo, Vector3 transitionPosition, float distanceFactor)
+		{
+			if (!nodeFrom.ContainsConnection(nodeTo))
+			{
+				if (nodeTo.Walkable)
+				{
+					return PathExtras.IsDiagonal(nodeFrom, nodeTo);
+				}
+				return false;
+			}
+			return true;
+		}
+	}
+
 	public readonly struct Ray2NodeOffsets : IEnumerable<Vector2Int>, IEnumerable
 	{
 		public struct Enumerator : IEnumerator<Vector2Int>, IEnumerator, IDisposable

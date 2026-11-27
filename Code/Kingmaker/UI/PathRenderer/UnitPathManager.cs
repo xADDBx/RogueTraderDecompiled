@@ -342,7 +342,8 @@ public class UnitPathManager : MonoBehaviour, ITurnBasedModeHandler, ISubscriber
 
 	private void UpdateCurrentNode()
 	{
-		CurrentNode = (CustomGridNode)PointerWorldCorrectedPosition.GetNearestNodeXZ();
+		Vector3 pointerWorldCorrectedPosition = PointerWorldCorrectedPosition;
+		CurrentNode = (CustomGridNode)pointerWorldCorrectedPosition.GetNearestNodeXZ(SelectedUnit);
 	}
 
 	private async Task OnUpdateAsync(CancellationToken token)
@@ -517,7 +518,7 @@ public class UnitPathManager : MonoBehaviour, ITurnBasedModeHandler, ISubscriber
 				return;
 			}
 			BaseUnitEntity unit = SelectedUnit;
-			if (unit == null || unit.CombatState.ActionPointsBlue == 0f)
+			if (unit == null || (unit.CombatState.ActionPointsBlue == 0f && !Game.Instance.UnitMovableAreaController.HasMovableReachableCells(unit)))
 			{
 				Game.Instance.CursorController.SetMoveCursor(state: false, forbidden: true);
 				ClearActivePath();
@@ -550,36 +551,54 @@ public class UnitPathManager : MonoBehaviour, ITurnBasedModeHandler, ISubscriber
 					if (!Game.Instance.TurnController.IsPlayerTurn || Game.Instance.CursorController.SelectedAbility != null)
 					{
 						ClearActivePath();
+						return;
 					}
-					else
+					CustomGridNodeBase nearestNodeXZUnwalkable = position.Value.GetNearestNodeXZUnwalkable();
+					if (!WarhammerBlockManager.Instance.CanUnitStandOnNode(unit, nearestNodeXZUnwalkable) || !unit.IsMyNetRole())
 					{
-						if (!WarhammerBlockManager.Instance.CanUnitStandOnNode(unit, position.Value.GetNearestNodeXZUnwalkable()) || !unit.IsMyNetRole())
-						{
-							return;
-						}
-						Vector3 unitSizeOffset = m_SizeOffset;
-						UnitMovementAgentBase unitMovementAgent = unit.View.MovementAgent;
-						using PathDisposable<WarhammerPathPlayer> pathDisposable = await PathfindingService.Instance.FindPathTB_Task(unitMovementAgent, position.Value, -1, this);
-						token.ThrowIfCancellationRequested();
-						WarhammerPathPlayer warhammerPathPlayer = pathDisposable?.Path;
-						List<GraphNode> list = ((warhammerPathPlayer != null && !warhammerPathPlayer.error) ? warhammerPathPlayer.path : null);
-						if (list == null || list.Count < 2)
-						{
-							ClearActivePath();
-							return;
-						}
-						float cost = warhammerPathPlayer.CalculatedPath[^1].Length;
-						m_TooFarForUnit = cost > unit.CombatState.ActionPointsBlue;
-						SetupActivePath(list, m_TooFarForUnit, unitSizeOffset, unitMovementAgent);
-						UpdateMoveMarker();
-						EventBus.RaiseEvent((IMechanicEntity)unit, (Action<IUnitPathManagerHandler>)delegate(IUnitPathManagerHandler h)
-						{
-							h.HandleCurrentNodeChanged(cost);
-						}, isCheckRuntime: true);
+						return;
 					}
+					Vector3 unitSizeOffset = m_SizeOffset;
+					UnitMovementAgentBase movementAgent = unit.View.MovementAgent;
+					Dictionary<GraphNode, WarhammerPathPlayerCell> currentUnitMovableArea = Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea;
+					if (nearestNodeXZUnwalkable != null && currentUnitMovableArea != null && currentUnitMovableArea.TryGetValue(nearestNodeXZUnwalkable, out var value))
+					{
+						using (PathDisposable<ForcedPath> pathDisposable = PathDisposable<ForcedPath>.Get(WarhammerPathHelper.ConstructPathTo(nearestNodeXZUnwalkable, currentUnitMovableArea), this))
+						{
+							SetupPath(pathDisposable.Path.path, value.Length, unit, unitSizeOffset);
+							return;
+						}
+					}
+					using PathDisposable<WarhammerPathPlayer> pathDisposable2 = await TurnBasedPathfindingService.Instance.FindPathTB_Task(movementAgent, position.Value, -1, this);
+					token.ThrowIfCancellationRequested();
+					WarhammerPathPlayer warhammerPathPlayer = pathDisposable2?.Path;
+					List<GraphNode> pathNodes = null;
+					float cost = 0f;
+					if (warhammerPathPlayer != null && !warhammerPathPlayer.error)
+					{
+						pathNodes = warhammerPathPlayer.path;
+						cost = warhammerPathPlayer.CalculatedPath[^1].Length;
+					}
+					SetupPath(pathNodes, cost, unit, unitSizeOffset);
 				}
 			}
 		}
+	}
+
+	private void SetupPath(List<GraphNode> pathNodes, float cost, BaseUnitEntity unit, Vector3 unitSizeOffset)
+	{
+		if (pathNodes == null || pathNodes.Count < 2)
+		{
+			ClearActivePath();
+			return;
+		}
+		m_TooFarForUnit = cost > unit.CombatState.ActionPointsBlue;
+		SetupActivePath(pathNodes, m_TooFarForUnit, unitSizeOffset, unit.View.MovementAgent);
+		UpdateMoveMarker();
+		EventBus.RaiseEvent((IMechanicEntity)unit, (Action<IUnitPathManagerHandler>)delegate(IUnitPathManagerHandler h)
+		{
+			h.HandleCurrentNodeChanged(cost);
+		}, isCheckRuntime: true);
 	}
 
 	public void AddPath(BaseUnitEntity unit, Path path, float apPerCell, float actionPointsBlue, bool oddDiagonal, float[] apCostPerEveryCell = null)

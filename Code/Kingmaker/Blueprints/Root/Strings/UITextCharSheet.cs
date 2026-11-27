@@ -173,6 +173,8 @@ public class UITextCharSheet
 
 	public LocalizedString EmptySoulMarkShiftsDesc;
 
+	public LocalizedString Insanity;
+
 	[Header("Progression")]
 	public LocalizedString CareerPathHeader;
 

@@ -90,9 +90,9 @@ public class ServiceWindowsVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 	{
 		get
 		{
-			if (!(Game.Instance.CurrentMode == GameModeType.SpaceCombat) && !(Game.Instance.CurrentMode == GameModeType.StarSystem))
+			if (!(Game.Instance.CurrentMode == GameModeType.SpaceCombat) && !(Game.Instance.CurrentMode == GameModeType.StarSystem) && !(Game.Instance.CurrentMode == GameModeType.GlobalMap))
 			{
-				return Game.Instance.CurrentMode == GameModeType.GlobalMap;
+				return Game.Instance.CurrentMode == GameModeType.ProcessionalMap;
 			}
 			return true;
 		}
@@ -221,7 +221,10 @@ public class ServiceWindowsVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 
 	public void HandleOpenCharacterInfo()
 	{
-		m_CharInfoPageType = CharInfoPageType.Summary;
+		if (CurrentWindow != ServiceWindowsType.CharacterInfo)
+		{
+			m_CharInfoPageType = CharInfoPageType.Summary;
+		}
 		HandleOpenWindow(ServiceWindowsType.CharacterInfo);
 	}
 
@@ -301,7 +304,7 @@ public class ServiceWindowsVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 			h.HandleCloseFormation();
 		});
 		bool flag = type == ServiceWindowsType.Inventory || type == ServiceWindowsType.CargoManagement || type == ServiceWindowsType.CharacterInfo || type == ServiceWindowsType.ShipCustomization || type == ServiceWindowsType.Augmentations;
-		if (((bool)Game.Instance.Player.ServiceWindowsBlocked && flag) || (type == ServiceWindowsType.Augmentations && !StoreManager.CheckIfDlcPurchasedAndInstalled(DlcNameEnum.DLC3TheInfiniteMuseion)) || ((bool)Game.Instance.Player.InventoryWindowBlocked && type == ServiceWindowsType.Inventory) || ((bool)Game.Instance.Player.CharacterInfoWindowBlocked && type == ServiceWindowsType.CharacterInfo) || ((bool)Game.Instance.Player.AugmentationsWindowBlocked && type == ServiceWindowsType.Augmentations) || ServiceWindowNowIsOpening || RootUIContext.Instance.IsVendorShow)
+		if (((bool)Game.Instance.Player.ServiceWindowsBlocked && flag) || (type == ServiceWindowsType.Augmentations && !StoreManager.CheckIfDlcPurchasedAndInstalled(DlcNameEnum.DLC3TheInfiniteMuseion)) || ((bool)Game.Instance.Player.InventoryWindowBlocked && type == ServiceWindowsType.Inventory) || ((bool)Game.Instance.Player.CharacterInfoWindowBlocked && type == ServiceWindowsType.CharacterInfo) || ((bool)Game.Instance.Player.AugmentationsWindowBlocked && type == ServiceWindowsType.Augmentations) || (type == ServiceWindowsType.ColonyManagement && Game.Instance.IsModeActive(GameModeType.ProcessionalMap)) || ServiceWindowNowIsOpening || RootUIContext.Instance.IsVendorShow)
 		{
 			return;
 		}
@@ -347,7 +350,7 @@ public class ServiceWindowsVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 
 	private void HandleOpenWindowDelayed(ServiceWindowsType type, Action onClosed = null)
 	{
-		if (RootUIContext.Instance.IsExplorationWindow && type != ServiceWindowsType.Encyclopedia)
+		if ((RootUIContext.Instance.IsExplorationWindow || RootUIContext.Instance.IsProcessionalMapScanShown) && type != ServiceWindowsType.Encyclopedia)
 		{
 			ServiceWindowNowIsOpening = false;
 			return;
@@ -611,7 +614,7 @@ public class ServiceWindowsVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.GameOver || gameMode == GameModeType.CutsceneGlobalMap)
+		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.GameOver || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap)
 		{
 			HandleCloseAll();
 		}

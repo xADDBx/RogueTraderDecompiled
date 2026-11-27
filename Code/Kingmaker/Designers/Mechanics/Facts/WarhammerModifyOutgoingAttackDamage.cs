@@ -140,7 +140,7 @@ public class WarhammerModifyOutgoingAttackDamage : UnitFactComponentDelegate, II
 		{
 			return;
 		}
-		bool flag = evt.SourceAbility?.Weapon != null && evt.SourceAbility.Weapon.Blueprint.IsMelee;
+		bool flag = evt.SourceAbility?.IsMelee ?? false;
 		if ((!ActionsOnlyOnMelee || flag) && (!ActionsOnlyOnFirstAttack || !componentData.AttackedThisTurn))
 		{
 			using (base.Context.GetDataScope(evt.ConcreteTarget.ToITargetWrapper()))

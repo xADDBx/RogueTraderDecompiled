@@ -97,12 +97,12 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 	{
 		m_HitChanceBlock.alpha = 0f;
 		m_AbilityBlock.alpha = 0f;
-		AddDisposable(base.ViewModel.IsVisibleTrigger.CombineLatest(base.ViewModel.HasHit, base.ViewModel.UnitState.HoverSelfTargetAbility, base.ViewModel.MinDamage, base.ViewModel.MaxDamage, (bool isVisible, bool hasHit, bool hoverSelf, int minDamage, int maxDamage) => new { isVisible, hasHit, hoverSelf, minDamage, maxDamage }).ObserveLastValueOnLateUpdate().Subscribe(value =>
+		AddDisposable(base.ViewModel.IsVisibleTrigger.CombineLatest(base.ViewModel.HasHit, base.ViewModel.UnitState.HoverSelfTargetAbility, base.ViewModel.MinDamage, base.ViewModel.MaxDamage, base.ViewModel.DamageHidden, (bool isVisible, bool hasHit, bool hoverSelf, int minDamage, int maxDamage, bool damageHidden) => new { isVisible, hasHit, hoverSelf, minDamage, maxDamage, damageHidden }).ObserveLastValueOnLateUpdate().Subscribe(value =>
 		{
-			bool flag2 = UnitPredictionManager.Instance?.IsUnitRicochetTarget(base.ViewModel.UnitState.Unit.MechanicEntity) ?? false;
+			bool flag2 = UnitPredictionManager.Instance?.IsUnitIndirectPreviewTarget(base.ViewModel.UnitState.Unit.MechanicEntity) ?? false;
 			bool flag3 = (value.isVisible && (value.hasHit || flag2)) || value.hoverSelf;
 			m_FadeAnimator.PlayAnimation(flag3);
-			m_DamageObject.alpha = ((flag3 && (value.minDamage > 0 || value.maxDamage > 0)) ? 1 : 0);
+			m_DamageObject.alpha = ((flag3 && (value.minDamage > 0 || value.maxDamage > 0 || value.damageHidden)) ? 1 : 0);
 			UpdateIconAndGlitchVisual(flag3);
 		}));
 		if ((bool)m_DamageLine)
@@ -115,7 +115,7 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 		AddDisposable(base.ViewModel.HitChance.Subscribe(delegate(float value)
 		{
 			UnitPredictionManager instance = UnitPredictionManager.Instance;
-			if ((object)instance != null && instance.IsUnitRicochetTarget(base.ViewModel.UnitState.Unit.MechanicEntity))
+			if ((object)instance != null && instance.IsUnitIndirectPreviewTarget(base.ViewModel.UnitState.Unit.MechanicEntity))
 			{
 				m_HitChance.text = "???";
 			}
@@ -124,9 +124,9 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 				m_HitChance.text = Mathf.Round(value).ToString();
 			}
 		}));
-		AddDisposable(base.ViewModel.HitChance.CombineLatest(base.ViewModel.InitialHitChance, base.ViewModel.DodgeChance, base.ViewModel.ParryChance, base.ViewModel.CoverChance, base.ViewModel.BlockChance, (float hitChance, float initHitChance, float dodge, float parry, float cover, float block) => new { hitChance, initHitChance, dodge, parry, cover, block }).ObserveLastValueOnLateUpdate().Subscribe(value =>
+		AddDisposable(base.ViewModel.HitChance.CombineLatest(base.ViewModel.InitialHitChance, base.ViewModel.DodgeChance, base.ViewModel.ParryChance, base.ViewModel.CoverChance, base.ViewModel.BlockChance, base.ViewModel.ProjectileRedirectionChance, (float hitChance, float initHitChance, float dodge, float parry, float cover, float block, float projectileRedirection) => new { hitChance, initHitChance, dodge, parry, cover, block, projectileRedirection }).ObserveLastValueOnLateUpdate().Subscribe(value =>
 		{
-			m_HitChanceHint.Value = GetHitChanceHint(value.hitChance, value.initHitChance, value.dodge, value.parry, value.cover, value.block);
+			m_HitChanceHint.Value = GetHitChanceHint(value.hitChance, value.initHitChance, value.dodge, value.parry, value.cover, value.block, value.projectileRedirection);
 		}));
 		AddDisposable(m_HitChance.SetHint(m_HitChanceHint));
 		AddDisposable(m_Ability.SetHint(m_HitChanceHint));
@@ -159,17 +159,26 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 			}));
 			AddDisposable(m_BurstImage.SetHint(m_BurstCountHint, null, m_BurstIndex.color));
 		}
-		if (m_Damage != null)
+		if (!(m_Damage != null))
 		{
-			AddDisposable(base.ViewModel.MinDamage.CombineLatest(base.ViewModel.MaxDamage, (int min, int max) => new { min, max }).ObserveLastValueOnLateUpdate().Subscribe(value =>
+			return;
+		}
+		AddDisposable(base.ViewModel.MinDamage.CombineLatest(base.ViewModel.MaxDamage, base.ViewModel.DamageHidden, (int min, int max, bool hidden) => new { min, max, hidden }).ObserveLastValueOnLateUpdate().Subscribe(value =>
+		{
+			if (value.hidden)
+			{
+				m_Damage.text = "???";
+				m_DamageHint.Value = "??? " + UIStrings.Instance.Tooltips.Damage.Text;
+			}
+			else
 			{
 				StringBuilder stringBuilder = new StringBuilder($"{value.min}–{value.max}");
 				m_Damage.text = stringBuilder.ToString();
 				stringBuilder.Append(base.ViewModel.CanDie ? (" " + UIStrings.Instance.Tooltips.Damage.Text + "\n" + UIStrings.Instance.Tooltips.PossibleToKill.Text) : (" " + UIStrings.Instance.Tooltips.Damage.Text));
 				m_DamageHint.Value = stringBuilder.ToString();
-			}));
-			AddDisposable(m_Damage.SetHint(m_DamageHint, null, m_Damage.color));
-		}
+			}
+		}));
+		AddDisposable(m_Damage.SetHint(m_DamageHint, null, m_Damage.color));
 	}
 
 	private void UpdateIconAndGlitchVisual(bool state)
@@ -201,7 +210,7 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 		}
 	}
 
-	private string GetHitChanceHint(float hitChance, float initHitChance, float dodge, float parry, float cover, float block)
+	private string GetHitChanceHint(float hitChance, float initHitChance, float dodge, float parry, float cover, float block, float projectileRedirection)
 	{
 		m_StringBuilder.Clear();
 		UITooltips tooltips = UIStrings.Instance.Tooltips;
@@ -225,6 +234,10 @@ public class OvertipHitChanceBlockView : ViewBase<OvertipHitChanceBlockVM>
 		if (block > 0f)
 		{
 			m_StringBuilder.AppendLine("<color=#" + text2 + ">" + UIUtilityTexts.GetPercentString(block) + " " + tooltips.BlockAvoidance.Text + "</color>");
+		}
+		if (projectileRedirection > 0f)
+		{
+			m_StringBuilder.AppendLine("<color=#" + text2 + ">" + UIUtilityTexts.GetPercentString(projectileRedirection) + " " + tooltips.RedirectionAvoidance.Text + "</color>");
 		}
 		return m_StringBuilder.ToString();
 	}

@@ -37,6 +37,8 @@ public class SpawnerInteractionPart : ViewBasedPart, IUnitInitializer, IHashable
 
 		public bool MainPlayerPreferred => true;
 
+		public bool ShowHighlight => Source.ShowHighlight;
+
 		public virtual bool IsAvailable(BaseUnitEntity initiator, AbstractUnitEntity target)
 		{
 			PartUnitState stateOptional = target.GetStateOptional();

@@ -28,7 +28,7 @@ public class EtudeBracketForbidColonization : EtudeBracketTrigger, IHashable
 		});
 	}
 
-	[Cheat(Name = "change_colonization_access")]
+	[Cheat(Name = "change_colonization_access", Description = "Toggles whether colonization is forbidden.", Category = "Colonization")]
 	public static void ChangeForbidColonization()
 	{
 		if ((bool)Game.Instance.Player.ColoniesState.ForbidColonization)

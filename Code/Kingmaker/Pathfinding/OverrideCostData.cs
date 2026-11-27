@@ -21,7 +21,7 @@ public class OverrideCostData
 			{
 				return areaEffectEntity.CoveredNodes;
 			}
-			return default(NodeList);
+			return NodeList.Empty;
 		}
 	}
 

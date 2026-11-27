@@ -373,6 +373,8 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 
 	public DataTransporter DataTransporter { get; private set; }
 
+	internal SaveTransferCoordinator SaveTransfer { get; private set; }
+
 	public CharGenPortraitSyncer PortraitSyncer { get; private set; }
 
 	public ReadonlyList<PlayerInfo> ActivePlayers => m_ActivePlayers;
@@ -429,7 +431,9 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		}
 	}
 
-	[Cheat(Name = "net_max_players", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	internal bool IsSaveTransferAckPumpHealthy => m_BackgroundPing.IsSaveTransferAckPumpHealthy;
+
+	[Cheat(Name = "net_max_players", Description = "Sets the room's max player count (clamped 1-6, default 6).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Multiplayer")]
 	public static void MaxPlayersCheat(int value = 6)
 	{
 		MaxPlayers = Mathf.Clamp(value, 1, 6);
@@ -469,6 +473,7 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		m_ConnectionCallbacksAsync = new ConnectionCallbacksAsync(m_LoadBalancingClient);
 		m_MatchmakingCallbacksAsync = new MatchmakingCallbacksAsync(m_LoadBalancingClient);
 		DataTransporter = new DataTransporter(this, CustomPortraitsManager.Instance);
+		SaveTransfer = new SaveTransferCoordinator(this, DataTransporter);
 		PortraitSyncer = new CharGenPortraitSyncer(this, CustomPortraitsManager.Instance);
 		m_PlayerLeavingController = new PlayerLeavingController(this);
 	}
@@ -493,6 +498,7 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 
 	public void Update()
 	{
+		SaveTransfer.Update();
 		if (m_LoadBalancingClient.State != 0)
 		{
 			m_StatsLogger.Update();
@@ -521,12 +527,18 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		}
 	}
 
+	internal IDisposable StartSaveTransferAckPump(bool forceEnabled = false)
+	{
+		return m_BackgroundPing.StartSaveTransferAckPump(forceEnabled);
+	}
+
 	private void OnDestroy()
 	{
 		if (!(s_Instance != this))
 		{
 			m_ConnectionCallbacksAsync.Dispose();
 			m_MatchmakingCallbacksAsync.Dispose();
+			SaveTransfer.Dispose();
 			m_BackgroundPing.Dispose();
 			m_LoadBalancingClient.Disconnect();
 			m_LoadBalancingClient.RemoveCallbackTarget(this);
@@ -574,6 +586,7 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		m_LoadBalancingClient.NickName = PlatformServices.Platform.User.NickName;
 		m_LoadBalancingClient.LocalPlayer.SetProperty("s", StoreManager.Store);
 		DataTransporter.OnJoinedLobby(m_LoadBalancingClient.CurrentRoom.Players);
+		SaveTransfer.OnJoinedLobby();
 		DLC.OnJoinedLobby();
 		Mods.OnJoinedLobby();
 		Save.OnSelectedSaveUpdated();
@@ -642,6 +655,7 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		Mods.OnPlayerLeftRoom(otherPlayer);
 		PortraitSyncer.OnPlayerLeftRoom(photonActorNumber);
 		DataTransporter.OnPlayerLeftRoom(photonActorNumber);
+		SaveTransfer.OnPlayerLeftRoom(photonActorNumber);
 		StopPlayingIfLastPlayer();
 		CheckRoomOwnerChanged(otherPlayer);
 		EventBus.RaiseEvent(delegate(INetLobbyPlayersHandler h)
@@ -930,6 +944,7 @@ public class PhotonManager : MonoBehaviour, IMatchmakingCallbacks, IConnectionCa
 		if (shouldLeaveLobby)
 		{
 			DataTransporter.OnLeave();
+			SaveTransfer.OnLeave();
 			Invite.StopAnnounceGame();
 			PlatformServices.Platform.Session.LeaveSession();
 		}

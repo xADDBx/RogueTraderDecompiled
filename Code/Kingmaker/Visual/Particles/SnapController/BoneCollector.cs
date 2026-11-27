@@ -115,7 +115,7 @@ internal readonly struct BoneCollector
 
 	private void CollectBone([CanBeNull] FxBone bone, FxBoneFlags boneFlagsFilterMask, FxBoneFlags boneFlagsFilter, ICollection<FxBone> results, ref Result collectionResult)
 	{
-		if (bone == null || (bone.Flags & boneFlagsFilterMask) != boneFlagsFilter)
+		if (bone == null || !bone.Transform || (bone.Flags & boneFlagsFilterMask) != boneFlagsFilter)
 		{
 			return;
 		}

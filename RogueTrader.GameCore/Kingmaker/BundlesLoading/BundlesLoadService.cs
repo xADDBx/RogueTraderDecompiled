@@ -39,6 +39,8 @@ public class BundlesLoadService : IService
 
 	private readonly IResourceReplacementProvider m_ResourceReplacementProvider;
 
+	private readonly Dictionary<string, Task<AssetBundle>> m_LoadingBundles = new Dictionary<string, Task<AssetBundle>>();
+
 	private readonly Dictionary<string, BundleData> m_Bundles = new Dictionary<string, BundleData>();
 
 	private LocationList m_LocationList;
@@ -129,25 +131,69 @@ public class BundlesLoadService : IService
 
 	public async Task<AssetBundle> RequestBundleAsync(string bundleName)
 	{
-		if (m_Bundles.TryGetValue(bundleName, out var data) && (bool)data.Bundle)
+		if (m_Bundles.TryGetValue(bundleName, out var value) && (bool)value.Bundle)
 		{
-			PFLog.Bundles.Log("Requested: {0}, already loaded ({1}) ", bundleName, data.RequestCount);
+			PFLog.Bundles.Log("Requested: {0}, already loaded ({1}) ", bundleName, value.RequestCount);
+			value.RequestCount++;
+			return value.Bundle;
+		}
+		Task<AssetBundle> loadTask;
+		if (m_LoadingBundles.TryGetValue(bundleName, out var value2))
+		{
+			PFLog.Bundles.Log("Bundle {0} is already being loaded, waiting for it", bundleName);
+			loadTask = value2;
+		}
+		else
+		{
+			loadTask = StartAsyncBundleLoad(bundleName);
+		}
+		m_Bundles.TryGetValue(bundleName, out var data);
+		if (data != null)
+		{
 			data.RequestCount++;
-			return data.Bundle;
 		}
-		Dictionary<string, BundleData> bundles = m_Bundles;
-		BundleData value;
-		data = (value = new BundleData());
-		bundles[bundleName] = value;
-		PFLog.Bundles.Log("Requested: {0}, loading", bundleName);
-		AssetBundleCreateRequest request = OwlcatModificationsManager.Instance.TryLoadBundleAsync(bundleName) ?? AssetBundle.LoadFromFileAsync(BundlesPath(bundleName));
-		BundleData bundleData = data;
-		bundleData.Bundle = await WaitForBundleLoadOp(request);
-		if ((bool)data.Bundle)
+		AssetBundle bundle = null;
+		try
 		{
-			PFLog.Bundles.Log("Loaded bundle size: {0:### ### ###.00} kb", (float)Profiler.GetRuntimeMemorySizeLong(data.Bundle) / 1024f);
+			bundle = await loadTask;
+			return bundle;
 		}
-		data.RequestCount++;
+		finally
+		{
+			if (data != null && !bundle)
+			{
+				data.RequestCount--;
+			}
+			if (m_LoadingBundles.TryGetValue(bundleName, out var value3) && value3 == loadTask)
+			{
+				m_LoadingBundles.Remove(bundleName);
+			}
+		}
+	}
+
+	private Task<AssetBundle> StartAsyncBundleLoad(string bundleName)
+	{
+		BundleData bundleData2 = (m_Bundles[bundleName] = new BundleData());
+		BundleData data = bundleData2;
+		Task<AssetBundle> task = LoadBundleAsync(bundleName, data);
+		m_LoadingBundles[bundleName] = task;
+		return task;
+	}
+
+	private async Task<AssetBundle> LoadBundleAsync(string bundleName, BundleData data)
+	{
+		PFLog.Bundles.Log("Requested: {0}, loading", bundleName);
+		data.Bundle = await WaitForBundleLoadOp(OwlcatModificationsManager.Instance.TryLoadBundleAsync(bundleName) ?? AssetBundle.LoadFromFileAsync(BundlesPath(bundleName)));
+		if (!data.Bundle)
+		{
+			PFLog.Bundles.Error("Requested: {0}, load failed", bundleName);
+			if (m_Bundles.TryGetValue(bundleName, out var value) && value == data)
+			{
+				m_Bundles.Remove(bundleName);
+			}
+			return null;
+		}
+		PFLog.Bundles.Log("Loaded bundle size: {0:### ### ###.00} kb", (float)Profiler.GetRuntimeMemorySizeLong(data.Bundle) / 1024f);
 		await LoadDependenciesAsync(bundleName);
 		return data.Bundle;
 	}
@@ -349,7 +395,10 @@ public class BundlesLoadService : IService
 	{
 		if (m_Bundles.TryGetValue(bundleName, out var value))
 		{
-			value.Bundle.Unload(unloadAllLoadedObjects: false);
+			if ((bool)value.Bundle)
+			{
+				value.Bundle.Unload(unloadAllLoadedObjects: false);
+			}
 			UnloadDependencies(bundleName);
 			value.Bundle = m_ResourceReplacementProvider?.TryLoadBundle(bundleName) ?? AssetBundle.LoadFromFile(BundlesPath(bundleName));
 			if (value.Bundle == null)

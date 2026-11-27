@@ -43,6 +43,9 @@ public class BlueprintDialog : BlueprintScriptableObject, IConditionDebugContext
 
 	public bool IsNarratorText;
 
+	[KDB("Если в сиквенсе попалась пустая нода (например, у BookPage не подошёл ни один Cue), то диалог продолжится со следующего элемента сиквенса, а не прервется")]
+	public bool ContinueSequenceOnEmptyCue;
+
 	public DialogType Type;
 
 	public LocalizedString Description;

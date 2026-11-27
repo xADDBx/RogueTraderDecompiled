@@ -111,18 +111,27 @@ public class SnapToLocator : MonoBehaviour
 				{
 					continue;
 				}
-				if (locators.Count > 1)
+				FxBone fxBone2 = null;
+				int num = 0;
+				foreach (FxBone item in locators)
+				{
+					if (SnapMapBase.IsAlive(item))
+					{
+						if (fxBone2 == null)
+						{
+							fxBone2 = item;
+						}
+						num++;
+					}
+				}
+				if (num > 1)
 				{
 					PFLog.TechArt.ErrorWithReport("SnapToLocator: multiple locators in group");
 				}
-				if (locators.Count != 0)
+				if (fxBone2 != null)
 				{
-					FxBone fxBone2 = locators[0];
-					if (fxBone2 != null)
-					{
-						m_Locator = fxBone2;
-						break;
-					}
+					m_Locator = fxBone2;
+					break;
 				}
 			}
 		}
@@ -140,29 +149,29 @@ public class SnapToLocator : MonoBehaviour
 			if (!DontScale && !m_Initialized)
 			{
 				Light[] componentsInChildren = GetComponentsInChildren<Light>(includeInactive: true);
-				float num = Mathf.Max(base.transform.localScale.x, Mathf.Max(base.transform.localScale.y, base.transform.localScale.z));
-				num *= RaceScale;
+				float num2 = Mathf.Max(base.transform.localScale.x, Mathf.Max(base.transform.localScale.y, base.transform.localScale.z));
+				num2 *= RaceScale;
 				foreach (Light light in componentsInChildren)
 				{
 					if ((bool)light)
 					{
-						light.range *= num;
+						light.range *= num2;
 					}
 				}
 				FoliageInteractionEmitter[] componentsInChildren2 = GetComponentsInChildren<FoliageInteractionEmitter>();
 				for (int j = 0; j < componentsInChildren2.Length; j++)
 				{
-					componentsInChildren2[j].SetLocatorScale(num);
+					componentsInChildren2[j].SetLocatorScale(num2);
 				}
 				CompositeTrailRenderer[] componentsInChildren3 = GetComponentsInChildren<CompositeTrailRenderer>();
 				for (int j = 0; j < componentsInChildren3.Length; j++)
 				{
-					componentsInChildren3[j].Width *= num;
+					componentsInChildren3[j].Width *= num2;
 				}
 				DissolveSetup[] componentsInChildren4 = GetComponentsInChildren<DissolveSetup>();
 				for (int j = 0; j < componentsInChildren4.Length; j++)
 				{
-					componentsInChildren4[j].Settings.DissolveWidthScale *= num;
+					componentsInChildren4[j].Settings.DissolveWidthScale *= num2;
 				}
 				m_Initialized = true;
 			}

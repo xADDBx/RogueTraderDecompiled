@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
@@ -7,11 +8,14 @@ using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Groups;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
-using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.UnitLogic.Mechanics.Actions;
 
@@ -38,6 +42,14 @@ public class ContextActionOnRandomTargetsAround : ContextAction
 	public bool AffectUnconscious;
 
 	[SerializeField]
+	[KDB("Также учитывать цели, стоящие в целевых клетках (по умолчанию берутся только цели вокруг целевых клеток)")]
+	private bool m_IncludeTargetCells;
+
+	[SerializeField]
+	[KDB("Также выбирать в качестве целей неразрушенные кавера")]
+	private bool m_IncludeDestructibleCovers;
+
+	[SerializeField]
 	private BlueprintUnitFactReference m_FilterNoFact;
 
 	[SerializeField]
@@ -54,81 +66,135 @@ public class ContextActionOnRandomTargetsAround : ContextAction
 
 	protected override void RunAction()
 	{
-		if ((bool)ContextData<UnitHelper.PreviewUnit>.Current || base.Context.MaybeCaster.IsPreview() || base.Context.MaybeCaster == null)
+		if ((bool)ContextData<UnitHelper.PreviewUnit>.Current || base.Context.MaybeCaster.IsPreview())
 		{
 			return;
 		}
-		List<BaseUnitEntity> list = TempList.Get<BaseUnitEntity>();
-		foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(base.Target.NearestNode, base.Target.SizeRect, TilesRadius))
-		{
-			BaseUnitEntity unit = item.GetUnit();
-			if (unit != null && !list.HasItem(unit))
-			{
-				list.Add(unit);
-			}
-		}
-		if (OnEnemies)
-		{
-			list.RemoveAll((BaseUnitEntity p) => !p.CombatGroup.IsEnemy(base.Context.MaybeCaster));
-		}
-		if (OnlyAllies)
-		{
-			list.RemoveAll((BaseUnitEntity p) => !p.CombatGroup.IsAlly(base.Context.MaybeCaster));
-		}
-		if (!AffectDead)
-		{
-			list.RemoveAll((BaseUnitEntity p) => p.IsDead);
-		}
-		if (!AffectUnconscious)
-		{
-			list.RemoveAll((BaseUnitEntity p) => !p.IsConscious);
-		}
-		if (list.Empty())
+		MechanicEntity caster = base.Context.MaybeCaster;
+		if (caster == null)
 		{
 			return;
 		}
-		if (FilterNoFact != null)
+		List<MechanicEntity> value;
+		using (CollectionPool<List<MechanicEntity>, MechanicEntity>.Get(out value))
 		{
-			list.RemoveAll((BaseUnitEntity p) => p.Facts.Contains(FilterNoFact));
-		}
-		if (FilterHasFact != null)
-		{
-			list.RemoveAll((BaseUnitEntity p) => !p.Facts.Contains(FilterHasFact));
-		}
-		if (LowestWounds)
-		{
-			int lowest = int.MaxValue;
-			foreach (BaseUnitEntity item2 in list)
+			foreach (CustomGridNodeBase item2 in GridAreaHelper.GetNodesSpiralAround(base.Target.NearestNode, base.Target.SizeRect, TilesRadius))
 			{
-				if (item2.Health.HitPointsLeft < lowest)
+				BaseUnitEntity unit = item2.GetUnit();
+				if (unit != null && !value.HasItem(unit))
 				{
-					lowest = item2.Health.HitPointsLeft;
+					value.Add(unit);
+				}
+				TryAddCover(item2, value);
+			}
+			if (m_IncludeTargetCells)
+			{
+				foreach (CustomGridNodeBase node in GridAreaHelper.GetNodes(base.Target.NearestNode, base.Target.SizeRect))
+				{
+					BaseUnitEntity[] array = node.GetAllUnits() ?? Array.Empty<BaseUnitEntity>();
+					foreach (BaseUnitEntity item in array)
+					{
+						if (!value.HasItem(item))
+						{
+							value.Add(item);
+						}
+					}
+					TryAddCover(node, value);
 				}
 			}
-			list.RemoveAll((BaseUnitEntity p) => p.Health.HitPointsLeft > lowest);
-		}
-		if (HighestWounds)
-		{
-			int highest = 0;
-			foreach (BaseUnitEntity item3 in list)
+			if (OnEnemies)
 			{
-				if (item3.Health.HitPointsLeft > highest)
+				value.RemoveAll(delegate(MechanicEntity p)
 				{
-					highest = item3.Health.HitPointsLeft;
-				}
+					PartCombatGroup combatGroupOptional2 = p.GetCombatGroupOptional();
+					return combatGroupOptional2 != null && !combatGroupOptional2.IsEnemy(caster);
+				});
 			}
-			list.RemoveAll((BaseUnitEntity p) => p.Health.HitPointsLeft < highest);
-		}
-		int num = NumberOfTargets;
-		while (num > 0 && !list.Empty())
-		{
-			BaseUnitEntity baseUnitEntity = list.Random(PFStatefulRandom.Mechanics);
-			using (base.Context.GetDataScope(baseUnitEntity.ToITargetWrapper()))
+			if (OnlyAllies)
 			{
-				Actions.Run();
+				value.RemoveAll(delegate(MechanicEntity p)
+				{
+					PartCombatGroup combatGroupOptional = p.GetCombatGroupOptional();
+					return combatGroupOptional == null || !combatGroupOptional.IsAlly(caster);
+				});
 			}
-			list.Remove(baseUnitEntity);
-			num--;
+			value.RemoveAll((MechanicEntity p) => TargetingRestrictionHelper.IsForbiddenForInteractor(caster, p));
+			if (!AffectDead)
+			{
+				value.RemoveAll((MechanicEntity p) => p.IsDead);
+			}
+			if (!AffectUnconscious)
+			{
+				value.RemoveAll(delegate(MechanicEntity p)
+				{
+					PartLifeState lifeStateOptional = p.GetLifeStateOptional();
+					return lifeStateOptional != null && !lifeStateOptional.IsConscious;
+				});
+			}
+			if (value.Empty())
+			{
+				return;
+			}
+			if (FilterNoFact != null)
+			{
+				value.RemoveAll((MechanicEntity p) => p.Facts.Contains(FilterNoFact));
+			}
+			if (FilterHasFact != null)
+			{
+				value.RemoveAll((MechanicEntity p) => !p.Facts.Contains(FilterHasFact));
+			}
+			if (LowestWounds)
+			{
+				int lowest = int.MaxValue;
+				foreach (MechanicEntity item3 in value)
+				{
+					if (GetHitPointsLeft(item3) < lowest)
+					{
+						lowest = GetHitPointsLeft(item3);
+					}
+				}
+				value.RemoveAll((MechanicEntity p) => GetHitPointsLeft(p) > lowest);
+			}
+			if (HighestWounds)
+			{
+				int highest = 0;
+				foreach (MechanicEntity item4 in value)
+				{
+					if (GetHitPointsLeft(item4) > highest)
+					{
+						highest = GetHitPointsLeft(item4);
+					}
+				}
+				value.RemoveAll((MechanicEntity p) => GetHitPointsLeft(p) < highest);
+			}
+			int num = NumberOfTargets;
+			while (num > 0 && !value.Empty())
+			{
+				MechanicEntity mechanicEntity = value.Random(PFStatefulRandom.Mechanics);
+				using (base.Context.GetDataScope(mechanicEntity.ToITargetWrapper()))
+				{
+					Actions.Run();
+				}
+				value.Remove(mechanicEntity);
+				num--;
+			}
 		}
+	}
+
+	private void TryAddCover(CustomGridNodeBase node, List<MechanicEntity> targets)
+	{
+		if (m_IncludeDestructibleCovers)
+		{
+			MechanicEntity intactCover = node.GetIntactCover();
+			if (intactCover != null && !targets.HasItem(intactCover))
+			{
+				targets.Add(intactCover);
+			}
+		}
+	}
+
+	private static int GetHitPointsLeft(MechanicEntity entity)
+	{
+		return entity.GetHealthOptional()?.HitPointsLeft ?? 0;
 	}
 }

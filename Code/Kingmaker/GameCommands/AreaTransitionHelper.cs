@@ -52,7 +52,7 @@ public static class AreaTransitionHelper
 	private static void RunUnitTransitionCommand(Guid groupGuid, List<EntityRef<BaseUnitEntity>> units, BaseUnitEntity unit, AreaTransitionPart transition, Vector3 position)
 	{
 		float approachRadius = Math.Max(0f, 1.5f - (transition.Owner.Position - position).magnitude);
-		PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, approachRadius, 1, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, approachRadius, 1, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{

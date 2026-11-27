@@ -39,7 +39,7 @@ public class LightweightUnitOvertipVM : OvertipEntityVM
 
 	public ReactiveProperty<bool> IsBarkActive => BarkBlockVM?.IsBarkActive;
 
-	protected override bool IsBarkingNow => IsBarkActive.Value;
+	public override bool ForceOnScreen => IsBarkActive.Value;
 
 	public bool HideFromScreen
 	{
@@ -74,6 +74,22 @@ public class LightweightUnitOvertipVM : OvertipEntityVM
 	}
 
 	public bool IsInCameraFrustum => Unit?.IsInCameraFrustum ?? false;
+
+	protected override bool UpdateEnabled
+	{
+		get
+		{
+			if (!ForceOnScreen)
+			{
+				if (IsInCameraFrustum)
+				{
+					return base.UpdateEnabled;
+				}
+				return false;
+			}
+			return true;
+		}
+	}
 
 	protected override Vector3 GetEntityPosition()
 	{

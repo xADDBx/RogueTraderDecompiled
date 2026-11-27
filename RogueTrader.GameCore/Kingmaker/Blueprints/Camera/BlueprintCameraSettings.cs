@@ -88,6 +88,11 @@ public class BlueprintCameraSettings : BlueprintScriptableObject
 	[SerializeField]
 	public Vector3 HardBindPosition = Vector3.zero;
 
+	[Header("Audio Listener")]
+	[Tooltip("Processional map only. Local to the camera attach point: z runs along the view direction, y is the camera's up")]
+	[SerializeField]
+	public Vector3 ListenerPosition = new Vector3(0f, 0.86f, 5.05f);
+
 	[Header("Graphics")]
 	[SerializeField]
 	public float ShadowDistance = 100f;

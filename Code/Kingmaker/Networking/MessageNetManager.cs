@@ -44,6 +44,8 @@ public class MessageNetManager
 
 		public const byte SyncPortraitAck = 41;
 
+		public const byte SteamSaveTransferControl = 42;
+
 		public const byte Max = 200;
 	}
 
@@ -95,6 +97,9 @@ public class MessageNetManager
 			case 31:
 			case 32:
 				PhotonManager.Instance.DataTransporter.OnMessage(code, photonActorNumber, bytes);
+				break;
+			case 42:
+				PhotonManager.Instance.SaveTransfer.OnMessage(code, photonActorNumber, bytes);
 				break;
 			case 12:
 				PhotonManager.BugReport.OnMessage(bytes);

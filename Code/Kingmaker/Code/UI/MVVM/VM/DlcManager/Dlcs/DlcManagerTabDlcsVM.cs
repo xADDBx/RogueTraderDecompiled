@@ -121,7 +121,7 @@ public class DlcManagerTabDlcsVM : DlcManagerTabBaseVM
 		if (blueprintDlc != null)
 		{
 			m_CurrentDlc = blueprintDlc;
-			Video.Value = blueprintDlc.DefaultVideo;
+			Video.Value = blueprintDlc.GetVideo();
 			SoundStart.Value = blueprintDlc.SoundStartEvent;
 			SoundStop.Value = blueprintDlc.SoundStopEvent;
 			Art.Value = blueprintDlc.GetKeyArt();

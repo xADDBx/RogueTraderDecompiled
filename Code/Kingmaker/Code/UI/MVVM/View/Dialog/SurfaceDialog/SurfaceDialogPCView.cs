@@ -1,8 +1,13 @@
 using Kingmaker.Code.UI.MVVM.View.Dialog.Dialog;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
+using Kingmaker.UI.Common;
+using Kingmaker.UI.Pointer;
+using Kingmaker.View;
+using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Other;
 using Owlcat.Runtime.UniRx;
+using Rewired;
 using UniRx;
 using UniRx.Triggers;
 using UnityEngine;
@@ -55,6 +60,61 @@ public class SurfaceDialogPCView : SurfaceDialogBaseView<DialogAnswerPCView>
 	protected override void OnPartsUpdating()
 	{
 		TooltipHelper.HideTooltip();
+	}
+
+	protected override void CreateInput()
+	{
+		base.CreateInput();
+		if (GamePad.Instance.Switch2MouseModeActive)
+		{
+			AddDisposable(InputLayer.AddAxis2D(OnLeftStick, 0, 1, repeat: false));
+			AddDisposable(InputLayer.AddAxis2D(OnRightStick, 2, 3, repeat: false));
+		}
+	}
+
+	private void OnLeftStick(InputActionEventData data, Vector2 vector)
+	{
+		if (Mathf.Abs(vector.x) > Mathf.Abs(vector.y))
+		{
+			if (vector.x > 0f)
+			{
+				CameraRig.Instance.RotateLeft();
+			}
+			else
+			{
+				CameraRig.Instance.RotateRight();
+			}
+		}
+	}
+
+	private void OnRightStick(InputActionEventData data, Vector2 vector)
+	{
+		if (!(Mathf.Abs(vector.x) > Mathf.Abs(vector.y)))
+		{
+			GetScrollRectUnderCursor()?.Scroll(vector.y, smooth: true);
+		}
+	}
+
+	private ScrollRectExtended GetScrollRectUnderCursor()
+	{
+		Vector2 screenPoint = ((PCCursor.Instance != null) ? PCCursor.Instance.RewiredMouse.screenPosition : ((Vector2)Input.mousePosition));
+		if (IsCursorOver(m_AnswerScrollRect, screenPoint))
+		{
+			return m_AnswerScrollRect;
+		}
+		return m_SpeakerScrollRect;
+	}
+
+	private static bool IsCursorOver(ScrollRectExtended scrollRect, Vector2 screenPoint)
+	{
+		if (scrollRect == null)
+		{
+			return false;
+		}
+		RectTransform rect = ((scrollRect.viewport != null) ? scrollRect.viewport : (scrollRect.transform as RectTransform));
+		Canvas componentInParent = scrollRect.GetComponentInParent<Canvas>();
+		Camera cam = ((componentInParent != null && componentInParent.renderMode != 0) ? componentInParent.worldCamera : null);
+		return RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, cam);
 	}
 
 	public void ToggleFade(bool value)

@@ -29,12 +29,7 @@ public class ReflectAnyDamageToSelf : UnitFactComponentDelegate, IGlobalRulebook
 
 	public void OnEventAboutToTrigger(RuleRollDamage evt)
 	{
-		if (!ReflectDot && evt.Reason.Context?.AssociatedBlueprint is BlueprintBuff)
-		{
-			return;
-		}
-		bool flag = evt.ReflectFlatDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact) || evt.ReflectPercentDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact);
-		if (!(evt.TargetUnit == null || evt.TargetUnit == base.Owner || flag) && Restrictions.IsPassed(base.Fact, evt))
+		if (evt.TargetUnit != null && evt.TargetUnit != base.Owner && (ReflectDot || !(evt.Reason.Context?.AssociatedBlueprint is BlueprintBuff)) && !evt.ReflectFlatDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact) && !evt.ReflectPercentDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact) && Restrictions.IsPassed(base.Fact, evt))
 		{
 			if (PercentDamageModifier.Enabled)
 			{
@@ -57,8 +52,7 @@ public class ReflectAnyDamageToSelf : UnitFactComponentDelegate, IGlobalRulebook
 
 	public void OnEventDidTrigger(RuleDealDamage evt)
 	{
-		bool flag = evt.RollDamageRule.ReflectFlatDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact) || evt.RollDamageRule.ReflectPercentDamageModifiers.HasModifier((Modifier o) => o.Fact == base.Fact);
-		if (!base.Owner.IsDeadOrUnconscious && evt.RollDamageRule.ResultReflected != 0 && flag)
+		if (evt.RollDamageRule.ResultReflected != 0 && !base.Owner.IsDeadOrUnconscious && ShouldDealReflectedDamageToOwner(evt.RollDamageRule))
 		{
 			RuleCalculateStatsArmor ruleCalculateStatsArmor = new RuleCalculateStatsArmor(base.Owner);
 			Rulebook.Trigger(ruleCalculateStatsArmor);
@@ -78,6 +72,25 @@ public class ReflectAnyDamageToSelf : UnitFactComponentDelegate, IGlobalRulebook
 			Rulebook.Trigger(ruleRollDamage);
 			Rulebook.Trigger(new RuleDealDamage(evt.ConcreteInitiator, base.Owner, ruleRollDamage));
 		}
+	}
+
+	private bool ShouldDealReflectedDamageToOwner(RuleRollDamage roll)
+	{
+		foreach (Modifier item in roll.ReflectPercentDamageModifiers.List)
+		{
+			if (item.Fact?.Owner == base.Owner)
+			{
+				return item.Fact == base.Fact;
+			}
+		}
+		foreach (Modifier item2 in roll.ReflectFlatDamageModifiers.List)
+		{
+			if (item2.Fact?.Owner == base.Owner)
+			{
+				return item2.Fact == base.Fact;
+			}
+		}
+		return false;
 	}
 
 	public override Hash128 GetHash128()

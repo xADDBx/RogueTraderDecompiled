@@ -66,7 +66,8 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 	{
 		Critical,
 		Normal,
-		Suggestion
+		Suggestion,
+		Major
 	}
 
 	public enum FixVersions
@@ -92,6 +93,10 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 	private const string TemporarySaveFileName = "saveatthemoment.zks";
 
 	private const string LastAutosaveFileName = "lastAutosave.zks";
+
+	private const string ReportArchiveExtension = ".zks";
+
+	private const string ReportArchiveTempExtension = ".temp";
 
 	private const string SystemInfoFileName = "systemInfo.txt";
 
@@ -139,6 +144,12 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 
 	private static readonly List<string> OwlcatDomains = new List<string> { "@owlcat.games", "@sutstrikestudios.com" };
 
+	private static int StreamBufferSize = 1048576;
+
+	private byte[] StreamBuffer = (ApplicationHelper.IsRunningOnSwitch2 ? new byte[StreamBufferSize] : Array.Empty<byte>());
+
+	private static readonly Encoding s_UTF8NoBOM = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
 	private FixVersions m_SelectedFixVersion;
 
 	private bool m_IsFeedback;
@@ -175,6 +186,8 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 
 	private BugContext.AspectType? m_InitialAspect;
 
+	private readonly ReportSavesContainer m_SavesContainer = new ReportSavesContainer();
+
 	private Exception m_Exception;
 
 	private string[] m_ErrorMessages;
@@ -194,6 +207,8 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 	private ReportSender ReportSender;
 
 	private bool m_WaitForSave;
+
+	private const string UnknownAreaAssigneeKey = "unknown";
 
 	public static ReportingUtils Instance => Services.GetInstance<ReportingUtils>();
 
@@ -257,6 +272,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 
 	private void CreateReportFolder()
 	{
+		m_SavesContainer.Clear();
 		CurrentReportFolder = Path.Combine(BugReportsPath, Guid.NewGuid().ToString());
 		try
 		{
@@ -327,7 +343,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			Logger.Log("Copy save file " + saveInfo.FileName + " to " + text);
 			if (File.Exists(saveInfo.FolderName))
 			{
-				File.Copy(saveInfo.FolderName, text);
+				CopyFile(saveInfo.FolderName, text, StreamBuffer);
 				return text;
 			}
 			LogReporterError("Failed to copy save file: " + saveInfo.Name + " has no real save file on disk");
@@ -337,6 +353,65 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			LogReporterError("Failed to copy save file: \n" + ex.Message + "\n" + ex.StackTrace);
 		}
 		return "";
+	}
+
+	private string AddSaveToReport(string entryName, SaveInfo saveInfo, string reportFolderPath)
+	{
+		if (!ApplicationHelper.IsRunningOnSwitch2)
+		{
+			return CopySaveFile(saveInfo, reportFolderPath, entryName);
+		}
+		return m_SavesContainer.Add(entryName, saveInfo.FolderName);
+	}
+
+	private bool ReportAttachmentExists(string attachmentName)
+	{
+		if (!File.Exists(Path.Combine(CurrentReportFolder, attachmentName)))
+		{
+			return m_SavesContainer.ContainsEntry(attachmentName);
+		}
+		return true;
+	}
+
+	private IEnumerable<string> GetReportSaveFiles()
+	{
+		if (!ApplicationHelper.IsRunningOnSwitch2)
+		{
+			return from p in Directory.GetFiles(CurrentReportFolder)
+				where p.EndsWith(".zks")
+				select p;
+		}
+		return m_SavesContainer.SourcePaths;
+	}
+
+	private static void CopyFile(string inputFilePath, string outputFilePath, byte[] streamBuffer, bool overwrite = false)
+	{
+		if (ApplicationHelper.IsRunningOnSwitch2)
+		{
+			using (FileStream fileStream = new FileStream(inputFilePath, FileMode.Open, FileAccess.Read, FileShare.None, streamBuffer.Length))
+			{
+				using FileStream fileStream2 = new FileStream(outputFilePath, FileMode.Create, FileAccess.Write, FileShare.None, streamBuffer.Length);
+				int count;
+				while ((count = fileStream.Read(streamBuffer, 0, streamBuffer.Length)) > 0)
+				{
+					fileStream2.Write(streamBuffer, 0, count);
+				}
+				return;
+			}
+		}
+		File.Copy(inputFilePath, outputFilePath, overwrite);
+	}
+
+	private static void CreateZipArchiveFromDirectory(string sourceDirectoryPath, string destinationArchivePath, ReportSavesContainer savesContainer)
+	{
+		if (ApplicationHelper.IsRunningOnSwitch2)
+		{
+			Switch2ZipArchiveHelper.CreateFromDirectory(sourceDirectoryPath, destinationArchivePath, savesContainer);
+		}
+		else
+		{
+			ZipFile.CreateFromDirectory(sourceDirectoryPath, destinationArchivePath);
+		}
 	}
 
 	private void CreateSystemInfoFile()
@@ -561,7 +636,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 				MainCharacter = $"{Utilities.GetBlueprintName(GetBlueprintRace())}/{GetGender()}",
 				KingdomEvent = empty,
 				CurrentDialog = m_Context.GetDialogGuid(),
-				AreaDesigner = Utilities.GetDesigner(CheatsJira.GetCurrentArea()),
+				AreaDesigner = GetAreaDesignerAssignee(),
 				Context = m_Context.Type.ToString("G"),
 				Aspect = m_Context.Aspect.ToString("G"),
 				ExtendedContext = text3,
@@ -594,21 +669,27 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			{
 				PreserveReferencesHandling = PreserveReferencesHandling.None
 			};
-			string contents = JsonConvert.SerializeObject(reportParameters, settings);
+			string value = JsonConvert.SerializeObject(reportParameters, settings);
 			string text6 = Path.Combine(CurrentReportFolder, "parameters.json");
-			File.WriteAllText(text6, contents);
-			Logger.Log("Create " + text6);
-			string contents2 = JsonConvert.SerializeObject(GameMetaData.Create(ReportDllChecksumManager.GetDllCRC(), ReportDllChecksumManager.IsUnityModManagerActive()), settings);
+			using (StreamWriter streamWriter = new StreamWriter(text6, append: false, s_UTF8NoBOM, StreamBufferSize))
+			{
+				streamWriter.Write(value);
+				Logger.Log("Create " + text6);
+			}
+			string value2 = JsonConvert.SerializeObject(GameMetaData.Create(ReportDllChecksumManager.GetDllCRC(), ReportDllChecksumManager.IsUnityModManagerActive()), settings);
 			string text7 = Path.Combine(CurrentReportFolder, "GameMetadata.json");
-			File.WriteAllText(text7, contents2);
-			Logger.Log("Create " + text7);
+			using (StreamWriter streamWriter2 = new StreamWriter(text7, append: false, s_UTF8NoBOM, StreamBufferSize))
+			{
+				streamWriter2.Write(value2);
+				Logger.Log("Create " + text7);
+			}
 			string header = m_Context.GetHeader();
 			string contextLink = m_Context.GetContextLink();
 			message = AddErrorMessages(message);
 			message = message.Replace("\v", "\r\n");
 			string text8 = BuildScreenshotAttachment();
 			string text9 = BuildAttachmentsHyperlinks("saveatthemoment.zks", "lastAutosave.zks", m_SelectedManualSave?.FileName);
-			string text10 = ((text9.Length > 0) ? ("Сейв: " + text9) : "");
+			string text10 = ((text9.Length > 0) ? ("Save: " + text9) : "");
 			string text11 = BuildLogDescription();
 			string[] array = message.Split("\n");
 			string text12 = array[0];
@@ -655,7 +736,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 		StringBuilder stringBuilder = new StringBuilder();
 		for (int i = 0; i < attachmentsNames.Length; i++)
 		{
-			if (attachmentsNames[i] != null && File.Exists(Path.Combine(CurrentReportFolder, attachmentsNames[i])))
+			if (attachmentsNames[i] != null && ReportAttachmentExists(attachmentsNames[i]))
 			{
 				stringBuilder.Append("[^" + attachmentsNames[i] + "]");
 				if (i != attachmentsNames.Length - 1)
@@ -824,7 +905,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			}
 			else
 			{
-				CopySaveFile(latestSave, CurrentReportFolder, "lastAutosave.zks");
+				AddSaveToReport("lastAutosave.zks", latestSave, CurrentReportFolder);
 			}
 		}
 		catch (Exception ex)
@@ -861,6 +942,10 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 		{
 			return;
 		}
+		if (ApplicationHelper.IsRunningOnSwitch2)
+		{
+			Owlcat.Runtime.Core.Logging.Logger.Instance.GetLogger<UberLoggerFile>()?.PauseAndClose();
+		}
 		string bugReportsPath = BugReportsPath;
 		(string, string)[] array = new(string, string)[16]
 		{
@@ -891,13 +976,17 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 					LogReporterError("File " + text + " does not exists");
 					continue;
 				}
-				File.Copy(text, text2, overwrite: true);
+				CopyFile(text, text2, StreamBuffer, overwrite: true);
 				Logger.Log("Copy " + text + " to " + text2);
 			}
 			catch (Exception ex)
 			{
 				LogReporterError("Failed to copy log file: \n" + ex.Message + "\n" + ex.StackTrace);
 			}
+		}
+		if (ApplicationHelper.IsRunningOnSwitch2)
+		{
+			Owlcat.Runtime.Core.Logging.Logger.Instance.GetLogger<UberLoggerFile>()?.OpenAndResume();
 		}
 	}
 
@@ -1345,7 +1434,10 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			}
 			if (!string.IsNullOrEmpty(CurrentReportFolder))
 			{
-				Utilities.CreateGameHistoryLog();
+				using (AreaDataStashFileAccessor areaDataStashFileAccessor = AreaDataStash.AccessFile("history"))
+				{
+					CopyFile(areaDataStashFileAccessor.Path, Path.Combine(ApplicationPaths.temporaryCachePath, "game-history.txt"), StreamBuffer, overwrite: true);
+				}
 				string text = CreateSaveFileForBugReport(CurrentReportFolder);
 				List<string> list = new List<string>();
 				try
@@ -1381,23 +1473,26 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 				CopyLogFiles();
 				if (m_SelectedManualSave != null)
 				{
-					CopySaveFile(m_SelectedManualSave, CurrentReportFolder, m_SelectedManualSave.FileName);
+					AddSaveToReport(m_SelectedManualSave.FileName, m_SelectedManualSave, CurrentReportFolder);
 				}
 				string message2 = CreateParametersFile(email, uniqueIdentifier, issueType, message, list, additionalContacts, isSendMarketing);
 				CreateMessageFile(message2);
 				CreateReporterErrorLog();
 				CreateCombatLogFile();
 				m_DiscordContacts = additionalContacts;
-				string text3 = CurrentReportFolder + ".zks";
-				ZipFile.CreateFromDirectory(CurrentReportFolder, text3);
-				Logger.Log("Create " + text3);
+				string text3 = CurrentReportFolder + ".temp";
+				CreateZipArchiveFromDirectory(CurrentReportFolder, text3, m_SavesContainer);
+				string text4 = CurrentReportFolder + ".zks";
+				File.Move(text3, text4);
+				Logger.Log("Create " + text4);
 				if (Directory.Exists(CurrentReportFolder))
 				{
 					Directory.Delete(CurrentReportFolder, recursive: true);
 				}
 				Logger.Log("Delete folder '" + CurrentReportFolder + "'");
-				LastEntry = ReportSender?.Enqueue(text3);
+				LastEntry = ReportSender?.Enqueue(text4);
 				CurrentReportFolder = string.Empty;
+				m_SavesContainer.Clear();
 				PlayerPrefs.SetInt("BugReportMarketingMaterialsToggle", isSendMarketing ? 1 : 0);
 			}
 		}
@@ -1413,6 +1508,7 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 		try
 		{
 			m_IsFeedback = false;
+			m_SavesContainer.Clear();
 			if (string.IsNullOrEmpty(CurrentReportFolder))
 			{
 				return;
@@ -1687,24 +1783,55 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 		{
 			return message;
 		}
+		string text = "\n\n\n----------- Call stack -----------\n{noformat}\n" + string.Join('\n', m_ErrorMessages) + "\n{noformat}";
+		if (m_Exception is SpamDetectionException && !string.IsNullOrWhiteSpace(message.Split('\n')[0]))
+		{
+			return message + text;
+		}
 		try
 		{
 			string[] array = m_ErrorMessages[0].Split('\n');
-			string text = array[0];
-			if (text.StartsWith("Error: "))
+			string text2 = array[0];
+			if (text2.StartsWith("Error: "))
 			{
-				text += array[1];
+				text2 += array[1];
 			}
-			if (text.Contains("Object reference not set to an instance of an object"))
+			if (text2.Contains("Object reference not set to an instance of an object"))
 			{
-				text = "Error: Object reference not set at " + array[1].Split(' ')[1];
+				text2 = "Error: Object reference not set at " + array[1].Split(' ')[1];
 			}
-			return text + "\n" + message + "\n\n\n----------- Call stack -----------\n{noformat}\n" + string.Join('\n', m_ErrorMessages) + "\n{noformat}";
+			return text2 + "\n" + message + text;
 		}
 		catch
 		{
 			return string.Join('\n', m_ErrorMessages) + "\n" + message;
 		}
+	}
+
+	public static string GetAreaDesignerAssignee()
+	{
+		Task<AssigneeModelRoot> assignees = Instance.Assignees;
+		string text = (assignees.IsCompletedSuccessfully ? FindCurrentAreaAssignee(assignees.Result.AreaDesigners) : null);
+		if (!string.IsNullOrEmpty(text))
+		{
+			return text;
+		}
+		return Utilities.GetDesigner(CheatsJira.GetCurrentArea());
+	}
+
+	public static string FindCurrentAreaAssignee(Dictionary<string, string> areaAssignees)
+	{
+		BlueprintArea currentArea = CheatsJira.GetCurrentArea();
+		if (currentArea == null)
+		{
+			return null;
+		}
+		string blueprintName = Utilities.GetBlueprintName(currentArea);
+		if (!areaAssignees.TryGetValue(blueprintName, out var value))
+		{
+			return areaAssignees.GetValueOrDefault("unknown");
+		}
+		return value;
 	}
 
 	public static string GetCharScreenBlueprintName()
@@ -1889,30 +2016,29 @@ public class ReportingUtils : IDisposable, IFullScreenUIHandler, ISubscriber, IP
 			{
 				return -1;
 			}
-			string[] files = Directory.GetFiles(CurrentReportFolder);
-			foreach (string text in files)
+			foreach (string reportSaveFile in GetReportSaveFiles())
 			{
-				if (!text.EndsWith(".zks") || !File.Exists(text))
+				if (!File.Exists(reportSaveFile))
 				{
 					continue;
 				}
-				string fileName = Path.GetFileName(text);
-				string archiveFileName = Path.Combine(Path.GetDirectoryName(text), fileName);
+				string fileName = Path.GetFileName(reportSaveFile);
+				string archiveFileName = Path.Combine(Path.GetDirectoryName(reportSaveFile), fileName);
 				try
 				{
-					string text2 = null;
+					string text = null;
 					using (ZipArchive zipArchive = ZipFile.OpenRead(archiveFileName))
 					{
 						foreach (ZipArchiveEntry item in zipArchive.Entries.Where((ZipArchiveEntry e) => e.Name == "player.json"))
 						{
 							using Stream stream = item.Open();
 							using StreamReader streamReader = new StreamReader(stream);
-							text2 = streamReader.ReadToEnd();
+							text = streamReader.ReadToEnd();
 						}
 					}
-					if (text2 != null)
+					if (text != null)
 					{
-						MatchCollection matchCollection = new Regex("\"Chapter\":([0-10]|[1-9][0-9]),").Matches(text2);
+						MatchCollection matchCollection = new Regex("\"Chapter\":([0-10]|[1-9][0-9]),").Matches(text);
 						if (matchCollection.Count < 1)
 						{
 							break;

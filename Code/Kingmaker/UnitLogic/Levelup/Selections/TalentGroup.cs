@@ -30,5 +30,6 @@ public enum TalentGroup
 	SpaceCombat = 0x400000,
 	Homeworld = 0x800000,
 	Occupation = 0x1000000,
-	Augmentation = 0x2000000
+	Augmentation = 0x2000000,
+	Miraculist = 0x4000000
 }

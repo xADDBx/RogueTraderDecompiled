@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.AreaLogic.QuestSystem;
+using Kingmaker.BarkBanters;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Cargo;
@@ -23,6 +24,7 @@ using Kingmaker.Globalmap.Blueprints.Colonization;
 using Kingmaker.Globalmap.Blueprints.Exploration;
 using Kingmaker.Globalmap.Blueprints.SystemMap;
 using Kingmaker.Globalmap.Colonization;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.Globalmap.SectorMap;
 using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.Items;
@@ -99,6 +101,11 @@ public static class GameCommandQueueExtensions
 		gameCommandQueue.AddCommand(new DialogAnswerGameCommand(tick, answer));
 	}
 
+	public static void PlayBarkBanter([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] BlueprintBarkBanter banter)
+	{
+		gameCommandQueue.AddCommand(new PlayBarkBanterGameCommand(banter));
+	}
+
 	public static void AreaTransition([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] AreaTransitionPart areaTransitionPart, bool isPlayerCommand, BaseUnitEntity executorEntity)
 	{
 		gameCommandQueue.AddCommand(new AreaTransitionPartGameCommand(areaTransitionPart, isPlayerCommand, executorEntity));
@@ -132,6 +139,11 @@ public static class GameCommandQueueExtensions
 	public static void EquipItem([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ItemEntity item, [NotNull] MechanicEntity unit, ItemSlotRef to)
 	{
 		gameCommandQueue.AddCommand(new EquipItemGameCommand(item, unit, to));
+	}
+
+	public static void ReloadQuickSlot([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ItemEntity item, [NotNull] MechanicEntity unit, [NotNull] ItemSlotRef to)
+	{
+		gameCommandQueue.AddCommand(new ReloadQuickSlotGameCommand(item, unit, to));
 	}
 
 	public static void UnequipItem([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] MechanicEntity owner, [NotNull] ItemSlotRef from, ItemSlotRef to)
@@ -237,6 +249,26 @@ public static class GameCommandQueueExtensions
 	public static void ScanStarSystemObject([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] StarSystemObjectEntity starSystemObject, bool finishScan = false)
 	{
 		gameCommandQueue.AddCommand(new ScanStarSystemObjectGameCommand(starSystemObject, finishScan));
+	}
+
+	public static void ScanProcessionalMapObject([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ProcessionalMapObjectEntity mapObject)
+	{
+		gameCommandQueue.AddCommand(new ScanProcessionalMapObjectGameCommand(mapObject));
+	}
+
+	public static void TravelToProcessionalMapObject([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ProcessionalMapObjectEntity destination)
+	{
+		gameCommandQueue.AddCommand(new TravelToProcessionalMapObjectGameCommand(destination));
+	}
+
+	public static void InteractProcessionalPointOfInterest([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ProcessionalMapObjectEntity mapObject, [NotNull] BlueprintPointOfInterest poi)
+	{
+		gameCommandQueue.AddCommand(new InteractProcessionalPointOfInterestGameCommand(mapObject, poi));
+	}
+
+	public static void RunProcessionalMapObjectInteraction([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] ProcessionalMapObjectEntity mapObject, int interactionIndex)
+	{
+		gameCommandQueue.AddCommand(new RunProcessionalMapObjectInteractionGameCommand(mapObject, interactionIndex));
 	}
 
 	public static void CloseExplorationScreen([NotNull] this GameCommandQueue gameCommandQueue)

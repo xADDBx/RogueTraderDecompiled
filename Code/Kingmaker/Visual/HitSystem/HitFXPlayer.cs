@@ -11,7 +11,6 @@ using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Mechanics.Damage;
 using Kingmaker.Utility;
-using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using Kingmaker.View;
 using Kingmaker.View.Mechanics;
@@ -250,12 +249,11 @@ public static class HitFXPlayer
 				return;
 			}
 			MechanicEntityView attachEntity = (attach ? target : null);
+			bool flag = projectile?.Ability?.SoundFXSettings != null;
 			for (int i = 0; i < Hits.Count; i++)
 			{
-				GameObject hit = Hits[i];
-				bool num = projectile?.Ability?.FXSettings?.SoundFXSettings != null;
-				GameObject gameObject = PlayHit(hit, in hitFxSpawnPosition, in hitFxSpawnRotation, attachEntity);
-				if (num && gameObject != null && gameObject.TryGetComponent<SoundFx>(out var component))
+				GameObject gameObject = PlayHit(Hits[i], in hitFxSpawnPosition, in hitFxSpawnRotation, attachEntity);
+				if (flag && gameObject != null && gameObject.TryGetComponent<SoundFx>(out var component))
 				{
 					component.BlockSoundFXPlaying = true;
 				}
@@ -290,7 +288,7 @@ public static class HitFXPlayer
 		MechanicEntityView mechanicEntityView = projectile?.Target.Entity?.View;
 		if (projectile != null && mechanicEntityView == target)
 		{
-			return projectile.GetTargetPoint();
+			return projectile.GetViewTargetPoint();
 		}
 		if (target == null)
 		{
@@ -350,8 +348,8 @@ public static class HitFXPlayer
 		}
 		else
 		{
-			Transform transform = ObjectExtensions.Or(particlesSnapMap2, null)?.GetLocators(FxRoot.Instance.LocatorGroupHitter).Random(PFStatefulRandom.Visuals.HitSystem)?.Transform;
-			Transform transform2 = ObjectExtensions.Or(particlesSnapMap, null)?.GetLocators(FxRoot.Instance.LocatorGroupTorso).Random(PFStatefulRandom.Visuals.HitSystem)?.Transform;
+			Transform transform = ObjectExtensions.Or(particlesSnapMap2, null)?.GetLocatorRandom(FxRoot.Instance.LocatorGroupHitter, PFStatefulRandom.Visuals.Fx)?.Transform;
+			Transform transform2 = ObjectExtensions.Or(particlesSnapMap, null)?.GetLocatorRandom(FxRoot.Instance.LocatorGroupTorso, PFStatefulRandom.Visuals.Fx)?.Transform;
 			if (transform == null || transform2 == null)
 			{
 				return null;

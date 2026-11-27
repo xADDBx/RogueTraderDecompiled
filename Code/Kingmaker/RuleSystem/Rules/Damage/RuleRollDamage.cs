@@ -92,6 +92,7 @@ public class RuleRollDamage : RulebookTargetEvent, IDamageHolderRule
 
 	public override void OnTrigger(RulebookEventContext context)
 	{
+		Rulebook.Trigger(new RuleCalculateDamageNullifyChance((MechanicEntity)base.Initiator, (MechanicEntity)Target, Damage, base.Reason.Ability, NullifyInformation));
 		if (!Damage.IsCalculated)
 		{
 			RuleCalculateDamage ruleCalculateDamage = new CalculateDamageParams((MechanicEntity)base.Initiator, (MechanicEntity)Target, base.Reason.Ability, (base.Reason.Rule as RulePerformAttack)?.RollPerformAttackRule, Damage).Trigger();
@@ -101,7 +102,7 @@ public class RuleRollDamage : RulebookTargetEvent, IDamageHolderRule
 		}
 		Result = RollDamage(Damage, IgnoreDeflection, IgnoreArmourAbsorption, ReflectPercentDamageModifiers.FlatBonus, ReflectFlatDamageModifiers.Value, out var reflectedDamage);
 		ResultReflected = reflectedDamage;
-		if (!OverpenetrationDisabled && Result.RolledValue > 0)
+		if (!OverpenetrationDisabled && Result.RolledValue > 0 && base.InitiatorUnit != null)
 		{
 			ResultRuleOverpenetration = new RuleCalculateOverpenetration(base.InitiatorUnit, base.TargetUnit, Damage, base.Reason.Ability);
 			Rulebook.Trigger(ResultRuleOverpenetration);

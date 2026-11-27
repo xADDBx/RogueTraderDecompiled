@@ -165,6 +165,21 @@ internal class AreaDataStash
 		return new JsonTextWriter(new StreamWriter(new FileStream(Path(areaId, sceneName), FileMode.Create, FileAccess.Write, FileShare.Read, ISaver.BuffersSize, FileOptions.SequentialScan), ISaver.UTF8NoBom, ISaver.BuffersSize));
 	}
 
+	public static void DeleteStashFile(string path)
+	{
+		try
+		{
+			if (File.Exists(path))
+			{
+				File.Delete(path);
+			}
+		}
+		catch (Exception ex)
+		{
+			LogChannel.System.Exception(ex, "Failed to delete stashed file: {0}", path);
+		}
+	}
+
 	public static string FileName(string areaId, string sceneName)
 	{
 		return FileTitle(areaId, sceneName) + ".json";

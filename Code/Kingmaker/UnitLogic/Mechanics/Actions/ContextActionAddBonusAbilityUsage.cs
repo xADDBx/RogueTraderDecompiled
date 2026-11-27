@@ -73,6 +73,11 @@ public class ContextActionAddBonusAbilityUsage : ContextAction
 		PropertyContext valueCalculationContext = GetValueCalculationContext(baseUnitEntity);
 		EntityFactSource source = GetSource(baseUnitEntity);
 		int value = m_Count.GetValue(valueCalculationContext);
+		if (value <= 0)
+		{
+			Logger.Log($"Skip bonus ability usage: count={value}. Target={baseUnitEntity}");
+			return;
+		}
 		int value2 = m_CostBonus.GetValue(valueCalculationContext);
 		baseUnitEntity.GetOrCreate<UnitPartBonusAbility>().AddBonusAbility(source, value, value2, m_Restriction, m_IgnoreMinimalCost);
 	}

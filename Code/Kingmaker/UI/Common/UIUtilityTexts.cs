@@ -18,6 +18,7 @@ using Kingmaker.EntitySystem.Properties;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Items;
 using Kingmaker.Localization;
+using Kingmaker.Localization.Enums;
 using Kingmaker.UI.MVVM.VM.Tooltip.Bricks;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
@@ -54,6 +55,8 @@ public static class UIUtilityTexts
 	public static readonly char NewLineChar = '\n';
 
 	private static UITooltips UITooltips => LocalizedTexts.Instance.UserInterfacesText.Tooltips;
+
+	public static string ListSeparator => LocalizationManager.Instance.CurrentLocale.GetListSeparator();
 
 	public static string GetSkillCheckResultText(SkillCheckResult result)
 	{
@@ -359,6 +362,11 @@ public static class UIUtilityTexts
 		return blueprintUnitFact.Name;
 	}
 
+	public static string JoinLocalized(IEnumerable<string> items)
+	{
+		return string.Join(ListSeparator, items);
+	}
+
 	public static void TryAddWordSeparator(StringBuilder description, string conjunction)
 	{
 		if (description.Length > 0)
@@ -415,11 +423,12 @@ public static class UIUtilityTexts
 		};
 	}
 
-	public static string UpdateDescriptionWithUIProperties(string description, MechanicEntity calculationSource, bool selectedUnitIsPreview = false)
+	public static string UpdateDescriptionWithUIProperties(string description, MechanicEntity calculationSource, bool selectedUnitIsPreview = false, MechanicEntity previewCaster = null)
 	{
 		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
-			using (selectedUnitIsPreview ? ContextData<PropertyContextPreviewCasterData>.Request().Setup(calculationSource) : null)
+			MechanicEntity caster = previewCaster ?? ContextData<PropertyContextPreviewCasterData>.Current?.Caster ?? calculationSource;
+			using (selectedUnitIsPreview ? ContextData<PropertyContextPreviewCasterData>.Request().Setup(caster) : null)
 			{
 				int num = 0;
 				string text = string.Empty;

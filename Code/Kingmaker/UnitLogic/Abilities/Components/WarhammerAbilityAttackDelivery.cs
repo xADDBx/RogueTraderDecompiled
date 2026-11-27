@@ -68,6 +68,11 @@ public class WarhammerAbilityAttackDelivery : AbilityCustomLogic, IAbilityAoEPat
 	private AbilityAoEPatternSettings m_PatternSettings;
 
 	[SerializeField]
+	[ShowIf("HasSidePatternCells")]
+	[InfoBox("Percent of the damage dealt in the non-main cells of the pattern. 100 means the side pattern cells hit as hard as the main ones.")]
+	private int m_SidePatternDamagePercent = 100;
+
+	[SerializeField]
 	[ShowIf("IsWeaponAttack")]
 	private bool m_DisableWeaponAttackDamage;
 
@@ -87,6 +92,35 @@ public class WarhammerAbilityAttackDelivery : AbilityCustomLogic, IAbilityAoEPat
 	private bool m_IsLosDefinedByPattern;
 
 	public AbilityAoEPatternSettings PatternSettings => m_PatternSettings;
+
+	public int SidePatternDamagePercent
+	{
+		get
+		{
+			if (!IsWeaponAttack)
+			{
+				return 100;
+			}
+			return m_SidePatternDamagePercent;
+		}
+	}
+
+	private bool HasSidePatternCells
+	{
+		get
+		{
+			if (IsWeaponAttack && IsPattern)
+			{
+				AoEPattern aoEPattern = m_PatternSettings?.Pattern;
+				if (aoEPattern != null && aoEPattern.Type == PatternType.WideRay)
+				{
+					return aoEPattern.OnlyAimedLineIsMainPattern;
+				}
+				return false;
+			}
+			return false;
+		}
+	}
 
 	public bool IsScatter
 	{

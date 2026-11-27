@@ -10,7 +10,7 @@ public static class CheatsRE
 {
 	public static int? RandomSeed;
 
-	[Cheat(Name = "start_re", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "start_re", Description = "Starts a combat random encounter in the given area (optional enter point + enemy group) and teleports there.", Category = "GlobalMap", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void StartRE(string areaBlueprintName, string areaEnterPointBlueprintName = null, string enemyGroupBlueprintName = null)
 	{
 		BlueprintArea blueprint = Utilities.GetBlueprint<BlueprintArea>(areaBlueprintName);
@@ -33,19 +33,19 @@ public static class CheatsRE
 		}
 	}
 
-	[Cheat(Name = "turn_off_re", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "turn_off_re", Description = "Disables random encounters during warp travel.", Category = "GlobalMap", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void TurnOffRandomEncounters()
 	{
 		Game.Instance.Player.WarpTravelState.ForbidRE.Retain();
 	}
 
-	[Cheat(Name = "turn_on_re", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "turn_on_re", Description = "Re-enables random encounters during warp travel.", Category = "GlobalMap", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void TurnOnRandomEncounters()
 	{
 		Game.Instance.Player.WarpTravelState.ForbidRE.ReleaseAll();
 	}
 
-	[Cheat(Name = "set_random_seed", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_random_seed", Description = "Sets a fixed random seed for random-encounter generation.", Category = "GlobalMap", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetRandomSeed(int seed)
 	{
 		RandomSeed = seed;

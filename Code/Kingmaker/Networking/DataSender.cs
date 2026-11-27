@@ -23,9 +23,13 @@ public abstract class DataSender
 
 	private readonly IProgress<DataTransferProgressInfo> m_Progress;
 
-	private readonly PhotonManager m_Sender;
+	protected readonly PhotonManager m_Sender;
 
 	private readonly byte m_SendMetaCode;
+
+	private readonly int m_MaxPacketSize;
+
+	private readonly bool m_LogPacketProgress;
 
 	protected readonly StreamsController m_StreamsController;
 
@@ -33,7 +37,7 @@ public abstract class DataSender
 
 	private int m_Offset;
 
-	protected DataSender(List<PhotonActorNumber> targetActors, int uniqueNumber, PhotonManager sender, byte sendMetaCode, CancellationToken interruptSendingCancellationToken, CancellationToken fullStopSendingCancellationToken, IProgress<DataTransferProgressInfo> progress = null)
+	protected DataSender(List<PhotonActorNumber> targetActors, int uniqueNumber, PhotonManager sender, byte sendMetaCode, CancellationToken interruptSendingCancellationToken, CancellationToken fullStopSendingCancellationToken, IProgress<DataTransferProgressInfo> progress = null, int maxPacketSize = -1, int streamsCount = -1, bool logPacketProgress = true)
 	{
 		m_InterruptSendingCancellationToken = interruptSendingCancellationToken;
 		m_FullStopSendingCancellationToken = fullStopSendingCancellationToken;
@@ -41,14 +45,20 @@ public abstract class DataSender
 		m_UniqueNumber = uniqueNumber;
 		m_Sender = sender;
 		m_SendMetaCode = sendMetaCode;
-		m_StreamsController = new StreamsController(targetActors);
+		m_MaxPacketSize = ((maxPacketSize == -1) ? SaveMetaData.MaxPacketSize : maxPacketSize);
+		m_LogPacketProgress = logPacketProgress;
+		if (m_MaxPacketSize <= 0)
+		{
+			throw new ArgumentOutOfRangeException("maxPacketSize", m_MaxPacketSize, "Packet size must be positive");
+		}
+		m_StreamsController = new StreamsController(targetActors, streamsCount, logPacketProgress);
 		m_EventOptions = new RaiseEventOptions
 		{
 			TargetActors = targetActors.Select((PhotonActorNumber a) => a.ActorNumber).ToArray()
 		};
 	}
 
-	public async Task Send()
+	public virtual async Task Send()
 	{
 		CancellationToken interruptSendingCancellationToken = m_InterruptSendingCancellationToken;
 		interruptSendingCancellationToken.ThrowIfCancellationRequested();
@@ -80,7 +90,13 @@ public abstract class DataSender
 			{
 				await Task.Delay(33, m_FullStopSendingCancellationToken);
 			}
-			int num = Mathf.Min(bytes.Count - offset, SaveMetaData.MaxPacketSize);
+			await m_StreamsController.WaitAnyStream();
+			int maxPacketSize = GetMaxPacketSize();
+			if (maxPacketSize <= 0)
+			{
+				throw new InvalidOperationException($"Packet size must be positive, actual={maxPacketSize}");
+			}
+			int num = Mathf.Min(bytes.Count - offset, maxPacketSize);
 			ArraySegment<byte> arraySegment = bytes.Slice(offset, num);
 			using (m_StreamsController.InitAllPlayersReadyTcs(m_FullStopSendingCancellationToken, m_Offset, m_UniqueNumber))
 			{
@@ -91,13 +107,16 @@ public abstract class DataSender
 				}
 				Report(num, m_Offset, bytes.Count);
 				offset += num;
-				PFLog.Net.Log($"[DataSender.Send] PacketType.{(byte)31} message was send. Bytes: {offset}/{bytes.Count}, #{index + 1} N={m_UniqueNumber}");
-				await m_StreamsController.WaitAnyStream();
+				if (m_LogPacketProgress)
+				{
+					PFLog.Net.Log($"[DataSender.Send] PacketType.{(byte)31} message was send. Bytes: {offset}/{bytes.Count}, #{index + 1} N={m_UniqueNumber}");
+				}
 			}
 			int num2 = index + 1;
 			index = num2;
 		}
 		await m_StreamsController.WaitAllStreams();
+		await WaitForReceiverCompletion();
 		async Task CheckCancel()
 		{
 			CancellationToken interruptSendingCancellationToken2 = m_InterruptSendingCancellationToken;
@@ -127,7 +146,7 @@ public abstract class DataSender
 		}
 	}
 
-	public void OnPlayerLeftRoom(PhotonActorNumber player)
+	public virtual void OnPlayerLeftRoom(PhotonActorNumber player)
 	{
 		m_StreamsController.OnPlayerLeftRoom(player);
 	}
@@ -135,6 +154,16 @@ public abstract class DataSender
 	protected abstract ByteArraySlice GetMetaPackage();
 
 	protected abstract ArraySegment<byte> GetMainPartBytes();
+
+	protected virtual int GetMaxPacketSize()
+	{
+		return m_MaxPacketSize;
+	}
+
+	protected virtual Task WaitForReceiverCompletion()
+	{
+		return Task.CompletedTask;
+	}
 
 	private void Report(int change, int current, int full)
 	{

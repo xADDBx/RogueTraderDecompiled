@@ -55,6 +55,8 @@ public abstract class UnitInteractionComponent : BlueprintComponent, IUnitIntera
 
 	public bool MainPlayerPreferred => true;
 
+	public bool ShowHighlight => false;
+
 	[JsonConstructor]
 	protected UnitInteractionComponent()
 	{

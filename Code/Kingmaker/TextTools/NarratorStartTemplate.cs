@@ -12,11 +12,14 @@ public class NarratorStartTemplate : TextTemplate
 	{
 		public readonly DialogColors Colors;
 
+		public readonly bool ItalicOnly;
+
 		public readonly Stack<Scope> Scopes;
 
-		public Scope(DialogColors colors, Stack<Scope> scopes)
+		public Scope(DialogColors colors, bool italicOnly, Stack<Scope> scopes)
 		{
 			Colors = colors;
+			ItalicOnly = italicOnly;
 			Scopes = scopes;
 		}
 
@@ -31,17 +34,33 @@ public class NarratorStartTemplate : TextTemplate
 
 	private static Stack<Scope> sScopes = new Stack<Scope>();
 
+	internal static bool IsItalicOnly
+	{
+		get
+		{
+			if (sScopes.TryPeek(out var result))
+			{
+				return result.ItalicOnly;
+			}
+			return false;
+		}
+	}
+
 	public override int Balance => 1;
 
-	public static IDisposable GetScope(DialogColors colors)
+	public static IDisposable GetScope(DialogColors colors, bool italicOnly = false)
 	{
-		Scope scope = new Scope(colors, sScopes);
+		Scope scope = new Scope(colors, italicOnly, sScopes);
 		sScopes.Push(scope);
 		return scope;
 	}
 
 	public override string Generate(bool capitalized, List<string> parameters)
 	{
+		if (IsItalicOnly)
+		{
+			return "<i>";
+		}
 		Scope result;
 		DialogColors dialogColors = (sScopes.TryPeek(out result) ? result.Colors : Game.Instance.BlueprintRoot.UIConfig.DialogColors);
 		return "<i><color=#" + ColorUtility.ToHtmlStringRGB(dialogColors.Narrator) + ">";

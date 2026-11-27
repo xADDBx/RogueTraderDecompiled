@@ -57,6 +57,8 @@ public class PartMechanicFeatures : MechanicEntityPart, IHashable
 
 	public FeatureCountableFlag CanPassThroughUnits;
 
+	public FeatureCountableFlag CanPassThroughDestructibleCovers;
+
 	public FeatureCountableFlag CannotBeCriticallyHit;
 
 	public FeatureCountableFlag HealCanCrit;
@@ -141,6 +143,12 @@ public class PartMechanicFeatures : MechanicEntityPart, IHashable
 
 	public FeatureCountableFlag CanBlockWithoutShield;
 
+	public FeatureCountableFlag DoNotTriggerOverwatch;
+
+	public FeatureCountableFlag WeaponSetChangeForbidden;
+
+	public FeatureCountableFlag AnimatedMovementRequired;
+
 	public FeatureCountableFlag CantAct;
 
 	public FeatureCountableFlag CantMove;
@@ -193,6 +201,7 @@ public class PartMechanicFeatures : MechanicEntityPart, IHashable
 		CanShootInMelee = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CanShootInMelee);
 		Vanguard = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.Vanguard);
 		CanPassThroughUnits = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CanPassThroughUnits);
+		CanPassThroughDestructibleCovers = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CanPassThroughDestructibleCovers);
 		CannotBeCriticallyHit = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CannotBeCriticallyHit);
 		HealCanCrit = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.HealCanCrit);
 		IgnoreWeaponForceMove = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.IgnoreWeaponForceMove);
@@ -237,6 +246,9 @@ public class PartMechanicFeatures : MechanicEntityPart, IHashable
 		CantHaveTHP = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CantHaveTHP);
 		CanAffectMomentumIfOutsideOfParty = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CanAffectMomentumIfOutsideOfParty);
 		CanBlockWithoutShield = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.CanBlockWithoutShield);
+		DoNotTriggerOverwatch = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.DoNotTriggerOverwatch);
+		WeaponSetChangeForbidden = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.WeaponSetChangeForbidden);
+		AnimatedMovementRequired = new FeatureCountableFlag(base.Owner, MechanicsFeatureType.AnimatedMovementRequired);
 	}
 
 	protected override void OnAttach()

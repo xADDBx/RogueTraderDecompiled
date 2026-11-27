@@ -114,7 +114,12 @@ public class BugReportVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 
 	public int GetDefaultDevPriorityIndex()
 	{
-		return 3;
+		return ReportingUtils.Instance.GetSuggestedSeverity() switch
+		{
+			ReportingUtils.Severity.Critical => 1, 
+			ReportingUtils.Severity.Major => 2, 
+			_ => 3, 
+		};
 	}
 
 	public OwlcatDropdownVM GetDevPriorityDropDownVM()

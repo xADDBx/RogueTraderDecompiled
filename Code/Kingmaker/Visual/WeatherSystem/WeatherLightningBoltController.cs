@@ -19,7 +19,7 @@ public class WeatherLightningBoltController : WeatherMinMaxRateSpawnController<W
 
 	protected override void Spawn(Camera camera, float weatherIntensity, Vector2 windDirection, float windIntensity)
 	{
-		if (Physics.Raycast(camera.ViewportPointToRay(new Vector3(PFStatefulRandom.Weather.value, PFStatefulRandom.Weather.value, 1f)), out var hitInfo, camera.farClipPlane, m_Settings.RaycastMask))
+		if (Physics.Raycast(camera.ViewportPointToRay(new Vector3(PFStatefulRandom.Visuals.Fx.value, PFStatefulRandom.Visuals.Fx.value, 1f)), out var hitInfo, camera.farClipPlane, m_Settings.RaycastMask))
 		{
 			GameObject gameObject = FxHelper.SpawnFxOnPoint(m_Settings.LightningBoltPrefab, hitInfo.point);
 			SoundEventsManager.PostEvent("WEATHER_Thunder_Distant_Single", gameObject);

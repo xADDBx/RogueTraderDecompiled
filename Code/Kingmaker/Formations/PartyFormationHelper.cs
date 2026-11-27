@@ -46,6 +46,10 @@ public static class PartyFormationHelper
 		{
 			anchorPosConstraintNode = units[GetConstraintRefUnitIndex()].GetNearestNodeXZ();
 		}
+		if (anchorPosConstraintNode != null && !anchorPosConstraintNode.Walkable)
+		{
+			anchorPosConstraintNode = anchorPosConstraintNode.Vector3Position.GetNearestNodeXZ();
+		}
 		if (anchorPosConstraintNode != null)
 		{
 			Constraint.constrainArea = true;

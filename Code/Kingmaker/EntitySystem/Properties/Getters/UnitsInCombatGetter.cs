@@ -5,6 +5,8 @@ using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Properties.BaseGetter;
+using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Parts;
 
 namespace Kingmaker.EntitySystem.Properties.Getters;
 
@@ -16,11 +18,13 @@ public class UnitsInCombatGetter : PropertyGetter, PropertyContextAccessor.IMech
 
 	protected override int GetBaseValue()
 	{
-		List<BaseUnitEntity> list = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat).ToList();
+		MechanicsContext mechanicContext = this.GetMechanicContext();
+		MechanicEntity interactor = mechanicContext.MaybeCaster;
+		List<BaseUnitEntity> list = Game.Instance.State.AllBaseUnitsIncludingSpawning.Where((BaseUnitEntity p) => !p.IsUntargetableFor(interactor) && !p.LifeState.IsDead && p.IsInCombat).ToList();
 		List<BaseUnitEntity> list2 = new List<BaseUnitEntity>();
 		foreach (BaseUnitEntity item in list)
 		{
-			using (this.GetMechanicContext().GetDataScope(item))
+			using (mechanicContext.GetDataScope(item))
 			{
 				if (Conditions.Check())
 				{

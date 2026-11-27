@@ -19,6 +19,7 @@ using Kingmaker.Utility;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
+using UnityEngine;
 
 namespace Kingmaker.UnitLogic.Abilities.Components;
 
@@ -41,6 +42,8 @@ public class AbilityCustomBladeDance : AbilityCustomLogic
 	[ShowIf("UseSpecificWeaponClassification")]
 	public WeaponClassification Classification;
 
+	public bool TargetOnlyEnemies;
+
 	[UsedImplicitly]
 	private bool CustomSourceWeapon
 	{
@@ -60,10 +63,14 @@ public class AbilityCustomBladeDance : AbilityCustomLogic
 		return GetPossibleTargetsList(caster).Random(PFStatefulRandom.Mechanics);
 	}
 
-	private static List<MechanicEntity> GetPossibleTargetsList(MechanicEntity caster)
+	private List<MechanicEntity> GetPossibleTargetsList(MechanicEntity caster)
 	{
-		IEnumerable<BaseUnitEntity> second = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => CheckUnitTargetable(caster, p));
-		return Game.Instance.State.DestructibleEntities.Where((DestructibleEntity p) => CheckDestructibleTargetable(caster, p)).Concat<MechanicEntity>(second).ToList();
+		IEnumerable<BaseUnitEntity> enumerable = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => CheckUnitTargetable(caster, p, TargetOnlyEnemies));
+		if (TargetOnlyEnemies)
+		{
+			return ((IEnumerable<MechanicEntity>)enumerable).ToList();
+		}
+		return Game.Instance.State.DestructibleEntities.Where((DestructibleEntity p) => CheckDestructibleTargetable(caster, p)).Concat<MechanicEntity>(enumerable).ToList();
 	}
 
 	public override IEnumerator<AbilityDeliveryTarget> Deliver(AbilityExecutionContext context, TargetWrapper targetWrapper)
@@ -99,7 +106,7 @@ public class AbilityCustomBladeDance : AbilityCustomLogic
 		{
 			if (currentTarget == null)
 			{
-				currentTarget = possibleTargets.Where((MechanicEntity p) => CheckEntityTargetable(caster, p)).Random(PFStatefulRandom.Mechanics);
+				currentTarget = possibleTargets.Where((MechanicEntity p) => CheckEntityTargetable(caster, p, TargetOnlyEnemies)).Random(PFStatefulRandom.Mechanics);
 				if (currentTarget == null)
 				{
 					break;
@@ -136,24 +143,33 @@ public class AbilityCustomBladeDance : AbilityCustomLogic
 		}
 	}
 
-	public static bool CheckEntityTargetable(MechanicEntity caster, MechanicEntity entity)
+	public static bool CheckEntityTargetable(MechanicEntity caster, MechanicEntity entity, bool targetOnlyEnemies)
 	{
 		if (!(entity is BaseUnitEntity unit))
 		{
 			if (entity is DestructibleEntity entity2)
 			{
-				return CheckDestructibleTargetable(caster, entity2);
+				return !targetOnlyEnemies && CheckDestructibleTargetable(caster, entity2);
 			}
 			return false;
 		}
-		return CheckUnitTargetable(caster, unit);
+		return CheckUnitTargetable(caster, unit, targetOnlyEnemies);
 	}
 
-	public static bool CheckUnitTargetable(MechanicEntity caster, BaseUnitEntity unit)
+	public static bool CheckUnitTargetable(MechanicEntity caster, BaseUnitEntity unit, bool targetOnlyEnemies)
 	{
-		if (!unit.IsDeadOrUnconscious && !unit.Features.IsUntargetable && unit.IsInCombat && unit != caster)
+		return CheckUnitTargetable(caster, caster.Position, unit, targetOnlyEnemies);
+	}
+
+	public static bool CheckUnitTargetable(MechanicEntity caster, Vector3 casterPosition, BaseUnitEntity unit, bool targetOnlyEnemies)
+	{
+		if (!unit.IsDeadOrUnconscious && !unit.IsUntargetableFor(caster) && unit.IsInCombat && unit != caster && unit.DistanceToInCells(casterPosition, caster.SizeRect, caster.Forward) <= 1)
 		{
-			return unit.InRangeInCells(caster, 1);
+			if (targetOnlyEnemies)
+			{
+				return caster.IsEnemy(unit);
+			}
+			return true;
 		}
 		return false;
 	}

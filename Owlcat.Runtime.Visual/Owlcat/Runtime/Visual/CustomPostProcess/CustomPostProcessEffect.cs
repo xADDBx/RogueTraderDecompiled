@@ -79,21 +79,17 @@ public sealed class CustomPostProcessEffect : ScriptableObject, IEquatable<Custo
 
 	public bool Equals(CustomPostProcessEffect other)
 	{
-		if ((object)other == null)
-		{
-			return false;
-		}
 		if ((object)this == other)
 		{
 			return true;
 		}
-		bool num = this;
-		bool flag = other;
-		if (num && flag)
+		bool flag = this;
+		bool flag2 = other;
+		if (!flag || !flag2)
 		{
-			return m_OriginalAssetId == other.m_OriginalAssetId;
+			return flag == flag2;
 		}
-		return false;
+		return m_OriginalAssetId == other.m_OriginalAssetId;
 	}
 
 	public override bool Equals(object obj)
@@ -116,11 +112,11 @@ public sealed class CustomPostProcessEffect : ScriptableObject, IEquatable<Custo
 
 	public static bool operator ==(CustomPostProcessEffect left, CustomPostProcessEffect right)
 	{
-		return object.Equals(left, right);
+		return left?.Equals(right) ?? (!right);
 	}
 
 	public static bool operator !=(CustomPostProcessEffect left, CustomPostProcessEffect right)
 	{
-		return !object.Equals(left, right);
+		return !(left == right);
 	}
 }

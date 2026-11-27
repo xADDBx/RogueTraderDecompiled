@@ -29,6 +29,10 @@ public class GameModeType
 
 	public static readonly GameModeType StarSystem = new GameModeType("StarSystem");
 
+	public static readonly GameModeType ProcessionalMap = new GameModeType("ProcessionalMap");
+
+	public static readonly GameModeType CutsceneProcessionalMap = new GameModeType("CutsceneProcessionalMap");
+
 	public readonly int Index;
 
 	public readonly string Name;

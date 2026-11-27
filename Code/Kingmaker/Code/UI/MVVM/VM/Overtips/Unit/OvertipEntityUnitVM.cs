@@ -25,6 +25,10 @@ public class OvertipEntityUnitVM : OvertipEntityVM
 
 	public readonly UnitBuffPartVM BuffPartVM;
 
+	public readonly OvertipTrailBlockVM TrailBlockVM;
+
+	public readonly OvertipAreaEffectOutlineVM AreaEffectOutlineVM;
+
 	public readonly OvertipCombatTextBlockVM CombatTextBlockVM;
 
 	public readonly OvertipBarkBlockVM BarkBlockVM;
@@ -61,7 +65,7 @@ public class OvertipEntityUnitVM : OvertipEntityVM
 
 	public ReactiveProperty<bool> IsBarkActive => BarkBlockVM?.IsBarkActive;
 
-	protected override bool IsBarkingNow => IsBarkActive.Value;
+	public override bool ForceOnScreen => IsBarkActive?.Value ?? false;
 
 	public float? DeathDelay
 	{
@@ -108,6 +112,22 @@ public class OvertipEntityUnitVM : OvertipEntityVM
 	}
 
 	public bool IsInCameraFrustum => Unit?.IsInCameraFrustum ?? false;
+
+	protected override bool UpdateEnabled
+	{
+		get
+		{
+			if (!ForceOnScreen)
+			{
+				if (IsInCameraFrustum)
+				{
+					return !base.IsCutscene;
+				}
+				return false;
+			}
+			return true;
+		}
+	}
 
 	protected override Vector3 GetEntityPosition()
 	{
@@ -160,6 +180,8 @@ public class OvertipEntityUnitVM : OvertipEntityVM
 		AddDisposable(HealthBlockVM = new OvertipHealthBlockVM(UnitState));
 		AddDisposable(NameBlockVM = new OvertipNameBlockVM(UnitState));
 		AddDisposable(BuffPartVM = new UnitBuffPartVM(unit));
+		AddDisposable(TrailBlockVM = new OvertipTrailBlockVM(UnitState));
+		AddDisposable(AreaEffectOutlineVM = new OvertipAreaEffectOutlineVM(UnitState));
 		AddDisposable(CombatTextBlockVM = new OvertipCombatTextBlockVM(unit, Position));
 		AddDisposable(BarkBlockVM = new OvertipBarkBlockVM());
 		AddDisposable(CoverBlockVM = new OvertipCoverBlockVM(UnitState));

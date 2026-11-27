@@ -1,5 +1,6 @@
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Attributes;
+using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.ElementsSystem;
@@ -11,6 +12,7 @@ using UnityEngine;
 namespace Kingmaker.Code.Designers.Mechanics.Facts;
 
 [AllowedOn(typeof(BlueprintUnit))]
+[AllowedOn(typeof(BlueprintUnitFact))]
 [TypeId("a56ab30bce234409b921a38d80d6650d")]
 public class UnitPreparationRoundEndTrigger : UnitFactComponentDelegate, IPreparationTurnEndHandler, ISubscriber, IHashable
 {
@@ -26,7 +28,7 @@ public class UnitPreparationRoundEndTrigger : UnitFactComponentDelegate, IPrepar
 
 	public void HandleEndPreparationTurn()
 	{
-		if (base.Owner.IsInCombat)
+		if (base.Owner.IsInCombat && !base.Owner.IsPreview)
 		{
 			RunActions();
 		}

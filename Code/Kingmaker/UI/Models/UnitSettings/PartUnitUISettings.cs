@@ -455,7 +455,7 @@ public class PartUnitUISettings : BaseUnitPart, IHashable
 			foreach (AbilityWrapper item in list)
 			{
 				ActionPanelLogic component = item.Blueprint.GetComponent<ActionPanelLogic>();
-				if ((component != null && !component.AutoFillConditions.Check()) || m_AlreadyAutomaticallyAdded.Contains(item.Blueprint, item.SourceItem))
+				if ((component != null && !component.AutoFillConditions.Check()) || m_AlreadyAutomaticallyAdded.Contains(item.Blueprint, item.SourceItem) || SlotsContainAbility(item))
 				{
 					continue;
 				}
@@ -498,24 +498,29 @@ public class PartUnitUISettings : BaseUnitPart, IHashable
 		Ability ability = newAbility.Ability;
 		if (ability != null && ability.Data.SourceItemIsWeapon)
 		{
-			return Slots.Any(delegate(MechanicActionBarSlot slot)
-			{
-				if (slot is MechanicActionBarSlotMemorizedSpell mechanicActionBarSlotMemorizedSpell)
-				{
-					return newAbility.SpellSlot == mechanicActionBarSlotMemorizedSpell.SpellSlot;
-				}
-				if (slot is MechanicActionBarSlotSpontaneousSpell mechanicActionBarSlotSpontaneousSpell)
-				{
-					return newAbility.SpontaneousSpell == mechanicActionBarSlotSpontaneousSpell.Spell;
-				}
-				if (slot is MechanicActionBarSlotAbility mechanicActionBarSlotAbility)
-				{
-					return newAbility.Ability?.Data == mechanicActionBarSlotAbility.Ability;
-				}
-				return slot is MechanicActionBarSlotActivableAbility mechanicActionBarSlotActivableAbility && newAbility.ActivatableAbility == mechanicActionBarSlotActivableAbility.ActivatableAbility;
-			});
+			return SlotsContainAbility(newAbility);
 		}
 		return false;
+	}
+
+	private bool SlotsContainAbility(AbilityWrapper newAbility)
+	{
+		return Slots.Any(delegate(MechanicActionBarSlot slot)
+		{
+			if (slot is MechanicActionBarSlotMemorizedSpell mechanicActionBarSlotMemorizedSpell)
+			{
+				return newAbility.SpellSlot == mechanicActionBarSlotMemorizedSpell.SpellSlot;
+			}
+			if (slot is MechanicActionBarSlotSpontaneousSpell mechanicActionBarSlotSpontaneousSpell)
+			{
+				return newAbility.SpontaneousSpell == mechanicActionBarSlotSpontaneousSpell.Spell;
+			}
+			if (slot is MechanicActionBarSlotAbility mechanicActionBarSlotAbility)
+			{
+				return newAbility.Ability?.Data == mechanicActionBarSlotAbility.Ability;
+			}
+			return slot is MechanicActionBarSlotActivableAbility mechanicActionBarSlotActivableAbility && newAbility.ActivatableAbility == mechanicActionBarSlotActivableAbility.ActivatableAbility;
+		});
 	}
 
 	public List<MechanicActionBarSlot> GetMomentumSlots()
@@ -567,6 +572,35 @@ public class PartUnitUISettings : BaseUnitPart, IHashable
 				};
 				m_AlreadyAutomaticallyAdded.Remove(ability.Data.Blueprint, ability.Data.SourceItem);
 			}
+		}
+	}
+
+	public int IndexOfAbilitySlot([CanBeNull] Ability ability)
+	{
+		if (Slots == null || ability == null)
+		{
+			return -1;
+		}
+		for (int i = 0; i < Slots.Count; i++)
+		{
+			if (Slots[i] is MechanicActionBarSlotAbility mechanicActionBarSlotAbility && mechanicActionBarSlotAbility.IsSameAbility(ability))
+			{
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	public void ReplaceAbilityInSlot([CanBeNull] Ability from, [CanBeNull] Ability to)
+	{
+		int num = IndexOfAbilitySlot(from);
+		if (from != null)
+		{
+			RemoveSlot(from);
+		}
+		if (num >= 0 && to != null)
+		{
+			SetSlot(base.Owner, to, num);
 		}
 	}
 

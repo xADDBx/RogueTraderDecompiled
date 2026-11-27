@@ -6,6 +6,7 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.StateHasher.Hashers;
 using Kingmaker.UnitLogic.Mechanics;
@@ -60,8 +61,14 @@ public class PlayerTimer : ITimer, IHashable
 	[JsonProperty]
 	private float m_TimeLeft;
 
+	[JsonProperty("m_IsPaused")]
+	private bool m_IsForcePaused;
+
 	[JsonProperty]
-	private bool m_IsPaused;
+	private readonly EntityRef<MechanicEntity> m_TurnOwner;
+
+	[JsonProperty]
+	private bool m_IsSuspended;
 
 	public float TimeLeft => m_TimeLeft;
 
@@ -77,15 +84,41 @@ public class PlayerTimer : ITimer, IHashable
 	[CanBeNull]
 	public MechanicsContext SourceContext => m_Context;
 
+	public bool IsForcePaused
+	{
+		get
+		{
+			return m_IsForcePaused;
+		}
+		set
+		{
+			m_IsForcePaused = value;
+		}
+	}
+
+	public EntityRef<MechanicEntity> TurnOwner => m_TurnOwner;
+
+	public bool IsSuspended
+	{
+		get
+		{
+			return m_IsSuspended;
+		}
+		set
+		{
+			m_IsSuspended = value;
+		}
+	}
+
 	public bool IsPaused
 	{
 		get
 		{
-			return m_IsPaused;
-		}
-		set
-		{
-			m_IsPaused = value;
+			if (!m_IsForcePaused)
+			{
+				return m_IsSuspended;
+			}
+			return true;
 		}
 	}
 
@@ -102,6 +135,10 @@ public class PlayerTimer : ITimer, IHashable
 		m_TimeLeft = (m_Duration = duration);
 		m_Scope = scope;
 		m_Blueprint = timerBp;
+		if (scope == ScopeType.CombatTurn)
+		{
+			m_TurnOwner = Game.Instance.TurnController.CurrentUnit;
+		}
 		m_MechanicEntityData = MechanicEntityData.CurrentEntity;
 		m_InteractingUnitData = ContextData<InteractingUnitData>.Current?.Unit;
 		m_FactRef = new EntityFactRef(ContextData<FactData>.Current?.Fact as EntityFact);
@@ -112,7 +149,7 @@ public class PlayerTimer : ITimer, IHashable
 
 	public bool Tick()
 	{
-		if (m_IsPaused)
+		if (IsPaused)
 		{
 			return false;
 		}
@@ -177,7 +214,11 @@ public class PlayerTimer : ITimer, IHashable
 		Hash128 val9 = StructHasher<EntityFactRef>.GetHash128(ref obj);
 		result.Append(ref val9);
 		result.Append(ref m_TimeLeft);
-		result.Append(ref m_IsPaused);
+		result.Append(ref m_IsForcePaused);
+		EntityRef<MechanicEntity> obj2 = m_TurnOwner;
+		Hash128 val10 = StructHasher<EntityRef<MechanicEntity>>.GetHash128(ref obj2);
+		result.Append(ref val10);
+		result.Append(ref m_IsSuspended);
 		return result;
 	}
 }

@@ -190,7 +190,7 @@ public class TutorialBigWindowConsoleView : TutorialWindowConsoleView<TutorialMo
 		if (IsGlossaryMode.Value)
 		{
 			OwlcatMultiButton firstGlossaryFocus = m_FirstGlossaryFocus;
-			TooltipBaseTemplate linkTooltipTemplate = TooltipHelper.GetLinkTooltipTemplate(LinkKey);
+			TooltipBaseTemplate linkTooltipTemplate = GetLinkTooltipTemplate(LinkKey);
 			ConsoleNavigationBehaviour navigationBehaviour = NavigationBehaviour;
 			firstGlossaryFocus.ShowTooltip(linkTooltipTemplate, default(TooltipConfig), null, navigationBehaviour);
 		}

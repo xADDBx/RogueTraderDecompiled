@@ -43,14 +43,15 @@ public class SpaceSystemNavigationButtonsPCView : SpaceSystemNavigationButtonsBa
 		}));
 		AddDisposable(m_TravelButton.OnHoverAsObservable().Subscribe(delegate(bool state)
 		{
-			if (!state)
+			string text = (state ? TravelToSystemLabel() : string.Empty);
+			if (string.IsNullOrEmpty(text))
 			{
 				m_TravelLabelFadeAnimator.DisappearAnimation();
 			}
 			else
 			{
+				m_TravelLabelText.text = text;
 				m_TravelLabelFadeAnimator.AppearAnimation();
-				m_TravelLabelText.text = TravelToSystemLabel();
 			}
 		}));
 		AddDisposable(m_CreateWayButton.OnLeftClickAsObservable().Subscribe(delegate
@@ -80,16 +81,15 @@ public class SpaceSystemNavigationButtonsPCView : SpaceSystemNavigationButtonsBa
 	private string TravelToSystemLabel()
 	{
 		SectorMapPassageEntity passage = base.ViewModel.GetPassage();
-		if (passage == null)
+		if (passage != null)
 		{
-			return string.Empty;
+			BlueprintSectorMapPointStarSystem blueprintSectorMapPointStarSystem = base.ViewModel.BlueprintSectorMapPointStarSystem;
+			if (blueprintSectorMapPointStarSystem == null || !blueprintSectorMapPointStarSystem.IsFakeSystem)
+			{
+				return string.Format(UIStrings.Instance.GlobalMap.TravelToWithRoute, base.ViewModel.SystemName.Value, Environment.NewLine, "<color=#" + ColorUtility.ToHtmlStringRGBA(m_DifficultyHintPanelTextsColors[(int)passage.CurrentDifficulty]) + ">" + UIStrings.Instance.GlobalMapPassages.GetDifficultyString(passage.CurrentDifficulty) + "</color>");
+			}
 		}
-		BlueprintSectorMapPointStarSystem blueprintSectorMapPointStarSystem = base.ViewModel.BlueprintSectorMapPointStarSystem;
-		if (blueprintSectorMapPointStarSystem != null && blueprintSectorMapPointStarSystem.IsFakeSystem)
-		{
-			return UIStrings.Instance.GlobalMap.TravelToFakeSystem;
-		}
-		return string.Format(UIStrings.Instance.GlobalMap.TravelToWithRoute, base.ViewModel.SystemName.Value, Environment.NewLine, "<color=#" + ColorUtility.ToHtmlStringRGBA(m_DifficultyHintPanelTextsColors[(int)passage.CurrentDifficulty]) + ">" + UIStrings.Instance.GlobalMapPassages.GetDifficultyString(passage.CurrentDifficulty) + "</color>");
+		return string.Empty;
 	}
 
 	protected override void WayIsOpen(bool open)

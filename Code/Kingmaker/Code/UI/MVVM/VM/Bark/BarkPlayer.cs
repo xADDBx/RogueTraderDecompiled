@@ -29,7 +29,7 @@ public static class BarkPlayer
 			return null;
 		}
 		string voiceOver = (playVoiceOver ? text.GetVoiceOverSound() : null);
-		if (Game.Instance.CurrentMode == GameModeType.StarSystem)
+		if (Game.Instance.CurrentMode == GameModeType.StarSystem || Game.Instance.CurrentMode == GameModeType.ProcessionalMap)
 		{
 			return BarkExploration(entity, text.Text, duration, voiceOver);
 		}

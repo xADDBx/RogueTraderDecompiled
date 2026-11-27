@@ -44,13 +44,22 @@ public class BlueprintJsonWrapper
 	{
 		using (CodeTimer.New("Saving blueprint"))
 		{
+			string name = Data.name;
+			string assetId = AssetId;
 			Data.name = Path.GetFileNameWithoutExtension(path);
 			AssetId = Data.AssetGuid;
-			using (FileStream stream = File.Open(path, FileMode.Create, FileAccess.Write, FileShare.None))
+			try
 			{
+				using FileStream stream = File.Open(path, FileMode.Create, FileAccess.Write, FileShare.None);
 				using StreamWriter streamWriter = new StreamWriter(stream);
 				Json.Serializer.Serialize(streamWriter, this);
 				streamWriter.Flush();
+			}
+			catch
+			{
+				Data.name = name;
+				AssetId = assetId;
+				throw;
 			}
 			IsDirty = false;
 		}

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Controllers.TurnBased;
@@ -85,7 +84,7 @@ public class UnitPartBonusAbility : BaseUnitPart, IInitiatorRulebookHandler<Rule
 
 	public bool HasBonusAbilityUsage(AbilityData ability)
 	{
-		return m_Bonuses.Any((BonusAbilityData x) => x.IsCorrectAbility(ability));
+		return GetBestBonusAbilityUsage(ability) != null;
 	}
 
 	private BonusAbilityData GetBestBonusAbilityUsage(AbilityData ability)
@@ -94,7 +93,7 @@ public class UnitPartBonusAbility : BaseUnitPart, IInitiatorRulebookHandler<Rule
 		for (int i = 0; i < m_Bonuses.Count; i++)
 		{
 			BonusAbilityData bonusAbilityData2 = m_Bonuses[i];
-			if (bonusAbilityData2.IsCorrectAbility(ability) && (bonusAbilityData == null || bonusAbilityData2.CostBonus < bonusAbilityData.CostBonus))
+			if (bonusAbilityData2.Count > 0 && bonusAbilityData2.IsCorrectAbility(ability) && (bonusAbilityData == null || bonusAbilityData2.CostBonus < bonusAbilityData.CostBonus))
 			{
 				bonusAbilityData = bonusAbilityData2;
 			}
@@ -104,6 +103,11 @@ public class UnitPartBonusAbility : BaseUnitPart, IInitiatorRulebookHandler<Rule
 
 	public void AddBonusAbility(EntityFactSource source, int count, int costBonus, RestrictionsHolder.Reference restrictions, bool ignoreMinimalCost = false)
 	{
+		if (count <= 0)
+		{
+			Logger.Log($"Skip bonus ability usage: count={count}. Source={source}. Owner={base.Owner}");
+			return;
+		}
 		BonusAbilityData bonusAbilityData = new BonusAbilityData(count, source, costBonus, restrictions, ignoreMinimalCost);
 		m_Bonuses.Add(bonusAbilityData);
 		Logger.Log($"Add bonus ability usage. {bonusAbilityData}. Owner={base.Owner}");

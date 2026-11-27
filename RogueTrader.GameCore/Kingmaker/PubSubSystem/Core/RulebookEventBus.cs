@@ -76,7 +76,11 @@ public class RulebookEventBus
 	{
 		if (subscriber != null)
 		{
-			GlobalRulebookSubscribers.Subscribe(subscriber, proxy);
+			IEntity entity = proxy?.GetSubscribingEntity() ?? (subscriber as IEntitySubscriber)?.GetSubscribingEntity();
+			if (entity == null || !entity.IsPreview)
+			{
+				GlobalRulebookSubscribers.Subscribe(subscriber, proxy);
+			}
 		}
 	}
 

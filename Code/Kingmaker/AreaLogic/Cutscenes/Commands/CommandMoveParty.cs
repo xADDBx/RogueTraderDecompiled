@@ -84,7 +84,9 @@ public class CommandMoveParty : CommandBase
 	[ShowIf("MoveWithFormation")]
 	public float FormationSpaceFactor = 1f;
 
-	private readonly double m_Timeout = 20.0;
+	[SerializeField]
+	[Tooltip("Timeout in case something breaks, forces this command to stop after this many seconds")]
+	private float m_Timeout = 20f;
 
 	private const float FOLLOWER_POSITION_TOLERANCE = 0.5f;
 
@@ -173,7 +175,7 @@ public class CommandMoveParty : CommandBase
 			commandData.AffectedUnits.Add(affectedUnit);
 			if (!skipping)
 			{
-				affectedUnit.Path = PathfindingService.Instance.FindPathRT_Delayed(character.MovementAgent, affectedUnit.TargetPosition, 0.3f, 1, delegate(ForcedPath path)
+				affectedUnit.Path = RealTimePathfindingService.Instance.FindPathRT_Delayed(character.MovementAgent, affectedUnit.TargetPosition, 0.3f, 1, delegate(ForcedPath path)
 				{
 					affectedUnit.Path = null;
 					if (path.error)
@@ -267,7 +269,7 @@ public class CommandMoveParty : CommandBase
 	protected override void OnSetTime(double time, CutscenePlayerData player)
 	{
 		Data commandData = player.GetCommandData<Data>(this);
-		if (time > m_Timeout)
+		if (time > (double)m_Timeout)
 		{
 			InterruptImpl(commandData);
 		}

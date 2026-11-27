@@ -148,9 +148,9 @@ public class PartStatsContainer : MechanicEntityPart, IHashable
 	}
 
 	[CanBeNull]
-	public ModifiableValue GetStat(StatType type, bool canBeNull = false)
+	public ModifiableValue GetStatRaw(StatType type, bool canBeNull = false)
 	{
-		return Container.GetStat(type, canBeNull);
+		return Container.GetStatRaw(type, canBeNull);
 	}
 
 	[NotNull]

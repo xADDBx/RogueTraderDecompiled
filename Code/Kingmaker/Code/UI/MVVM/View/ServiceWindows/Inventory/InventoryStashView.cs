@@ -12,6 +12,7 @@ using Kingmaker.UI.Common;
 using Kingmaker.UI.Common.Animations;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.Core.Utility;
+using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UniRx;
 using TMPro;
@@ -65,6 +66,13 @@ public abstract class InventoryStashView : ViewBase<InventoryStashVM>, IVendorBu
 		m_InsertableSlotsGroup.Or(null)?.Bind(base.ViewModel.InsertableSlotsGroup);
 		m_ItemsFilter.Bind(base.ViewModel.ItemsFilter);
 		AddDisposable(EventBus.Subscribe(this));
+		if (GamePad.Instance.Switch2MouseModeActive)
+		{
+			AddDisposable(ObservableExtensions.Subscribe(MainThreadDispatcher.UpdateAsObservable(), delegate
+			{
+				m_ItemSlotsGroup.TryHandleSwitch2MouseScroll();
+			}));
+		}
 		if (base.ViewModel.Unit == null)
 		{
 			return;

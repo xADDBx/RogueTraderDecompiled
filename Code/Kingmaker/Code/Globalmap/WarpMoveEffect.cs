@@ -1,3 +1,4 @@
+using Kingmaker.Sound.Base;
 using Kingmaker.View;
 using Kingmaker.Visual.Particles;
 using UnityEngine;
@@ -75,11 +76,21 @@ public class WarpMoveEffect : MonoBehaviour
 
 	private static readonly int WarpSpeedShaderProperty = Shader.PropertyToID("_ScrollBaseMap");
 
+	public GameObject SpawnedLight1 => m_Light1;
+
+	public GameObject SpawnedLight2 => m_Light2;
+
+	public uint SoundToStopOnDestroy { get; set; }
+
 	private void OnDestroy()
 	{
 		Object.Destroy(m_Light1);
 		Object.Destroy(m_Light2);
 		CameraRig.Instance.StopShake();
+		if (SoundToStopOnDestroy != 0)
+		{
+			SoundEventsManager.StopPlayingById(SoundToStopOnDestroy);
+		}
 	}
 
 	public void Start()

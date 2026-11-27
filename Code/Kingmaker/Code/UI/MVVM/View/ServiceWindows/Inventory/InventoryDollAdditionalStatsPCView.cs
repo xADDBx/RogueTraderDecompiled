@@ -121,7 +121,7 @@ public class InventoryDollAdditionalStatsPCView : CharInfoComponentView<Inventor
 		}));
 		AddDisposable(base.ViewModel.Unit.Subscribe(delegate(BaseUnitEntity u)
 		{
-			m_ResolveTooltip.gameObject.SetActive(!u.IsPet);
+			m_ResolveTooltip.gameObject.SetActive(u != null && !u.IsPet);
 		}));
 	}
 

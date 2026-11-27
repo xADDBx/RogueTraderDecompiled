@@ -1,5 +1,6 @@
 using System;
 using Kingmaker.Localization;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using UnityEngine;
 
 namespace Kingmaker.Blueprints.Root.Strings;
@@ -157,6 +158,8 @@ public class UITooltips
 
 	public LocalizedString DesperateMeasureAbility;
 
+	public LocalizedString InsanityAbility;
+
 	public LocalizedString HitChances;
 
 	public LocalizedString HitChancesEffectiveDistance;
@@ -228,6 +231,9 @@ public class UITooltips
 	public LocalizedString CoverAvoidance;
 
 	public LocalizedString BlockAvoidance;
+
+	[InfoBox("Name of the projectile-redirection line in the hit-chance prediction over an enemy, telling the player how much of the shot the target is expected to send into somebody else.")]
+	public LocalizedString RedirectionAvoidance;
 
 	public LocalizedString YouWillGainTitle;
 
@@ -318,4 +324,9 @@ public class UITooltips
 	public LocalizedString NecronTimerHeader;
 
 	public LocalizedString NecronTimerDescription;
+
+	[Header("Miraculist")]
+	public LocalizedString OneOfTheAbilitiesWillBeCasted;
+
+	public LocalizedString DependsOnTheTrailAbilityWillBeCasted;
 }

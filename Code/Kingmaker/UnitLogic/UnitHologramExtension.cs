@@ -10,6 +10,7 @@ using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View;
 using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.CharacterSystem;
+using Kingmaker.Visual.MaterialEffects;
 using Owlcat.Runtime.Core.Logging;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
@@ -56,6 +57,10 @@ public static class UnitHologramExtension
 				gameObject.transform.parent = transform.transform;
 				gameObject.transform.localRotation = Quaternion.identity;
 				gameObject.transform.localScale = Vector3.one;
+				if (unitEntityView.TryGetComponent<StandardMaterialController>(out var component))
+				{
+					component.InvalidateRenderersAndMaterials();
+				}
 			}
 			unitHologram.Setup(unitEntityView, unit.View);
 		}

@@ -107,7 +107,7 @@ public class OvertipTorpedoUnitView : BaseOvertipView<OvertipEntityUnitVM>, IPoi
 	protected override void BindViewImplementation()
 	{
 		base.BindViewImplementation();
-		base.gameObject.name = base.ViewModel.UnitUIWrapper.Name + "_TorpedoUnitOvertip";
+		base.gameObject.name = base.ViewModel.UnitUIWrapper.BlueprintName + "_TorpedoUnitOvertip";
 		m_OvertipTorpedoHealthBlockView.Initialize(m_Visibility);
 		m_OvertipTorpedoHealthBlockView.Bind(base.ViewModel.HealthBlockVM);
 		m_NameBlockPCView.Bind(base.ViewModel.HitChanceBlockVM);

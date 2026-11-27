@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using JetBrains.Annotations;
 using UnityEngine;
 
@@ -68,6 +69,43 @@ public static class BlueprintExtenstions
 	public static BlueprintComponentsEnumerator<T> GetComponents<T>([CanBeNull] this BlueprintScriptableObject blueprint)
 	{
 		return new BlueprintComponentsEnumerator<T>(blueprint);
+	}
+
+	[CanBeNull]
+	public static T GetEnabledComponent<T>([CanBeNull] this BlueprintScriptableObject blueprint)
+	{
+		if (blueprint == null)
+		{
+			return default(T);
+		}
+		for (int i = 0; i < blueprint.ComponentsArray.Length; i++)
+		{
+			if (!blueprint.ComponentsArray[i].Disabled)
+			{
+				BlueprintComponent blueprintComponent = blueprint.ComponentsArray[i];
+				if (blueprintComponent is T)
+				{
+					return (T)(object)((blueprintComponent is T) ? blueprintComponent : null);
+				}
+			}
+		}
+		return default(T);
+	}
+
+	public static IEnumerable<T> GetEnabledComponents<T>([CanBeNull] this BlueprintScriptableObject blueprint)
+	{
+		if (blueprint == null)
+		{
+			yield break;
+		}
+		BlueprintComponent[] componentsArray = blueprint.ComponentsArray;
+		foreach (BlueprintComponent blueprintComponent in componentsArray)
+		{
+			if (!blueprintComponent.Disabled && blueprintComponent is T)
+			{
+				yield return (T)(object)((blueprintComponent is T) ? blueprintComponent : null);
+			}
+		}
 	}
 
 	public static string NameSafe(this ScriptableObject obj)

@@ -16,7 +16,13 @@ public struct EtudeShowCounterUIStruct
 	[ShowIf("ShowSubLabel")]
 	public string SubLabel;
 
+	public bool ShowAdditionalLabel;
+
+	public string AdditionalLabel;
+
 	public Func<int> ValueGetter;
 
 	public Func<int> TargetValueGetter;
+
+	public Func<int> AdditionalValueGetter;
 }

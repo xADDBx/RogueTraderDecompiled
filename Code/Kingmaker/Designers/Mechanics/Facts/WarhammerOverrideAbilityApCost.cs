@@ -11,6 +11,7 @@ using Kingmaker.Items;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Mechanics.Blueprints;
 using Kingmaker.UnitLogic.Mechanics.Facts;
@@ -56,6 +57,10 @@ public class WarhammerOverrideAbilityApCost : MechanicEntityFactComponentDelegat
 	[ShowIf("CostBonus")]
 	[InfoBox("Оставьте -1, если переопределять минимальный Cost не нужно")]
 	private int m_costMinimum = -1;
+
+	[SerializeField]
+	[InfoBox("Снимает доплату +1 AP за атаку парным оружием")]
+	private bool m_IgnoreTwoWeaponFightingPenalty;
 
 	[InfoBox(Text = "Ability или группа, к которым нужно применять изменение стоимости AP. Если оба не заданы, применяется к текущей")]
 	[SerializeField]
@@ -126,28 +131,20 @@ public class WarhammerOverrideAbilityApCost : MechanicEntityFactComponentDelegat
 		}
 		if (AffectOnlyMelee)
 		{
-			ItemEntityWeapon weapon = evt.Weapon;
-			if (weapon == null || !weapon.Blueprint.IsMelee)
+			AbilityData abilityData = evt.AbilityData;
+			if ((object)abilityData == null || !abilityData.IsMelee)
 			{
 				return;
 			}
 		}
-		if (AffectOnlyRanged)
-		{
-			ItemEntityWeapon weapon2 = evt.Weapon;
-			if (weapon2 == null || !weapon2.Blueprint.IsRanged)
-			{
-				return;
-			}
-		}
-		if ((AffectOnlyAoE && !evt.Blueprint.IsAoE) || (AffectOnlyBurst && !evt.Blueprint.IsBurst))
+		if ((AffectOnlyRanged && (evt.Weapon == null || evt.AbilityData.IsMelee)) || (AffectOnlyAoE && !evt.Blueprint.IsAoE) || (AffectOnlyBurst && !evt.Blueprint.IsBurst))
 		{
 			return;
 		}
 		if (AffectOnlyHeavy)
 		{
-			ItemEntityWeapon weapon3 = evt.Weapon;
-			if (weapon3 == null || weapon3.Blueprint.Heaviness != WeaponHeaviness.Heavy)
+			ItemEntityWeapon weapon = evt.Weapon;
+			if (weapon == null || weapon.Blueprint.Heaviness != WeaponHeaviness.Heavy)
 			{
 				return;
 			}
@@ -168,6 +165,10 @@ public class WarhammerOverrideAbilityApCost : MechanicEntityFactComponentDelegat
 		if (m_overrideMode == WeaponAPParameter.Zero)
 		{
 			evt.CostOverride = 0;
+		}
+		if (m_IgnoreTwoWeaponFightingPenalty)
+		{
+			evt.NoTwoWeaponFightingPenalty = true;
 		}
 	}
 

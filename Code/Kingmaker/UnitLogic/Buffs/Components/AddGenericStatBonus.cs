@@ -24,12 +24,12 @@ public class AddGenericStatBonus : UnitBuffComponentDelegate, IHashable
 	protected override void OnActivateOrPostLoad()
 	{
 		int value = AddStatBonus.TryApplyArcanistPowerfulChange(base.Context, Stat, Value);
-		base.Owner.Stats.GetStat(Stat)?.AddModifier(value, base.Runtime, Descriptor);
+		base.Owner.Stats.GetStatRaw(Stat)?.AddModifier(value, base.Runtime, Descriptor);
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat)?.RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat)?.RemoveModifiersFrom(base.Runtime);
 	}
 
 	public override Hash128 GetHash128()

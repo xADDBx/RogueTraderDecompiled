@@ -25,14 +25,14 @@ public class UpdateUnitBaseAttributes : PlayerUpgraderOnlyAction
 	{
 		AbstractUnitEntity value = m_Unit.GetValue();
 		PartStatsContainer stats = value.Stats;
-		stats.GetStat(StatType.WarhammerBallisticSkill, canBeNull: true).BaseValue = value.Blueprint.WarhammerBallisticSkill;
-		stats.GetStat(StatType.WarhammerWeaponSkill, canBeNull: true).BaseValue = value.Blueprint.WarhammerWeaponSkill;
-		stats.GetStat(StatType.WarhammerStrength, canBeNull: true).BaseValue = value.Blueprint.WarhammerStrength;
-		stats.GetStat(StatType.WarhammerToughness, canBeNull: true).BaseValue = value.Blueprint.WarhammerToughness;
-		stats.GetStat(StatType.WarhammerAgility, canBeNull: true).BaseValue = value.Blueprint.WarhammerAgility;
-		stats.GetStat(StatType.WarhammerIntelligence, canBeNull: true).BaseValue = value.Blueprint.WarhammerIntelligence;
-		stats.GetStat(StatType.WarhammerWillpower, canBeNull: true).BaseValue = value.Blueprint.WarhammerWillpower;
-		stats.GetStat(StatType.WarhammerPerception, canBeNull: true).BaseValue = value.Blueprint.WarhammerPerception;
-		stats.GetStat(StatType.WarhammerFellowship, canBeNull: true).BaseValue = value.Blueprint.WarhammerFellowship;
+		stats.GetStatRaw(StatType.WarhammerBallisticSkill, canBeNull: true).BaseValue = value.Blueprint.WarhammerBallisticSkill;
+		stats.GetStatRaw(StatType.WarhammerWeaponSkill, canBeNull: true).BaseValue = value.Blueprint.WarhammerWeaponSkill;
+		stats.GetStatRaw(StatType.WarhammerStrength, canBeNull: true).BaseValue = value.Blueprint.WarhammerStrength;
+		stats.GetStatRaw(StatType.WarhammerToughness, canBeNull: true).BaseValue = value.Blueprint.WarhammerToughness;
+		stats.GetStatRaw(StatType.WarhammerAgility, canBeNull: true).BaseValue = value.Blueprint.WarhammerAgility;
+		stats.GetStatRaw(StatType.WarhammerIntelligence, canBeNull: true).BaseValue = value.Blueprint.WarhammerIntelligence;
+		stats.GetStatRaw(StatType.WarhammerWillpower, canBeNull: true).BaseValue = value.Blueprint.WarhammerWillpower;
+		stats.GetStatRaw(StatType.WarhammerPerception, canBeNull: true).BaseValue = value.Blueprint.WarhammerPerception;
+		stats.GetStatRaw(StatType.WarhammerFellowship, canBeNull: true).BaseValue = value.Blueprint.WarhammerFellowship;
 	}
 }

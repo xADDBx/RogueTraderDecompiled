@@ -13,6 +13,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.QA;
 using Kingmaker.RuleSystem;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.View;
@@ -95,6 +96,8 @@ public abstract class AbstractUnitCommand
 	public bool IsOneFrameCommand => Params.IsOneFrameCommand;
 
 	public bool SlowMotionRequired => Params.SlowMotionRequired;
+
+	public SlowMotionRelease SlowMotionRelease => Params.SlowMotionRelease;
 
 	public bool ShouldReturnCamera => true;
 
@@ -314,7 +317,16 @@ public abstract class AbstractUnitCommand
 		}
 		StartTime = Game.Instance.TimeController.RealTime;
 		IsStarted = true;
-		OnStart();
+		try
+		{
+			OnStart();
+		}
+		catch (Exception ex)
+		{
+			PFLog.Default.Exception(Executor.View, ex, "Exception on start of {0}", this);
+			Interrupt();
+			return;
+		}
 		EventBus.RaiseEvent((IMechanicEntity)Executor, (Action<IUnitCommandStartHandler>)delegate(IUnitCommandStartHandler h)
 		{
 			h.HandleUnitCommandDidStart(this);
@@ -536,7 +548,7 @@ public abstract class AbstractUnitCommand
 		{
 			return false;
 		}
-		return targetEntity.Features.IsUntargetable;
+		return targetEntity.IsUntargetableFor(sourceEntity);
 	}
 
 	public void PostLoad(AbstractUnitEntity executor)

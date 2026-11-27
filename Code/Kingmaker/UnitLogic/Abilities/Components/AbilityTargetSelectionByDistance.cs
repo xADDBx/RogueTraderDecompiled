@@ -7,6 +7,7 @@ using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using UnityEngine;
@@ -38,7 +39,7 @@ public class AbilityTargetSelectionByDistance : AbilitySelectTarget
 
 	public override IEnumerable<TargetWrapper> Select(AbilityExecutionContext context, TargetWrapper anchor)
 	{
-		IEnumerable<BaseUnitEntity> enumerable = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat);
+		IEnumerable<BaseUnitEntity> enumerable = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.IsUntargetableFor(context.Caster) && !p.LifeState.IsDead && p.IsInCombat);
 		if (context.MaybeCaster == null)
 		{
 			PFLog.Default.Error("Caster is missing");

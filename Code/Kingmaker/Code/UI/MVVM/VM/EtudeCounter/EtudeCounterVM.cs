@@ -15,11 +15,17 @@ namespace Kingmaker.Code.UI.MVVM.VM.EtudeCounter;
 
 public class EtudeCounterVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IEtudeCounterHandler, ISubscriber, IEtudeCounterSystemHandler
 {
+	private const string AdditionalValuePlaceholder = "{0}";
+
 	public readonly StringReactiveProperty Label = new StringReactiveProperty();
 
 	public readonly BoolReactiveProperty ShowSubLabel = new BoolReactiveProperty();
 
 	public readonly StringReactiveProperty SubLabel = new StringReactiveProperty();
+
+	public readonly BoolReactiveProperty ShowAdditionalLabel = new BoolReactiveProperty();
+
+	public readonly StringReactiveProperty AdditionalLabel = new StringReactiveProperty();
 
 	public readonly StringReactiveProperty Counter = new StringReactiveProperty();
 
@@ -50,6 +56,10 @@ public class EtudeCounterVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 		AddDisposable(EventBus.Subscribe(this));
 		IsExtraTextShowed.Value = true;
 		AddDisposable(MainThreadDispatcher.InfrequentUpdateAsObservable().Subscribe(UpdateValues));
+		EventBus.RaiseEvent(delegate(IEtudeCounterResyncHandler h)
+		{
+			h.HandleEtudeCounterResync();
+		});
 	}
 
 	protected override void DisposeImplementation()
@@ -58,7 +68,7 @@ public class EtudeCounterVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 
 	void IEtudeCounterHandler.ShowEtudeCounter(EtudeShowCounterUIStruct counterUIStruct)
 	{
-		m_Configs.Add(counterUIStruct.Id, counterUIStruct);
+		m_Configs[counterUIStruct.Id] = counterUIStruct;
 	}
 
 	void IEtudeCounterHandler.HideEtudeCounter(string id)
@@ -87,16 +97,17 @@ public class EtudeCounterVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 			IsShowing.Value = false;
 			return;
 		}
-		EtudeShowCounterUIStruct etudeShowCounterUIStruct = m_Configs.Values.First();
-		Label.Value = etudeShowCounterUIStruct.Label;
-		ShowSubLabel.Value = etudeShowCounterUIStruct.ShowSubLabel;
-		SubLabel.Value = etudeShowCounterUIStruct.SubLabel;
-		if (etudeShowCounterUIStruct.Type.HasFlag(EtudeUICounterTypes.Slider) || etudeShowCounterUIStruct.Type.HasFlag(EtudeUICounterTypes.Label))
+		EtudeShowCounterUIStruct uiStruct = m_Configs.Values.First();
+		Label.Value = uiStruct.Label;
+		ShowSubLabel.Value = uiStruct.ShowSubLabel;
+		SubLabel.Value = uiStruct.SubLabel;
+		UpdateAdditionalLabel(uiStruct);
+		if (uiStruct.Type.HasFlag(EtudeUICounterTypes.Slider) || uiStruct.Type.HasFlag(EtudeUICounterTypes.Label))
 		{
-			int num = etudeShowCounterUIStruct.ValueGetter?.Invoke() ?? 0;
-			int num2 = etudeShowCounterUIStruct.TargetValueGetter?.Invoke() ?? 0;
-			ShowCounter.Value = etudeShowCounterUIStruct.Type.HasFlag(EtudeUICounterTypes.Label);
-			ShowProgress.Value = etudeShowCounterUIStruct.Type.HasFlag(EtudeUICounterTypes.Slider) && (float)num2 > 0f;
+			int num = uiStruct.ValueGetter?.Invoke() ?? 0;
+			int num2 = uiStruct.TargetValueGetter?.Invoke() ?? 0;
+			ShowCounter.Value = uiStruct.Type.HasFlag(EtudeUICounterTypes.Label);
+			ShowProgress.Value = uiStruct.Type.HasFlag(EtudeUICounterTypes.Slider) && (float)num2 > 0f;
 			if (ShowCounter.Value)
 			{
 				Counter.Value = ((num2 > 0) ? $"{num}/{num2}" : $"{num}");
@@ -114,6 +125,16 @@ public class EtudeCounterVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 			ShowCounter.Value = false;
 		}
 		IsShowing.Value = true;
+	}
+
+	private void UpdateAdditionalLabel(EtudeShowCounterUIStruct uiStruct)
+	{
+		ShowAdditionalLabel.Value = uiStruct.ShowAdditionalLabel && !string.IsNullOrEmpty(uiStruct.AdditionalLabel);
+		if (ShowAdditionalLabel.Value)
+		{
+			int num = uiStruct.AdditionalValueGetter?.Invoke() ?? 0;
+			AdditionalLabel.Value = uiStruct.AdditionalLabel.Replace("{0}", num.ToString());
+		}
 	}
 
 	public void ShowEtudeCounterSystem(EtudeUICounterSystemTypes type)

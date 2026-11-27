@@ -22,7 +22,7 @@ public class SkillCheckDC
 
 	public int? FakeRoll;
 
-	public bool IsSatisf => ActingUnit?.Stats.GetStat(StatType).ModifiedValue >= ConditionDC;
+	public bool IsSatisf => ActingUnit?.Stats.GetStatRaw(StatType).ModifiedValue >= ConditionDC;
 
 	public SkillCheckDC()
 	{

@@ -1,6 +1,7 @@
 using System.Linq;
 using Kingmaker;
 using Kingmaker.Pathfinding;
+using Kingmaker.View.Mechanics.Entities;
 using Owlcat.Runtime.Core.Utility;
 using Pathfinding.Util;
 using UnityEngine;
@@ -43,7 +44,11 @@ public class GridNavmeshModifier : NavmeshClipper, INodesTagProvider
 
 	private Rect m_CachedBounds;
 
+	private float m_CachedGroundY;
+
 	private bool m_ForceOverrideWalkability;
+
+	private bool m_IsDestructibleEntity;
 
 	protected virtual bool ShouldFixLayer => true;
 
@@ -66,8 +71,18 @@ public class GridNavmeshModifier : NavmeshClipper, INodesTagProvider
 					xMax = bounds.max.x,
 					yMax = bounds.max.z
 				};
+				m_CachedGroundY = bounds.min.y;
 			}
 			return m_CachedBounds;
+		}
+	}
+
+	public float GroundY
+	{
+		get
+		{
+			_ = Bounds;
+			return m_CachedGroundY;
 		}
 	}
 
@@ -77,7 +92,11 @@ public class GridNavmeshModifier : NavmeshClipper, INodesTagProvider
 		{
 			if (!m_ForceOverrideWalkability)
 			{
-				return 0;
+				if (!m_IsDestructibleEntity)
+				{
+					return 0;
+				}
+				return 30;
 			}
 			return 31;
 		}
@@ -89,6 +108,7 @@ public class GridNavmeshModifier : NavmeshClipper, INodesTagProvider
 		m_Transform = base.transform;
 		m_Colliders = GetComponentsInChildren<Collider>();
 		m_ForceOverrideWalkability = base.gameObject.layer == 18;
+		m_IsDestructibleEntity = GetComponentInParent<DestructibleEntityView>(includeInactive: true) != null;
 		if (ShouldFixLayer && base.gameObject.layer != 19 && base.gameObject.layer != 18)
 		{
 			PFLog.Pathfinding.Error(this, $"{base.name}: GridNavmeshModifier has invalid Layer ({(Layers)base.gameObject.layer})");

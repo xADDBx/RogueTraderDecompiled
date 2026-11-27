@@ -1,5 +1,7 @@
 using System;
+using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Code.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Owlcat.QA.Validation;
 using UnityEngine;
@@ -31,4 +33,17 @@ public class BlueprintTraumaRoot : BlueprintScriptableObject
 	public BlueprintBuff OldWound => m_OldWound;
 
 	public BlueprintBuff Trauma => m_Trauma;
+
+	public bool IsTrauma(BlueprintFact fact)
+	{
+		if (fact == null || Trauma == null)
+		{
+			return false;
+		}
+		if (fact != Trauma)
+		{
+			return Trauma.GetComponent<AddRandomUniqueFactOnEachRank>()?.Facts.HasReference(fact) ?? false;
+		}
+		return true;
+	}
 }

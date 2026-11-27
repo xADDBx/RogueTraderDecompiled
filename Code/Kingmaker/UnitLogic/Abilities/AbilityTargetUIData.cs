@@ -9,12 +9,14 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.RuleSystem.Rules.Starships;
 using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.UnitLogic.Mechanics.Damage;
 using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.View.Covers;
 using UnityEngine;
@@ -50,6 +52,8 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 
 	public float BlockChance { get; private set; }
 
+	public float ProjectileRedirectionChance { get; private set; }
+
 	public float EvasionChance { get; private set; }
 
 	public bool CanPush { get; private set; }
@@ -60,7 +64,11 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 
 	public bool IsAbilityRedirected { get; }
 
-	public AbilityTargetUIData(AbilityData ability, MechanicEntity target, Vector3 casterPosition, bool hitAlways, float initialHitChance, float hitWithAvoidanceChance, int minDamage, int maxDamage, int lines, int burstIndex, List<float> burstHitChances, float dodgeChance, float coverChance, float evasionChance)
+	public bool IsContourTarget { get; }
+
+	public int DamagePercent { get; }
+
+	public AbilityTargetUIData(AbilityData ability, MechanicEntity target, Vector3 casterPosition, bool hitAlways, float initialHitChance, float hitWithAvoidanceChance, int minDamage, int maxDamage, int lines, int burstIndex, List<float> burstHitChances, float dodgeChance, float coverChance, float evasionChance, bool isContourTarget = false, int damagePercent = 100)
 	{
 		Ability = ability.Clone(isPreview: true);
 		Target = target;
@@ -78,11 +86,14 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 		CoverChance = coverChance;
 		ParryChance = 0f;
 		BlockChance = 0f;
+		ProjectileRedirectionChance = 0f;
 		CanPush = false;
 		IsAbilityRedirected = false;
+		IsContourTarget = isContourTarget;
+		DamagePercent = damagePercent;
 	}
 
-	public AbilityTargetUIData(AbilityData ability, MechanicEntity target, Vector3 casterPosition, ref OverpenetrationUIData overpenetrationData, bool isAbilityRedirected = false)
+	public AbilityTargetUIData(AbilityData ability, MechanicEntity target, Vector3 casterPosition, ref OverpenetrationUIData overpenetrationData, bool isAbilityRedirected = false, int damagePercent = 100, bool hitChanceOnly = false)
 	{
 		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
@@ -100,16 +111,19 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 			CoverChance = 0f;
 			BlockChance = 0f;
 			ParryChance = 0f;
+			ProjectileRedirectionChance = 0f;
 			EvasionChance = 0f;
 			CanPush = false;
 			HitAlways = Ability.IsAOE || Ability.IsCharge;
 			IsAbilityRedirected = isAbilityRedirected;
+			IsContourTarget = false;
+			DamagePercent = damagePercent;
 			SetAbilityWeapon(Ability);
 			ItemEntityWeapon weapon = Ability.Weapon;
 			ItemEntityStarshipWeapon starshipWeapon = Ability.StarshipWeapon;
 			bool flag = Ability.IsValid(target, casterPosition);
 			UnitPredictionManager instance = UnitPredictionManager.Instance;
-			if ((object)instance != null && instance.IsUnitRicochetTarget(target))
+			if ((object)instance != null && instance.IsUnitIndirectPreviewTarget(target))
 			{
 				return;
 			}
@@ -118,9 +132,12 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 				UpdateWithStarshipWeapon(Ability, target2, casterPosition, starshipWeapon);
 				return;
 			}
+			bool flag2 = Ability.IsSingleShot && !IsAbilityRedirected;
+			DamageData damageData = ((flag2 && overpenetrationData.CountOverpenetration) ? overpenetrationData.CarriedDamage : null);
 			if (target != null && weapon != null)
 			{
-				UpdateWithWeapon(Ability, target, casterPosition, weapon);
+				float overpenetrationFactor = damageData?.EffectiveOverpenetrationFactor ?? 1f;
+				UpdateWithWeapon(Ability, target, casterPosition, weapon, 0, overpenetrationFactor);
 			}
 			else
 			{
@@ -132,30 +149,30 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 				float hitWithAvoidanceChance = (InitialHitChance = num);
 				HitWithAvoidanceChance = hitWithAvoidanceChance;
 			}
-			if (!flag && !HitAlways)
+			if (hitChanceOnly || (!flag && !HitAlways))
 			{
 				return;
 			}
-			DamagePredictionData damagePrediction = Ability.GetDamagePrediction(target, casterPosition, Ability.CreateExecutionContext(target));
+			DamagePredictionData damagePrediction = Ability.GetDamagePrediction(target, casterPosition, Ability.CreateExecutionContext(target), damageData, damagePercent);
 			HealPredictionData healPrediction = Ability.GetHealPrediction(target);
 			MinDamage = damagePrediction?.MinDamage ?? healPrediction?.MinValue ?? 0;
 			MaxDamage = damagePrediction?.MaxDamage ?? healPrediction?.MaxValue ?? 0;
-			if (Ability.IsSingleShot && !IsAbilityRedirected)
+			if (flag2)
 			{
+				RuleCalculateOverpenetration ruleCalculateOverpenetration = new RuleCalculateOverpenetration(Ability.Caster, target, damagePrediction?.WeaponDamageData, Ability);
+				Rulebook.Trigger(ruleCalculateOverpenetration);
+				int baseOverpenetrationChance = BlueprintWarhammerRoot.Instance.CombatRoot.BaseOverpenetrationChance;
+				int overpenetrationReductionPerHit = BlueprintWarhammerRoot.Instance.CombatRoot.OverpenetrationReductionPerHit;
 				if (!overpenetrationData.CountOverpenetration)
 				{
 					overpenetrationData.CountOverpenetration = true;
-					overpenetrationData.OverpenetrationDamagePercent = 100 - BlueprintWarhammerRoot.Instance.CombatRoot.OverpenetrationReductionPerHit;
-					overpenetrationData.OverpenetrationHitChance = HitWithAvoidanceChance * (float)BlueprintWarhammerRoot.Instance.CombatRoot.BaseOverpenetrationChance / 100f;
+					overpenetrationData.OverpenetrationDamagePercent = 100 - overpenetrationReductionPerHit;
 				}
 				else
 				{
-					HitWithAvoidanceChance = HitWithAvoidanceChance * overpenetrationData.OverpenetrationHitChance / 100f;
-					overpenetrationData.OverpenetrationHitChance = HitWithAvoidanceChance * (float)BlueprintWarhammerRoot.Instance.CombatRoot.BaseOverpenetrationChance / 100f;
-					MinDamage = MinDamage * overpenetrationData.OverpenetrationDamagePercent / 100;
-					MaxDamage = MaxDamage * overpenetrationData.OverpenetrationDamagePercent / 100;
-					overpenetrationData.OverpenetrationDamagePercent -= BlueprintWarhammerRoot.Instance.CombatRoot.OverpenetrationReductionPerHit;
+					overpenetrationData.OverpenetrationDamagePercent -= overpenetrationReductionPerHit;
 				}
+				overpenetrationData.OverpenetrationHitChance = HitWithAvoidanceChance * (float)baseOverpenetrationChance / 100f;
 				if (target.HasMechanicFeature(MechanicsFeatureType.BlockOverpenetration))
 				{
 					overpenetrationData.OverpenetrationDamagePercent = 0;
@@ -164,6 +181,7 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 				{
 					overpenetrationData.OverpenetrationDamagePercent = 100;
 				}
+				overpenetrationData.CarriedDamage = ruleCalculateOverpenetration.OverpenetrationDamage;
 			}
 		}
 	}
@@ -181,32 +199,18 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 		{
 			UpdateWithWeapon(Ability, Target, CasterPosition, weapon);
 		}
-		DamagePredictionData damagePrediction = Ability.GetDamagePrediction(Target, CasterPosition);
+		DamagePredictionData damagePrediction = Ability.GetDamagePrediction(Target, CasterPosition, null, null, DamagePercent);
 		HealPredictionData healPrediction = Ability.GetHealPrediction(Target);
 		MinDamage = damagePrediction?.MinDamage ?? healPrediction?.MinValue ?? 0;
 		MaxDamage = damagePrediction?.MaxDamage ?? healPrediction?.MaxValue ?? 0;
 	}
 
-	public AbilityTargetUIData CopyWithOverride(AbilityData abilityOverride = null, MechanicEntity targetOverride = null, Vector3? casterPositionOverride = null, bool? hitAlwaysOverride = null, float? initialHitChanceOverride = null, float? hitWithAvoidanceChanceOverride = null, int? minDamageOverride = null, int? maxDamageOverride = null, int? linesOverride = null, int? burstIndexOverride = null, List<float> burstHitChancesOverride = null, float? dodgeChanceOverride = null, float? coverChanceOverride = null, float? evasionChanceOverride = null)
+	public AbilityTargetUIData CopyWithOverride(AbilityData abilityOverride = null, MechanicEntity targetOverride = null, Vector3? casterPositionOverride = null, bool? hitAlwaysOverride = null, float? initialHitChanceOverride = null, float? hitWithAvoidanceChanceOverride = null, int? minDamageOverride = null, int? maxDamageOverride = null, int? linesOverride = null, int? burstIndexOverride = null, List<float> burstHitChancesOverride = null, float? dodgeChanceOverride = null, float? coverChanceOverride = null, float? evasionChanceOverride = null, int? damagePercentOverride = null)
 	{
-		AbilityData ability = abilityOverride ?? Ability;
-		MechanicEntity target = targetOverride ?? Target;
-		Vector3 casterPosition = casterPositionOverride ?? CasterPosition;
-		bool hitAlways = hitAlwaysOverride ?? HitAlways;
-		float initialHitChance = initialHitChanceOverride ?? InitialHitChance;
-		float hitWithAvoidanceChance = hitWithAvoidanceChanceOverride ?? HitWithAvoidanceChance;
-		int minDamage = minDamageOverride ?? MinDamage;
-		int maxDamage = maxDamageOverride ?? MaxDamage;
-		int lines = linesOverride ?? Lines;
-		int burstIndex = burstIndexOverride ?? BurstIndex;
-		List<float> burstHitChances = burstHitChancesOverride ?? BurstHitChances;
-		float dodgeChance = dodgeChanceOverride ?? DodgeChance;
-		float coverChance = coverChanceOverride ?? CoverChance;
-		float evasionChance = evasionChanceOverride ?? EvasionChance;
-		return new AbilityTargetUIData(ability, target, casterPosition, hitAlways, initialHitChance, hitWithAvoidanceChance, minDamage, maxDamage, lines, burstIndex, burstHitChances, dodgeChance, coverChance, evasionChance);
+		return new AbilityTargetUIData(abilityOverride ?? Ability, targetOverride ?? Target, casterPositionOverride ?? CasterPosition, hitAlwaysOverride ?? HitAlways, initialHitChanceOverride ?? InitialHitChance, hitWithAvoidanceChanceOverride ?? HitWithAvoidanceChance, minDamageOverride ?? MinDamage, maxDamageOverride ?? MaxDamage, linesOverride ?? Lines, burstIndexOverride ?? BurstIndex, burstHitChancesOverride ?? BurstHitChances, dodgeChanceOverride ?? DodgeChance, coverChanceOverride ?? CoverChance, evasionChanceOverride ?? EvasionChance, damagePercent: damagePercentOverride ?? DamagePercent, isContourTarget: IsContourTarget);
 	}
 
-	private void UpdateWithWeapon(AbilityData ability, MechanicEntity target, Vector3 casterPosition, ItemEntityWeapon weapon, int counter = 0)
+	private void UpdateWithWeapon(AbilityData ability, MechanicEntity target, Vector3 casterPosition, ItemEntityWeapon weapon, int counter = 0, float overpenetrationFactor = 1f)
 	{
 		MechanicEntity caster = ability.Caster;
 		float[] array = new float[BurstIndex];
@@ -217,17 +221,19 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 		LosCalculations.CoverType warhammerLos = LosCalculations.GetWarhammerLos(caster, casterPosition, target);
 		LosDescription warhammerLos2 = LosCalculations.GetWarhammerLos(bestShootingPosition, caster.SizeRect, target.Position, target.SizeRect);
 		LosDescription warhammerLos3 = LosCalculations.GetWarhammerLos(bestShootingPosition, caster.SizeRect, target);
+		bool flag = AttackRedirectionHelper.IsRedirectableAttack(ability);
 		using (ability.CreateExecutionContext(target)?.GetDataScope(target))
 		{
 			CoverChance = (weapon.Blueprint.IsMelee ? 0f : ((float)Rulebook.Trigger(new RuleCalculateCoverHitChance(ability.Caster, target, ability, warhammerLos3, null)).ResultChance));
 			for (int i = 0; i < BurstIndex; i++)
 			{
-				RuleCalculateHitChances ruleCalculateHitChances = GameHelper.TriggerRule(new RuleCalculateHitChances(caster, target, ability, i, bestShootingPosition, target.Position));
+				RuleCalculateHitChances ruleCalculateHitChances = GameHelper.TriggerRule(new RuleCalculateHitChances(caster, target, ability, i, bestShootingPosition, target.Position, overpenetrationFactor));
 				array[i] = Math.Max(ruleCalculateHitChances.ResultHitChance, 0);
-				float num3 = Math.Max(ruleCalculateHitChances.ResultHitChance, 0);
+				float hitRollChance = Math.Max(ruleCalculateHitChances.ResultHitChance, 0);
 				DodgeChance = 0f;
 				ParryChance = 0f;
 				BlockChance = 0f;
+				ProjectileRedirectionChance = 0f;
 				if (target is UnitEntity defender)
 				{
 					RuleCalculateDodgeChance ruleCalculateDodgeChance = Rulebook.Trigger(new RuleCalculateDodgeChance(defender, caster, ability, warhammerLos2, i));
@@ -235,8 +241,9 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 					RuleCalculateParryChance ruleCalculateParryChance = Rulebook.Trigger(new RuleCalculateParryChance(defender, caster, ability, ruleCalculateHitChances.ResultSuperiorityNumber));
 					ParryChance = (weapon.Blueprint.IsMelee ? Mathf.Min(Math.Max(ruleCalculateParryChance.Result, 0f), 100f) : 0f);
 					BlockChance = CalculateBlockChance(ability.Caster, target, ability);
+					ProjectileRedirectionChance = (flag ? CalculateProjectileRedirectionChance(ability.Caster, defender, ability) : 0f);
 				}
-				array2[i] = num3 * (1f - DodgeChance / 100f) * (1f - ParryChance / 100f) * (1f - CoverChance / 100f) * (1f - BlockChance / 100f);
+				array2[i] = UIUtility.GetTotalHitChance(hitRollChance, DodgeChance, ParryChance, CoverChance, BlockChance, ProjectileRedirectionChance);
 				num += array[i];
 				num2 += array2[i];
 				BurstHitChances?.Add(array2[i]);
@@ -270,6 +277,11 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 		return 0f;
 	}
 
+	private float CalculateProjectileRedirectionChance(MechanicEntity abilityCaster, UnitEntity defender, AbilityData ability)
+	{
+		return Rulebook.Trigger(new RuleCalculateAttackRedirectionChance(defender, abilityCaster, ability)).Result;
+	}
+
 	private void UpdateWithStarshipWeapon(AbilityData ability, StarshipEntity target, Vector3 casterPosition, ItemEntityStarshipWeapon weapon)
 	{
 		if (ability.Caster is StarshipEntity initiator)
@@ -287,16 +299,16 @@ public struct AbilityTargetUIData : IEquatable<AbilityTargetUIData>
 
 	private void SetAbilityWeapon(AbilityData ability)
 	{
-		if (ability.Weapon != null || !ability.IsCharge)
+		if (ability.Weapon != null || !ability.IsCharge || !(ability.Blueprint.PatternSettings is AbilityCustomDirectMovement abilityCustomDirectMovement))
 		{
 			return;
 		}
-		GameAction[] actions = (ability.Blueprint.PatternSettings as AbilityCustomDirectMovement).ActionsOnEncounteredTarget.Actions;
+		GameAction[] actions = abilityCustomDirectMovement.ActionsOnEncounteredTarget.Actions;
 		for (int i = 0; i < actions.Length; i++)
 		{
-			if (actions[i] is WarhammerContextActionPerformAttack { UseCurrentWeapon: not false })
+			if (actions[i] is WarhammerContextActionPerformAttack { UseCurrentWeapon: not false } warhammerContextActionPerformAttack)
 			{
-				ability.OverrideWeapon = (ability.Blueprint.GetComponent<WarhammerOverrideAbilityWeapon>()?.Weapon?.CreateEntity() as ItemEntityWeapon) ?? ability.Caster.GetFirstWeapon();
+				ability.OverrideWeapon = (ability.Blueprint.GetComponent<WarhammerOverrideAbilityWeapon>()?.Weapon?.CreateEntity() as ItemEntityWeapon) ?? warhammerContextActionPerformAttack.GetFirstAttackWeapon(ability.Caster, ability);
 				break;
 			}
 		}

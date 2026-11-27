@@ -3,6 +3,7 @@ using JetBrains.Annotations;
 using Kingmaker.Enums;
 using Kingmaker.Localization;
 using Kingmaker.UnitLogic.Mechanics.Blueprints;
+using Kingmaker.Utility.Attributes;
 using UnityEngine;
 
 namespace Kingmaker.UnitLogic.UI;
@@ -24,6 +25,7 @@ public class UIPropertySettings
 	private bool m_LinkProperty;
 
 	[SerializeField]
+	[ShowIf("m_LinkProperty")]
 	private ContextPropertyName m_PropertyName;
 
 	[SerializeField]

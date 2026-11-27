@@ -44,6 +44,11 @@ public class GameLogEventAbility : GameLogEventBrackets<GameLogEventAbility>
 		Context = context;
 	}
 
+	public void ForceReady()
+	{
+		MarkReady();
+	}
+
 	protected override bool TryHandleInnerEventInternal(GameLogEvent @event)
 	{
 		IRulebookEvent first = Rulebook.CurrentContext.First;

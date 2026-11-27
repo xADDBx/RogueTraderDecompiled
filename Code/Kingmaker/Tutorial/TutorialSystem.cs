@@ -298,7 +298,7 @@ public class TutorialSystem : Entity, IHashable
 		}
 	}
 
-	[Cheat(Name = "tutorial_unban")]
+	[Cheat(Name = "tutorial_unban", Description = "Re-enables (unbans) all tutorials.", Category = "Tutorial")]
 	public static void UnBanAll()
 	{
 		SettingsRoot.Game.Tutorial.SetValueAndConfirmForAll(value: true);

@@ -143,11 +143,11 @@ public class ItemEnchantment : MechanicEntityFact<ItemEntity>, IHashable
 		}
 	}
 
-	public void DestroyFx()
+	public void DestroyFx(bool immediate = false)
 	{
 		if ((bool)FxObject)
 		{
-			FxHelper.Destroy(FxObject);
+			FxHelper.Destroy(FxObject, immediate);
 			FxObject = null;
 		}
 	}

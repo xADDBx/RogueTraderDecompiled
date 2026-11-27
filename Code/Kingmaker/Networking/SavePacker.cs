@@ -73,20 +73,21 @@ public static class SavePacker
 		{
 			using (ZipArchive zipArchive = new ZipArchive(memoryStream, ZipArchiveMode.Create, leaveOpen: true))
 			{
-				FogOfWarAreaCompressor fogOfWarAreaCompressor = new FogOfWarAreaCompressor(FindOptimalCompressorCapacity(inZipArchive.Entries));
+				FogOfWarAreaCompressor compressor = new FogOfWarAreaCompressor(FindOptimalCompressorCapacity(inZipArchive.Entries));
 				foreach (ZipArchiveEntry entry in inZipArchive.Entries)
 				{
-					if (IsScreenshotFile(entry.Name) || (IsHeaderFile(entry.Name) && !string.IsNullOrEmpty(unzippedHeader)))
+					if (IsScreenshotFile(entry.Name) || IsHistoryFile(entry.Name) || (IsHeaderFile(entry.Name) && !string.IsNullOrEmpty(unzippedHeader)))
 					{
+						continue;
+					}
+					if (IsFogFile(entry.Name))
+					{
+						PackFog(entry, zipArchive, compressor);
 						continue;
 					}
 					using Stream stream2 = zipArchive.CreateEntry(entry.FullName).Open();
 					using Stream stream = entry.Open();
-					if (IsFogFile(entry.Name))
-					{
-						fogOfWarAreaCompressor.Compress(stream, stream2);
-					}
-					else if (IsHeaderFile(entry.Name))
+					if (IsHeaderFile(entry.Name))
 					{
 						ProcessHeader(serializer.DeserializeObject<SaveInfo>(stream), stream2);
 					}
@@ -115,14 +116,41 @@ public static class SavePacker
 		}
 	}
 
+	private static void PackFog(ZipArchiveEntry inEntry, ZipArchive outZipArchive, FogOfWarAreaCompressor compressor)
+	{
+		using Stream outEntryStream = outZipArchive.CreateEntry(inEntry.FullName).Open();
+		if (!IsCompressedEntry(inEntry))
+		{
+			using (Stream inEntryStream = inEntry.Open())
+			{
+				compressor.Compress(inEntryStream, outEntryStream);
+				return;
+			}
+		}
+		using MemoryStream inEntryStream2 = new MemoryStream(GZipUtils.DecompressIfNeeded(ReadEntryBytes(inEntry)), writable: false);
+		compressor.Compress(inEntryStream2, outEntryStream);
+	}
+
+	private static bool IsCompressedEntry(ZipArchiveEntry entry)
+	{
+		using Stream content = entry.Open();
+		return GZipUtils.IsCompressed(content);
+	}
+
 	private static long FindOptimalCompressorCapacity(IEnumerable<ZipArchiveEntry> entries)
 	{
 		long num = 0L;
 		foreach (ZipArchiveEntry entry in entries)
 		{
-			if (!IsScreenshotFile(entry.Name) && IsFogFile(entry.Name) && entry.Length > num)
+			if (IsScreenshotFile(entry.Name) || !IsFogFile(entry.Name))
 			{
-				num = entry.Length;
+				continue;
+			}
+			using Stream content = entry.Open();
+			long num2 = GZipUtils.GetDecompressedLength(content, (int)entry.Length);
+			if (num2 > num)
+			{
+				num = num2;
 			}
 		}
 		return num;
@@ -137,6 +165,10 @@ public static class SavePacker
 			FogOfWarAreaCompressor fogOfWarAreaCompressor = new FogOfWarAreaCompressor(FindOptimalDecompressorCapacity(zipArchive.Entries));
 			foreach (ZipArchiveEntry entry in zipArchive.Entries)
 			{
+				if (!SafeSaveUtils.IsSafePath(AreaDataStash.Folder, entry.FullName))
+				{
+					throw new SaveReceiveException("Rejected received save: unsafe entry name '" + entry.FullName + "'!");
+				}
 				using Stream stream2 = zipArchive2.CreateEntry(entry.FullName).Open();
 				using Stream stream = entry.Open();
 				if (IsFogFile(entry.Name))
@@ -257,8 +289,21 @@ public static class SavePacker
 		return name.EndsWith(".fog", StringComparison.Ordinal);
 	}
 
+	private static byte[] ReadEntryBytes(ZipArchiveEntry entry)
+	{
+		using Stream stream = entry.Open();
+		using MemoryStream memoryStream = new MemoryStream();
+		stream.CopyTo(memoryStream);
+		return memoryStream.ToArray();
+	}
+
 	private static bool IsHeaderFile(string name)
 	{
 		return name == "header.json";
+	}
+
+	private static bool IsHistoryFile(string name)
+	{
+		return name == "history";
 	}
 }

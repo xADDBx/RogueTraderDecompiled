@@ -1,6 +1,9 @@
+using System;
+using System.Linq;
 using Kingmaker.Code.UI.MVVM.VM.ActionBar;
 using Kingmaker.Code.UI.MVVM.VM.ActionBar.Surface;
 using Kingmaker.Controllers.TurnBased;
+using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
@@ -8,6 +11,7 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UI.Models.UnitSettings;
 using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Commands.Base;
 using Owlcat.Runtime.UI.Utility;
 using Owlcat.Runtime.UniRx;
@@ -15,7 +19,7 @@ using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.SurfaceCombat.MomentumAndVeil;
 
-public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IGameModeHandler, IUnitCommandEndHandler, IPreparationTurnEndHandler
+public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IGameModeHandler, IUnitCommandEndHandler, IPreparationTurnEndHandler, IEntityGainFactHandler, IEntityLostFactHandler, IEntitySubscriber
 {
 	public readonly AutoDisposingList<ActionBarSlotVM> HeroicActSlots = new AutoDisposingList<ActionBarSlotVM>();
 
@@ -31,6 +35,8 @@ public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandl
 
 	public readonly ReactiveCommand AbilitiesListUpdated = new ReactiveCommand();
 
+	private IDisposable m_OnAbilitiesChangedDelay;
+
 	public SurfaceMomentumVM()
 	{
 		AddDisposable(EventBus.Subscribe(this));
@@ -41,19 +47,42 @@ public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandl
 		}
 	}
 
+	public IEntity GetSubscribingEntity()
+	{
+		return Unit.Entity;
+	}
+
+	protected override void DisposeImplementation()
+	{
+		m_OnAbilitiesChangedDelay?.Dispose();
+		base.DisposeImplementation();
+	}
+
 	protected override void OnUnitChanged()
 	{
 		MomentumEntityVM.Value = MomentumContextVM.Instance?.TryGetMomentumEntity(Unit);
+		RebuildSlots();
+		if (Unit.Entity != null)
+		{
+			IsPlayerTurn.Value = Game.Instance.TurnController.IsPlayerTurn;
+		}
+	}
+
+	private void RebuildSlots()
+	{
 		ClearSlots();
 		if (Unit.Entity == null)
 		{
 			return;
 		}
+		IOrderedEnumerable<MechanicActionBarSlot> orderedEnumerable = from slot in Unit.Entity.UISettings.GetMomentumSlots()
+			orderby (slot.GetContentData() as AbilityData)?.Blueprint.IsInsanity ?? false
+			select slot;
 		int num = -1;
-		foreach (MechanicActionBarSlot momentumSlot in Unit.Entity.UISettings.GetMomentumSlots())
+		foreach (MechanicActionBarSlot item2 in orderedEnumerable)
 		{
-			ActionBarSlotVM item = new ActionBarSlotVM(momentumSlot, num);
-			AbilityData abilityData = momentumSlot.GetContentData() as AbilityData;
+			ActionBarSlotVM item = new ActionBarSlotVM(item2, num);
+			AbilityData abilityData = item2.GetContentData() as AbilityData;
 			if (!(abilityData == null))
 			{
 				if (abilityData.Blueprint.IsHeroicAct)
@@ -67,7 +96,6 @@ public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandl
 				num--;
 			}
 		}
-		IsPlayerTurn.Value = Game.Instance.TurnController.IsPlayerTurn;
 		AbilitiesListUpdated.Execute();
 	}
 
@@ -134,5 +162,31 @@ public class SurfaceMomentumVM : SurfaceActionBarBasePartVM, ITurnBasedModeHandl
 	public void HandleEndPreparationTurn()
 	{
 		DelayedInvoker.InvokeInFrames(OnUnitChanged, 1);
+	}
+
+	public void HandleEntityGainFact(EntityFact fact)
+	{
+		OnFactChanged(fact);
+	}
+
+	public void HandleEntityLostFact(EntityFact fact)
+	{
+		OnFactChanged(fact);
+	}
+
+	private void OnFactChanged(EntityFact fact)
+	{
+		if (Unit.Entity == null || fact.Owner != Unit.Entity || !(fact.Blueprint is BlueprintAbility { IsMomentum: not false }))
+		{
+			return;
+		}
+		m_OnAbilitiesChangedDelay?.Dispose();
+		m_OnAbilitiesChangedDelay = DelayedInvoker.InvokeInFrames(delegate
+		{
+			if (!base.IsDisposed)
+			{
+				RebuildSlots();
+			}
+		}, 1);
 	}
 }

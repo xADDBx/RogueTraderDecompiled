@@ -32,6 +32,9 @@ public abstract class SpawnerInteraction : EntityPartComponent<SpawnerInteractio
 	[ShowIf("TriggerOnApproach")]
 	public float Cooldown = 5f;
 
+	[JsonProperty]
+	public bool ShowHighlight;
+
 	[JsonConstructor]
 	protected SpawnerInteraction()
 	{

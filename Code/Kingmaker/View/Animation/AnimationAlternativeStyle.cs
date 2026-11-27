@@ -5,5 +5,10 @@ public enum AnimationAlternativeStyle
 	None,
 	Alternative,
 	SawBurst,
-	SawAOE
+	SawAOE,
+	ZealousThrow,
+	ZealousThrowDual,
+	TriskeleThrow,
+	ZealotShattering,
+	ZealotShatteringDual
 }

@@ -22,6 +22,7 @@ public class OvertipNameView : ViewBase<OvertipNameBlockVM>
 
 	protected override void BindViewImplementation()
 	{
+		m_CharacterName.gameObject.SetActive(!base.ViewModel.UnitState.IsCover.Value);
 		AddDisposable(base.ViewModel.UnitState.Name.Subscribe(delegate(string value)
 		{
 			m_CharacterName.text = value;

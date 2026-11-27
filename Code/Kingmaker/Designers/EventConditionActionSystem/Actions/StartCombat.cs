@@ -58,6 +58,10 @@ public class StartCombat : GameAction
 			baseUnitEntity = baseUnitEntity3;
 			baseUnitEntity2 = baseUnitEntity4;
 		}
+		if (baseUnitEntity.Faction.Blueprint == baseUnitEntity2.Faction.Blueprint)
+		{
+			Element.LogWarning(this, "{0} and {1} share faction {2}: the combat between them does not survive a save/load!", baseUnitEntity, baseUnitEntity2, baseUnitEntity.Faction.Blueprint);
+		}
 		baseUnitEntity.Faction.AttackFactions.Add(baseUnitEntity2.Faction.Blueprint);
 		baseUnitEntity.CombatGroup.UpdateAttackFactionsCache();
 		baseUnitEntity2.CombatGroup.UpdateAttackFactionsCache();

@@ -14,6 +14,8 @@ public interface IUnitInteraction
 
 	bool MainPlayerPreferred { get; }
 
+	bool ShowHighlight { get; }
+
 	bool IsAvailable(BaseUnitEntity initiator, AbstractUnitEntity target);
 
 	AbstractUnitCommand.ResultType Interact(BaseUnitEntity user, AbstractUnitEntity target);

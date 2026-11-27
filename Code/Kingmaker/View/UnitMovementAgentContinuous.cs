@@ -123,7 +123,7 @@ public class UnitMovementAgentContinuous : UnitMovementAgentBase
 						m_Speed = speed;
 						m_NextVelocity = directionFromController.To3D() * m_Speed;
 						CustomGridNodeBase targetNode;
-						Vector3 vector3 = UnitMovementAgentBase.Move(Position, m_NextVelocity * deltaTime, base.Corpulence, out targetNode);
+						Vector3 vector3 = UnitMovementAgentBase.Move(Position, m_NextVelocity * deltaTime, base.Corpulence, base.Unit.Or(null)?.Data, out targetNode);
 						Vector3 vector4 = vector3 - (Position + m_NextVelocity * deltaTime);
 						IsPositionChanged = Mathf.Abs(vector4.x) < 0.01f && Mathf.Abs(vector4.z) < 0.01f;
 						if (IsPositionChanged)

@@ -1,5 +1,6 @@
 using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Levelup.Selections;
+using Kingmaker.UnitLogic.Progression.Features;
 using Owlcat.Runtime.UI.Tooltips;
 using UnityEngine;
 
@@ -31,7 +32,15 @@ public class TooltipBrickIconPatternVM : TooltipBaseBrickVM
 
 	public readonly string AbilityPropertyDesc;
 
-	public TooltipBrickIconPatternVM(Sprite icon, UIUtilityItem.UIPatternData patternData, TooltipBrickIconPattern.TextFieldValues titleValues, TooltipBrickIconPattern.TextFieldValues secondaryValues, TooltipBrickIconPattern.TextFieldValues tertiaryValues, TooltipBaseTemplate tooltip, IconPatternMode iconMode, string acronym, TalentIconInfo talentIconsInfo, string abilityPropertyName, string abilityPropertyValue, string abilityPropertyDesc)
+	public readonly Sprite PsykerSchoolIcon;
+
+	public readonly string PsykerSchoolText;
+
+	public readonly BlueprintFeature PsykerSchoolFeature;
+
+	public readonly string InsanityText;
+
+	public TooltipBrickIconPatternVM(Sprite icon, UIUtilityItem.UIPatternData patternData, TooltipBrickIconPattern.TextFieldValues titleValues, TooltipBrickIconPattern.TextFieldValues secondaryValues, TooltipBrickIconPattern.TextFieldValues tertiaryValues, TooltipBaseTemplate tooltip, IconPatternMode iconMode, string acronym, TalentIconInfo talentIconsInfo, string abilityPropertyName, string abilityPropertyValue, string abilityPropertyDesc, Sprite psykerSchoolIcon, string psykerSchoolText, BlueprintFeature psykerSchoolFeature, string insanityText)
 	{
 		Icon = icon;
 		PatternData = patternData;
@@ -45,5 +54,9 @@ public class TooltipBrickIconPatternVM : TooltipBaseBrickVM
 		AbilityPropertyName = abilityPropertyName;
 		AbilityPropertyValue = abilityPropertyValue;
 		AbilityPropertyDesc = abilityPropertyDesc;
+		PsykerSchoolIcon = psykerSchoolIcon;
+		PsykerSchoolText = psykerSchoolText;
+		PsykerSchoolFeature = psykerSchoolFeature;
+		InsanityText = insanityText;
 	}
 }

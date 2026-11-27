@@ -4,6 +4,7 @@ using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem.Properties.BaseGetter;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.ProjectileAttack;
 
 namespace Kingmaker.EntitySystem.Properties.Getters;
@@ -23,7 +24,8 @@ public class CheckAbilityIsAoEGetter : PropertyGetter, PropertyContextAccessor.I
 		{
 			return 0;
 		}
-		if ((ability.Blueprint.PatternSettings == null || (DoNotIncludeScatter && ability.Blueprint.PatternSettings is ScatterPattern)) && (!IncludeAreaEffects || !ability.IsAOE) && (!ability.Caster.Features.AllAttacksCountAsAoe || (ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && ability.Blueprint.GetComponent<AbilityMeleeBurst>() == null)))
+		IAbilityAoEPatternProvider abilityAoEPatternProvider = ability.Blueprint.PatternSettings ?? ability.Blueprint.PatternProviderPerCast?.GetPatternProvider(ability);
+		if ((abilityAoEPatternProvider == null || (DoNotIncludeScatter && abilityAoEPatternProvider is ScatterPattern)) && (!IncludeAreaEffects || !ability.IsAOE) && (!ability.Caster.Features.AllAttacksCountAsAoe || (ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && ability.Blueprint.GetComponent<AbilityMeleeBurst>() == null)))
 		{
 			return 0;
 		}

@@ -1,6 +1,10 @@
 using System;
+using System.Collections.Generic;
+using Kingmaker.Blueprints.Facts;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.Utils;
 using Kingmaker.Code.UI.MVVM.VM.Common.UnitState;
+using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
@@ -9,13 +13,14 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Enums;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.StatefulRandom;
 using Owlcat.Runtime.UI.MVVM;
 using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Overtips.Unit.UnitOvertipParts;
 
-public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IAbilityTargetSelectionUIHandler, ISubscriber
+public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IAbilityTargetSelectionUIHandler, ISubscriber, ICellAbilityHandler, IAbilityTargetHoverUIHandler
 {
 	public readonly UnitState UnitState;
 
@@ -35,6 +40,8 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	public readonly ReactiveProperty<int> HitPointTotalMax = new ReactiveProperty<int>(0);
 
+	public readonly ReactiveProperty<bool> IsHealthHidden = new ReactiveProperty<bool>(initialValue: false);
+
 	public readonly ReactiveProperty<int> ShieldMaxValue = new ReactiveProperty<int>(0);
 
 	public readonly ReactiveProperty<int> Shield = new ReactiveProperty<int>(0);
@@ -46,6 +53,10 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 	private readonly ReactiveProperty<bool> m_HasAbility = new ReactiveProperty<bool>();
 
 	private AbilityData m_Ability;
+
+	private bool m_ShowAbility;
+
+	private readonly ReactiveProperty<AbilityTargetUIData> m_TargetPrecalculatedData = new ReactiveProperty<AbilityTargetUIData>();
 
 	private MechanicEntity Unit => UnitState.Unit.MechanicEntity;
 
@@ -69,28 +80,39 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 	{
 		UnitState = unitState;
 		AddDisposable(EventBus.Subscribe(this));
-		UpdateProperties(initial: true);
+		UpdateProperties();
 		AddDisposable(MainThreadDispatcher.InfrequentUpdateAsObservable().PauseDuringCutscene().Subscribe(delegate
 		{
 			UpdateProperties();
 		}));
-		AddDisposable(m_HasAbility.CombineLatest(UnitState.IsMouseOverUnit, UnitState.IsAoETarget, UnitState.IsAbilityRelay, UnitState.IsAbilityRedirected, (bool hasAbility, bool isHover, bool isAoE, bool isAbilityRelay, bool isAbilityRedirected) => hasAbility && !isAbilityRelay && !isAbilityRedirected && (isHover || (isAoE && !UnitState.IsStarshipAttack.Value))).Subscribe(CollectAbilityProperty));
+		AddDisposable(m_HasAbility.CombineLatest(UnitState.IsMouseOverUnit, UnitState.IsAoETarget, UnitState.IsAbilityRelay, UnitState.IsAbilityRedirected, (bool hasAbility, bool isHover, bool isAoE, bool isAbilityRelay, bool isAbilityRedirected) => hasAbility && !isAbilityRelay && !isAbilityRedirected && (isHover || (isAoE && !UnitState.IsStarshipAttack.Value))).Subscribe(delegate(bool show)
+		{
+			m_ShowAbility = show;
+			CollectAbilityProperty(show);
+		}));
+		AddDisposable(m_TargetPrecalculatedData.Subscribe(delegate
+		{
+			CollectAbilityProperty(m_ShowAbility);
+		}));
 	}
 
 	protected override void DisposeImplementation()
 	{
 	}
 
-	private void UpdateProperties(bool initial = false)
+	private void UpdateProperties()
 	{
-		if (Unit != null && (!Unit.HasMechanicFeature(MechanicsFeatureType.HideRealHealthInUI) || initial))
+		PartHealth health = UnitUIWrapper.Health;
+		if (Unit != null && health != null)
 		{
-			int maxHitPoints = UnitUIWrapper.Health.MaxHitPoints;
+			bool hideRealHealthInUI = HideRealHealthInUI;
+			int maxHitPoints = health.MaxHitPoints;
+			IsHealthHidden.Value = hideRealHealthInUI;
 			HitPointMax.Value = maxHitPoints;
-			HitPointTotalMax.Value = (HideRealHealthInUI ? maxHitPoints : (maxHitPoints + UnitUIWrapper.Health.TemporaryHitPoints));
-			HitPointLeft.Value = (HideRealHealthInUI ? maxHitPoints : UnitUIWrapper.Health.HitPointsLeft);
-			HitPointTemporary.Value = (HideRealHealthInUI ? maxHitPoints : UnitUIWrapper.Health.TemporaryHitPoints);
-			HitPointTotalLeft.Value = (HideRealHealthInUI ? maxHitPoints : (UnitUIWrapper.Health.HitPointsLeft + UnitUIWrapper.Health.TemporaryHitPoints));
+			HitPointTotalMax.Value = (hideRealHealthInUI ? maxHitPoints : (maxHitPoints + health.TemporaryHitPoints));
+			HitPointLeft.Value = (hideRealHealthInUI ? maxHitPoints : health.HitPointsLeft);
+			HitPointTemporary.Value = (hideRealHealthInUI ? maxHitPoints : health.TemporaryHitPoints);
+			HitPointTotalLeft.Value = (hideRealHealthInUI ? maxHitPoints : (health.HitPointsLeft + health.TemporaryHitPoints));
 		}
 	}
 
@@ -106,9 +128,68 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 		m_HasAbility.Value = false;
 	}
 
+	public void HandleCellAbility(List<AbilityTargetUIData> abilityTargets)
+	{
+		AbilityTargetUIData value = default(AbilityTargetUIData);
+		foreach (AbilityTargetUIData abilityTarget in abilityTargets)
+		{
+			AbilityTargetUIData data = abilityTarget;
+			if (data.Target == Unit && ShouldUsePrecalculatedPredictionData(in data))
+			{
+				value = data;
+				break;
+			}
+		}
+		m_TargetPrecalculatedData.Value = value;
+	}
+
+	private static bool ShouldUsePrecalculatedPredictionData(in AbilityTargetUIData data)
+	{
+		if (!data.IsContourTarget)
+		{
+			return data.DamagePercent != 100;
+		}
+		return true;
+	}
+
+	public void HandleAbilityTargetHover(AbilityData ability, bool hover)
+	{
+		if (ability.Caster != Unit || !(ability.ResourceLogic is AbilityResourceWounds abilityResourceWounds))
+		{
+			return;
+		}
+		if (!hover)
+		{
+			if (!m_ShowAbility)
+			{
+				MinDamage.Value = 0;
+				MaxDamage.Value = 0;
+				CanDie.Value = false;
+			}
+			return;
+		}
+		using (ContextData<DisableStatefulRandomContext>.Request())
+		{
+			if (Unit.Facts.Contains((BlueprintUnitFact)abilityResourceWounds.HealInsteadOfDamageFact))
+			{
+				int num = abilityResourceWounds.Heal.Calculate(ability.CreateExecutionContext(Unit));
+				MinDamage.Value = -num;
+				MaxDamage.Value = -num;
+				CanDie.Value = false;
+			}
+			else
+			{
+				int num2 = abilityResourceWounds.CalculateCost(ability);
+				MinDamage.Value = num2;
+				MaxDamage.Value = num2;
+				CanDie.Value = num2 >= HitPointTotalLeft.Value;
+			}
+		}
+	}
+
 	private void CollectAbilityProperty(bool show)
 	{
-		if (!show || Unit.HasMechanicFeature(MechanicsFeatureType.HideRealHealthInUI))
+		if (!show || Unit.HasMechanicFeature(MechanicsFeatureType.HideRealHealthInUI) || UIConfig.Instance.IsDamagePredictionHidden(Unit))
 		{
 			MinDamage.Value = 0;
 			MaxDamage.Value = 0;
@@ -119,6 +200,14 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 			ShieldMinDamage.Value = 0;
 			return;
 		}
+		AbilityTargetUIData value = m_TargetPrecalculatedData.Value;
+		if (value.Target == Unit)
+		{
+			MinDamage.Value = value.MinDamage;
+			MaxDamage.Value = value.MaxDamage;
+			CanDie.Value = value.MaxDamage >= HitPointTotalLeft.Value;
+			return;
+		}
 		int num;
 		object obj;
 		if (!UnitState.IsAoETarget.Value)
@@ -127,7 +216,7 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 			if (num == 0)
 			{
 				obj = null;
-				goto IL_00d9;
+				goto IL_0150;
 			}
 		}
 		else
@@ -135,8 +224,8 @@ public class OvertipHealthBlockVM : BaseDisposable, IViewModel, IBaseDisposable,
 			num = 1;
 		}
 		obj = m_Ability.GetDamagePrediction(Unit, Game.Instance.VirtualPositionController.GetDesiredPosition(m_Ability.Caster), m_Ability.CreateExecutionContext(Unit));
-		goto IL_00d9;
-		IL_00d9:
+		goto IL_0150;
+		IL_0150:
 		DamagePredictionData damagePredictionData = (DamagePredictionData)obj;
 		HealPredictionData healPredictionData = ((num != 0) ? m_Ability.GetHealPrediction(Unit) : null);
 		if (damagePredictionData != null)

@@ -80,21 +80,21 @@ public static class EntityBoundsHelper
 		}
 	}
 
-	public static List<Entity> FindEntitiesInRange(Vector3 origin, float radius, Comparison<Entity> comparison = null)
+	public static List<Entity> FindEntitiesInRange(Vector3 origin, float radius, bool unordered = false)
 	{
 		using (ProfileScope.New("EntityBoundsHelper.FindEntitiesInRange"))
 		{
 			int count = OverlapCircle(origin.To2D(), radius, OverlapResults, 16777216);
-			return GetDataList(OverlapResults, count, comparison);
+			return GetDataList(OverlapResults, count, unordered ? null : MechanicEntityHelper.ByIdComparison);
 		}
 	}
 
-	public static List<BaseUnitEntity> FindUnitsInRange(Vector3 origin, float radius)
+	public static List<BaseUnitEntity> FindUnitsInRange(Vector3 origin, float radius, bool unordered = false)
 	{
 		using (ProfileScope.New("EntityBoundsHelper.FindUnitsInRange"))
 		{
 			int count = OverlapCircle(origin.To2D(), radius, OverlapResults, 16777216);
-			return GetDataList<BaseUnitEntity>(OverlapResults, count);
+			return GetDataList(OverlapResults, count, (Comparison<BaseUnitEntity>)(unordered ? null : MechanicEntityHelper.ByIdComparison));
 		}
 	}
 

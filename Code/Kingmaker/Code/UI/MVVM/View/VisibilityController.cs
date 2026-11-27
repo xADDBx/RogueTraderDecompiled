@@ -42,11 +42,14 @@ public class VisibilityController
 
 	public void SetVisible(bool visible)
 	{
-		m_Group.alpha = (visible ? 1 : 0);
-		m_Group.interactable = visible;
-		if (!m_Group.gameObject.activeSelf)
+		if ((bool)m_Group)
 		{
-			m_Group.gameObject.SetActive(value: true);
+			m_Group.alpha = (visible ? 1 : 0);
+			m_Group.interactable = visible;
+			if (!m_Group.gameObject.activeSelf)
+			{
+				m_Group.gameObject.SetActive(value: true);
+			}
 		}
 	}
 }

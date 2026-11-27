@@ -1,19 +1,12 @@
-using System;
 using System.Collections.Generic;
 using JetBrains.Annotations;
-using Kingmaker.Blueprints;
-using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Pathfinding;
-using Kingmaker.QA;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Components;
-using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Mechanics;
-using Kingmaker.Utility;
-using Kingmaker.Utility.DotNetExtensions;
 using Newtonsoft.Json;
 using StateHasher.Core;
 using StateHasher.Core.Hashers;
@@ -24,138 +17,107 @@ namespace Kingmaker.UnitLogic.Parts;
 public class PartOverwatch : BaseUnitPart, IHashable
 {
 	[JsonProperty]
-	private AbilityData m_Ability;
-
-	[JsonProperty]
-	private AbilityData m_AbilityOnTrigger;
-
-	[JsonProperty]
-	private TargetWrapper m_Target;
-
-	[JsonProperty]
-	private readonly List<EntityFactRef<Buff>> m_GainedBuffs = new List<EntityFactRef<Buff>>();
-
-	[JsonProperty]
 	private readonly List<EntityRef<BaseUnitEntity>> m_AttackedUnits = new List<EntityRef<BaseUnitEntity>>();
 
-	private readonly HashSet<CustomGridNodeBase> m_OverwatchArea = new HashSet<CustomGridNodeBase>();
-
-	private bool m_AreaIsConfigured;
-
 	[JsonProperty]
-	public OverwatchMode Mode { get; private set; }
+	private EntityRef<AreaEffectEntity> m_Area;
 
-	[JsonProperty]
-	public OverwatchHitsPerTarget HitsPerTarget { get; private set; }
+	[CanBeNull]
+	private AbilityEffectOverwatch m_Settings;
 
-	public bool IsStopped { get; private set; }
+	[CanBeNull]
+	public AreaEffectEntity Zone => m_Area.Entity;
 
-	public AbilityData Ability => m_Ability;
+	public NodeList OverwatchArea => LiveZone?.CoveredNodes ?? NodeList.Empty;
 
-	public AbilityData AbilityOnTrigger => m_AbilityOnTrigger;
-
-	public IReadOnlyCollection<CustomGridNodeBase> OverwatchArea => m_OverwatchArea;
-
-	public void Start([NotNull] AbilityData ability, [NotNull] AbilityData abilityOnTrigger, [NotNull] TargetWrapper target, OverwatchMode mode = OverwatchMode.Overwatch, OverwatchHitsPerTarget hitsPerTarget = OverwatchHitsPerTarget.HitOnce)
+	[CanBeNull]
+	private AreaEffectEntity LiveZone
 	{
-		Clear();
-		m_Ability = ability ?? throw new ArgumentNullException("ability");
-		m_AbilityOnTrigger = abilityOnTrigger ?? throw new ArgumentNullException("abilityOnTrigger");
-		m_Target = target ?? throw new ArgumentNullException("target");
-		AbilityEffectOverwatch component = ability.Blueprint.GetComponent<AbilityEffectOverwatch>();
-		if (component == null)
+		get
 		{
-			PFLog.Default.ErrorWithReport($"AbilityEffectOverwatch is missing: {ability}");
-			Stop();
-			return;
-		}
-		if (!TrySetupOverwatchArea())
-		{
-			PFLog.Default.ErrorWithReport("Overwatch area is empty!");
-			Stop();
-			return;
-		}
-		Mode = mode;
-		HitsPerTarget = hitsPerTarget;
-		BlueprintBuffReference[] applyingBuffs = component.ApplyingBuffs;
-		foreach (BlueprintBuffReference blueprintBuffReference in applyingBuffs)
-		{
-			Buff buff = base.Owner.Buffs.Add(blueprintBuffReference, base.Owner);
-			m_GainedBuffs.Add(buff);
+			AreaEffectEntity entity = m_Area.Entity;
+			if (entity == null || entity.IsDisposed || entity.IsEnded)
+			{
+				return null;
+			}
+			if (!(entity.View != null) || entity.View.Shape == null)
+			{
+				return null;
+			}
+			return entity;
 		}
 	}
 
-	private bool TrySetupOverwatchArea()
+	public bool Register([NotNull] AbilityEffectOverwatch settings)
 	{
-		if (m_AreaIsConfigured)
+		if (m_Settings != null && m_Settings != settings)
 		{
-			return true;
+			return false;
 		}
-		m_AreaIsConfigured = true;
-		m_OverwatchArea.AddRange(AbilityEffectOverwatch.GetOverwatchArea(Ability, m_Target));
-		return !m_OverwatchArea.Empty();
+		m_Settings = settings;
+		return true;
 	}
 
-	private void Clear()
+	public bool Unregister([NotNull] AbilityEffectOverwatch settings)
 	{
-		ClearBuffs();
-		m_Ability = null;
-		m_AbilityOnTrigger = null;
-		Mode = OverwatchMode.Overwatch;
-		HitsPerTarget = OverwatchHitsPerTarget.HitOnce;
+		if (m_Settings != settings)
+		{
+			return false;
+		}
+		m_Settings = null;
+		return true;
+	}
+
+	public void SetZone([NotNull] AreaEffectEntity zone)
+	{
+		m_Area = zone;
 		m_AttackedUnits.Clear();
-		m_OverwatchArea.Clear();
-		m_AreaIsConfigured = false;
 	}
 
-	private void ClearBuffs()
+	public void ReconcileAimPose()
 	{
-		foreach (EntityFactRef<Buff> gainedBuff in m_GainedBuffs)
-		{
-			gainedBuff.Fact?.Remove();
-		}
-		m_GainedBuffs.Clear();
-	}
-
-	public void Stop()
-	{
-		ClearBuffs();
-		IsStopped = true;
-		RemoveSelf();
+		m_Settings?.ReconcileAimPose(base.Owner);
 	}
 
 	public bool Contains(BaseUnitEntity unit)
 	{
-		TrySetupOverwatchArea();
-		foreach (CustomGridNodeBase occupiedNode in unit.GetOccupiedNodes())
-		{
-			if (m_OverwatchArea.Contains(occupiedNode))
-			{
-				return true;
-			}
-		}
-		return false;
+		return LiveZone?.Contains(unit) ?? false;
 	}
 
 	public void TryTriggerAttack(BaseUnitEntity target)
 	{
-		if (HitsPerTarget != 0 || !m_AttackedUnits.Contains(target))
+		BaseUnitEntity owner = base.Owner;
+		if (!owner.LifeState.IsConscious || m_AttackedUnits.Contains(target))
 		{
-			m_AttackedUnits.Add(target);
-			UnitOverwatchAttackParams cmdParams = new UnitOverwatchAttackParams(AbilityOnTrigger, target);
-			base.Owner.Commands.Run(cmdParams);
-			if (Mode == OverwatchMode.Overwatch)
-			{
-				Stop();
-			}
+			return;
 		}
-	}
-
-	protected override void OnPrePostLoad()
-	{
-		base.OnPrePostLoad();
-		m_Ability?.PrePostLoad(base.Owner);
-		m_AbilityOnTrigger?.PrePostLoad(base.Owner);
+		AbilityEffectOverwatch settings = m_Settings;
+		AreaEffectEntity liveZone = LiveZone;
+		if (settings == null || liveZone == null || !settings.IsTargetAllowed(liveZone, target))
+		{
+			return;
+		}
+		AbilityData abilityOnTrigger = settings.GetAbilityOnTrigger(owner);
+		if (abilityOnTrigger == null)
+		{
+			PFLog.Default.Warning("Overwatch shot by {0} has no trigger ability left, so no stored shot was spent", owner);
+			return;
+		}
+		UnitOverwatchAttackParams unitOverwatchAttackParams = new UnitOverwatchAttackParams(abilityOnTrigger, target);
+		AbilityData.UnavailabilityReasonType? unavailableReason;
+		if (!owner.Commands.CanRun(unitOverwatchAttackParams))
+		{
+			PFLog.Default.Warning("Overwatch shot at {0} was refused before it started, so no stored shot was spent", target);
+		}
+		else if (!abilityOnTrigger.CanTarget(unitOverwatchAttackParams.Target, out unavailableReason))
+		{
+			PFLog.Default.Warning("Overwatch shot at {0} was refused as a target ({1}), so no stored shot was spent", target, unavailableReason);
+		}
+		else if (settings.TrySpendStoredShot(owner))
+		{
+			owner.Commands.AddToQueue(unitOverwatchAttackParams);
+			m_AttackedUnits.Add(target);
+		}
 	}
 
 	public override Hash128 GetHash128()
@@ -163,36 +125,19 @@ public class PartOverwatch : BaseUnitPart, IHashable
 		Hash128 result = default(Hash128);
 		Hash128 val = base.GetHash128();
 		result.Append(ref val);
-		Hash128 val2 = ClassHasher<AbilityData>.GetHash128(m_Ability);
-		result.Append(ref val2);
-		Hash128 val3 = ClassHasher<AbilityData>.GetHash128(m_AbilityOnTrigger);
-		result.Append(ref val3);
-		Hash128 val4 = ClassHasher<TargetWrapper>.GetHash128(m_Target);
-		result.Append(ref val4);
-		List<EntityFactRef<Buff>> gainedBuffs = m_GainedBuffs;
-		if (gainedBuffs != null)
-		{
-			for (int i = 0; i < gainedBuffs.Count; i++)
-			{
-				EntityFactRef<Buff> obj = gainedBuffs[i];
-				Hash128 val5 = StructHasher<EntityFactRef<Buff>>.GetHash128(ref obj);
-				result.Append(ref val5);
-			}
-		}
 		List<EntityRef<BaseUnitEntity>> attackedUnits = m_AttackedUnits;
 		if (attackedUnits != null)
 		{
-			for (int j = 0; j < attackedUnits.Count; j++)
+			for (int i = 0; i < attackedUnits.Count; i++)
 			{
-				EntityRef<BaseUnitEntity> obj2 = attackedUnits[j];
-				Hash128 val6 = StructHasher<EntityRef<BaseUnitEntity>>.GetHash128(ref obj2);
-				result.Append(ref val6);
+				EntityRef<BaseUnitEntity> obj = attackedUnits[i];
+				Hash128 val2 = StructHasher<EntityRef<BaseUnitEntity>>.GetHash128(ref obj);
+				result.Append(ref val2);
 			}
 		}
-		OverwatchMode val7 = Mode;
-		result.Append(ref val7);
-		OverwatchHitsPerTarget val8 = HitsPerTarget;
-		result.Append(ref val8);
+		EntityRef<AreaEffectEntity> obj2 = m_Area;
+		Hash128 val3 = StructHasher<EntityRef<AreaEffectEntity>>.GetHash128(ref obj2);
+		result.Append(ref val3);
 		return result;
 	}
 }

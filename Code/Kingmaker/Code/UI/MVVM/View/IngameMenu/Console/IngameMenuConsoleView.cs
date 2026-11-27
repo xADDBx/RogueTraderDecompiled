@@ -208,13 +208,14 @@ public class IngameMenuConsoleView : ViewBase<IngameMenuVM>
 		m_Encyclopedia.Bind(base.ViewModel.OpenEncyclopedia);
 		bool canAccessStarshipInventory = Game.Instance.Player.CanAccessStarshipInventory;
 		bool flag6 = Game.Instance.Player.ColoniesState.ForbidColonization;
+		bool flag7 = Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
 		if (canAccessStarshipInventory)
 		{
 			if (!flag)
 			{
 				m_ShipCustomization.Bind(base.ViewModel.OpenShipCustomization);
 			}
-			if (!flag6)
+			if (!flag6 && !flag7)
 			{
 				m_ColonyManagement.Bind(base.ViewModel.OpenColonyManagement);
 			}
@@ -232,6 +233,7 @@ public class IngameMenuConsoleView : ViewBase<IngameMenuVM>
 		m_Inventory.gameObject.SetActive(!flag2);
 		m_CargoManagement.gameObject.SetActive(canAccessStarshipInventory && !flag);
 		m_ShipCustomization.gameObject.SetActive(canAccessStarshipInventory && !flag);
+		m_ColonyManagement.gameObject.SetActive(canAccessStarshipInventory && !flag6 && !flag7);
 		m_VoidshipLevelUp.gameObject.SetActive(canAccessStarshipInventory && base.ViewModel.HasShipLvlUp());
 		m_Augmentations.gameObject.SetActive(flag5 && !flag4);
 	}

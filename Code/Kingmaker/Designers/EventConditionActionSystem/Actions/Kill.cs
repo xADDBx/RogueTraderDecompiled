@@ -30,6 +30,17 @@ public class Kill : GameAction
 		}
 	}
 
+	public class DisableCameraFollowUnitPart : AbstractUnitPart, IHashable
+	{
+		public override Hash128 GetHash128()
+		{
+			Hash128 result = default(Hash128);
+			Hash128 val = base.GetHash128();
+			result.Append(ref val);
+			return result;
+		}
+	}
+
 	[ValidateNotNull]
 	[SerializeReference]
 	public AbstractUnitEvaluator Target;
@@ -49,6 +60,9 @@ public class Kill : GameAction
 	public bool DisableBattleLog;
 
 	public bool RemoveExp = true;
+
+	[Tooltip("Combat camera does not pan to this death.")]
+	public bool DisableCameraFollow;
 
 	private bool LimpsApartSelected => Dismember == UnitDismemberType.LimbsApart;
 
@@ -70,6 +84,10 @@ public class Kill : GameAction
 		if (RemoveExp && value is BaseUnitEntity baseUnitEntity)
 		{
 			baseUnitEntity.GiveExperienceOnDeath = false;
+		}
+		if (DisableCameraFollow)
+		{
+			value.GetOrCreate<DisableCameraFollowUnitPart>();
 		}
 		GameHelper.KillUnit(value, Killer ? Killer.GetValue() : null, ImpulseMultiplier, Dismember, LimpsApartSelected ? new DismembermentLimbsApartType?(m_DismemberingAnimation) : null);
 	}

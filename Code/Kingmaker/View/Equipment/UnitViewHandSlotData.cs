@@ -5,6 +5,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Ecnchantments;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Items.Weapons;
+using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
@@ -22,6 +23,7 @@ using Kingmaker.Visual.CharacterSystem;
 using Kingmaker.Visual.Particles;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Kingmaker.View.Equipment;
 
@@ -57,9 +59,15 @@ public class UnitViewHandSlotData
 
 	private readonly int m_SlotIdx;
 
+	private GameObject m_VisualModelPrefab;
+
 	private readonly List<Renderer> m_VisualModelRenderers = new List<Renderer>();
 
 	private readonly List<Renderer> m_SheathModelRenderers = new List<Renderer>();
+
+	private readonly List<Light> m_VisualModelLights = new List<Light>();
+
+	private readonly List<Light> m_SheathModelLights = new List<Light>();
 
 	private Transform m_MainHandTransform;
 
@@ -248,10 +256,10 @@ public class UnitViewHandSlotData
 	private void RecreateModel()
 	{
 		DestroyModelIfExists();
-		GameObject fxPrefab = GetFxPrefab();
-		if ((bool)fxPrefab)
+		GameObject gameObject = (m_VisualModelPrefab = GetFxPrefab());
+		if ((bool)gameObject)
 		{
-			VisualModel = UnityEngine.Object.Instantiate(fxPrefab);
+			VisualModel = UnityEngine.Object.Instantiate(gameObject);
 			VisualModel.transform.localScale *= OwnerWeaponScale;
 			WeaponParticlesSnapMap component = VisualModel.GetComponent<WeaponParticlesSnapMap>();
 			if ((bool)component)
@@ -264,6 +272,28 @@ public class UnitViewHandSlotData
 		{
 			ReattachSheath();
 		}
+	}
+
+	public GameObject CreateInHandModelCopy()
+	{
+		GameObject gameObject = (VisibleItemBlueprint ? VisibleItemBlueprint.VisualParameters.Model : null);
+		if (!gameObject)
+		{
+			return null;
+		}
+		GameObject gameObject2 = UnityEngine.Object.Instantiate(gameObject);
+		gameObject2.transform.localScale *= OwnerWeaponScale;
+		WeaponParticlesSnapMap component = gameObject2.GetComponent<WeaponParticlesSnapMap>();
+		if ((bool)component)
+		{
+			component.ParticleSizeScale *= OwnerWeaponScale;
+		}
+		Rigidbody[] componentsInChildren = gameObject2.GetComponentsInChildren<Rigidbody>(includeInactive: true);
+		for (int i = 0; i < componentsInChildren.Length; i++)
+		{
+			componentsInChildren[i].isKinematic = true;
+		}
+		return gameObject2;
 	}
 
 	private GameObject GetFxPrefab()
@@ -324,6 +354,7 @@ public class UnitViewHandSlotData
 				component.Apply(VisualSlot, IsOff, Character, SheathVisualModel.transform);
 			}
 			SheathVisualModel.GetComponentsInChildren(m_SheathModelRenderers);
+			SheathVisualModel.GetComponentsInChildren(m_SheathModelLights);
 		}
 	}
 
@@ -331,10 +362,93 @@ public class UnitViewHandSlotData
 	{
 		if (!(SheathVisualModel == null))
 		{
-			UnityEngine.Object.Destroy(SheathVisualModel);
+			EquipmentModelUtility.DestroyDetached(SheathVisualModel);
 			SheathVisualModel = null;
 			m_SheathModelRenderers.Clear();
+			m_SheathModelLights.Clear();
 		}
+	}
+
+	private bool IsDuplicateOfOtherSet()
+	{
+		WeaponSet weaponSet = null;
+		foreach (KeyValuePair<HandsEquipmentSet, WeaponSet> set in m_Equipment.Sets)
+		{
+			WeaponSet value = set.Value;
+			if (value.MainHand.VisibleItem == VisibleItem || value.OffHand.VisibleItem == VisibleItem)
+			{
+				if (value.MainHand.IsActiveSet)
+				{
+					weaponSet = value;
+					break;
+				}
+				if (weaponSet == null)
+				{
+					weaponSet = value;
+				}
+			}
+		}
+		if (weaponSet != null && weaponSet.MainHand != this)
+		{
+			return weaponSet.OffHand != this;
+		}
+		return false;
+	}
+
+	public void UpdateWeaponChain()
+	{
+		if ((bool)VisualModel && TrySetWeaponChainActive())
+		{
+			VisualModel.GetComponentsInChildren(m_VisualModelRenderers);
+			ShowItem(Owner.View.IsVisible);
+			m_Equipment.View.MarkRenderersAndCollidersAreUpdated();
+		}
+	}
+
+	private bool TrySetWeaponChainActive()
+	{
+		WeaponChainView componentInChildren = VisualModel.GetComponentInChildren<WeaponChainView>(includeInactive: true);
+		if (!componentInChildren)
+		{
+			return false;
+		}
+		bool flag = IsInHand && ShouldShowWeaponChain();
+		if (componentInChildren.gameObject.activeSelf == flag)
+		{
+			return false;
+		}
+		componentInChildren.gameObject.SetActive(flag);
+		return true;
+	}
+
+	private bool ShouldShowWeaponChain()
+	{
+		if (!(VisibleItem is ItemEntityWeapon weapon) || !MatchesWeaponChain(weapon, out var allowBothHands))
+		{
+			return false;
+		}
+		if (m_IsMainHand || allowBothHands)
+		{
+			return true;
+		}
+		if (Other?.VisibleItem is ItemEntityWeapon weapon2)
+		{
+			bool allowBothHands2;
+			return !MatchesWeaponChain(weapon2, out allowBothHands2);
+		}
+		return true;
+	}
+
+	private bool MatchesWeaponChain(ItemEntityWeapon weapon, out bool allowBothHands)
+	{
+		bool flag = false;
+		allowBothHands = false;
+		foreach (WeaponChainVisual component in Owner.Facts.GetComponents<WeaponChainVisual>())
+		{
+			flag |= component.Matches(weapon.Blueprint.Classification);
+			allowBothHands |= component.AllowBothHands;
+		}
+		return flag;
 	}
 
 	public void AttachModel(bool toHand)
@@ -365,6 +479,14 @@ public class UnitViewHandSlotData
 		using (new NotifyOwnerRenderersChangedScope(this))
 		{
 			IsInHand &= !Slot.Disabled;
+			if ((bool)VisibleItemBlueprint.VisualParameters.BeltModel && GetFxPrefab() != m_VisualModelPrefab)
+			{
+				RecreateModel();
+				if (!VisualModel)
+				{
+					return;
+				}
+			}
 			Transform transform;
 			if (IsInHand)
 			{
@@ -378,9 +500,9 @@ public class UnitViewHandSlotData
 				{
 					VisualModel.SetActive(value: false);
 				}
-				else if (m_Equipment.Sets.Count((KeyValuePair<HandsEquipmentSet, WeaponSet> x) => x.Value.MainHand.VisibleItem == VisibleItem || x.Value.OffHand.VisibleItem == VisibleItem) > 1)
+				else
 				{
-					VisualModel.SetActive(value: false);
+					VisualModel.SetActive(!IsDuplicateOfOtherSet());
 				}
 				transform = m_Equipment.GetVisualSlotBone(VisualSlot);
 			}
@@ -391,11 +513,7 @@ public class UnitViewHandSlotData
 			}
 			else
 			{
-				if ((bool)VisibleItemBlueprint.VisualParameters.BeltModel)
-				{
-					RecreateModel();
-				}
-				else if ((bool)VisibleItemBlueprint.VisualParameters.SheathModel)
+				if ((bool)VisibleItemBlueprint.VisualParameters.SheathModel)
 				{
 					ReattachSheath();
 				}
@@ -403,6 +521,7 @@ public class UnitViewHandSlotData
 				VisualModel.transform.localPosition = Vector3.zero;
 				VisualModel.transform.localRotation = Quaternion.identity;
 				VisualModel.GetComponentsInChildren(m_VisualModelRenderers);
+				VisualModel.GetComponentsInChildren(m_VisualModelLights);
 				EquipmentOffsets component = VisualModel.GetComponent<EquipmentOffsets>();
 				IkRaceOffsetApply(component);
 				bool flag2 = Owner.Blueprint.GetComponent<UniqueEogannCompanionComponent>() == null && VisibleItemBlueprint is BlueprintItemWeapon { IsMelee: false } && Owner.GetOptional<UnitPartMechadendrites>() != null && (Owner.GetOptional<UnitPartMechadendrites>()?.Mechadendrites.ContainsKey(MechadendritesType.Ballistic) ?? false);
@@ -416,7 +535,13 @@ public class UnitViewHandSlotData
 						MirrorRigidbodyWeaponForMirroredCharacter(component);
 					}
 				}
+				if (TrySetWeaponChainActive())
+				{
+					VisualModel.GetComponentsInChildren(m_VisualModelRenderers);
+					m_Equipment.View.MarkRenderersAndCollidersAreUpdated();
+				}
 				ShowItem(Owner.View.IsVisible);
+				Other?.UpdateWeaponChain();
 				m_Equipment.RaiseModelSpawned();
 				EventBus.RaiseEvent(delegate(IVisualWeaponStateChangeHandle h)
 				{
@@ -635,6 +760,33 @@ public class UnitViewHandSlotData
 		}
 	}
 
+	public void DestroyWeaponEnchantmentFx()
+	{
+		if (m_Equipment.IsDollRoom || VisibleItem?.Enchantments == null || UIDollRooms.Instance?.CharacterDollRoom?.Unit == Owner)
+		{
+			return;
+		}
+		foreach (ItemEnchantment enchantment in VisibleItem.Enchantments)
+		{
+			enchantment.DestroyFx();
+		}
+	}
+
+	public void DestroyAttachedFxImmediately()
+	{
+		if (VisibleItem?.Enchantments != null)
+		{
+			foreach (ItemEnchantment enchantment in VisibleItem.Enchantments)
+			{
+				enchantment.DestroyFx(immediate: true);
+			}
+		}
+		if ((bool)VisualModel)
+		{
+			FxHelper.DestroyFxSnappedTo(VisualModel.transform, immediate: true);
+		}
+	}
+
 	public void MatchVisuals()
 	{
 		using (new NotifyOwnerRenderersChangedScope(this))
@@ -674,6 +826,20 @@ public class UnitViewHandSlotData
 					{
 						visualModelRenderer.enabled = false;
 					}
+					if (Character.DisableShadows)
+					{
+						visualModelRenderer.shadowCastingMode = ShadowCastingMode.Off;
+					}
+				}
+			}
+			if (m_Equipment.IsDollRoom)
+			{
+				foreach (Light visualModelLight in m_VisualModelLights)
+				{
+					if (visualModelLight != null)
+					{
+						visualModelLight.enabled = isVisible;
+					}
 				}
 			}
 			if (!m_Equipment.IsUsingHologram)
@@ -688,6 +854,17 @@ public class UnitViewHandSlotData
 		foreach (Renderer sheathModelRenderer in m_SheathModelRenderers)
 		{
 			sheathModelRenderer.enabled = isVisible;
+		}
+		if (!m_Equipment.IsDollRoom)
+		{
+			return;
+		}
+		foreach (Light sheathModelLight in m_SheathModelLights)
+		{
+			if (sheathModelLight != null)
+			{
+				sheathModelLight.enabled = isVisible;
+			}
 		}
 	}
 
@@ -772,18 +949,24 @@ public class UnitViewHandSlotData
 
 	private void DestroyModelIfExists()
 	{
-		if (VisualModel == null)
+		if (!(VisualModel == null))
 		{
-			return;
+			EquipmentOffsets component = VisualModel.GetComponent<EquipmentOffsets>();
+			if ((bool)component && (bool)component.JointsParent)
+			{
+				EquipmentModelUtility.DestroyDetached(component.JointsParent.gameObject);
+			}
+			GameObject visualModel = VisualModel;
+			VisualModel = null;
+			m_VisualModelPrefab = null;
+			m_VisualModelRenderers.Clear();
+			ReleaseEnchantmentFx();
+			EquipmentModelUtility.DestroyDetached(visualModel);
 		}
-		EquipmentOffsets component = VisualModel.GetComponent<EquipmentOffsets>();
-		if ((bool)component && (bool)component.JointsParent)
-		{
-			UnityEngine.Object.Destroy(component.JointsParent.gameObject);
-		}
-		UnityEngine.Object.Destroy(VisualModel);
-		VisualModel = null;
-		m_VisualModelRenderers.Clear();
+	}
+
+	private void ReleaseEnchantmentFx()
+	{
 		if (VisibleItem == null || VisibleItem is ItemEntityShield || VisibleItem?.Enchantments == null)
 		{
 			return;

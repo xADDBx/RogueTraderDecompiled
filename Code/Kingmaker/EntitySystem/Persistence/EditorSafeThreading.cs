@@ -46,7 +46,7 @@ public static class EditorSafeThreading
 		}
 	}
 
-	[Cheat(Name = "Enable_Editor_Async_Save", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "Enable_Editor_Async_Save", Description = "Toggles asynchronous (threaded) save serialization.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Saves")]
 	public static bool AsyncSaves { get; set; } = !Application.isEditor;
 
 

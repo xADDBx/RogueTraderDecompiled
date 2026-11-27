@@ -4,7 +4,6 @@ using System.Linq;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem;
-using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -88,10 +87,13 @@ public class HunterDodge : UnitFactComponentDelegate, IInitiatorRulebookHandler<
 
 	private UnitJumpAsideDodgeParams CreateMoveParams(RulePerformDodge evt)
 	{
-		BaseUnitEntity unit;
-		IEnumerable<KeyValuePair<GraphNode, WarhammerPathPlayerCell>> enumerable = from n in PathfindingService.Instance.FindAllReachableTiles_Blocking(base.Owner.MovementAgent, base.Owner.Position, 1f, ignoreThreateningAreaCost: true)
-			where !((CustomGridNodeBase)n.Key).TryGetUnit(out unit)
-			select n;
+		IEnumerable<KeyValuePair<GraphNode, WarhammerPathPlayerCell>> enumerable = TurnBasedPathfindingService.Instance.FindAllReachableTiles_Blocking(base.Owner.MovementAgent, base.Owner.Position, 1f, ignoreThreateningAreaCost: true).Where(delegate(KeyValuePair<GraphNode, WarhammerPathPlayerCell> n)
+		{
+			HunterDodge hunterDodge = this;
+			CustomGridNodeBase cell = (CustomGridNodeBase)n.Key;
+			WarhammerPathPlayerCell cellData = n.Value;
+			return hunterDodge.CanDodgeInto(cell, in cellData);
+		});
 		KeyValuePair<GraphNode, WarhammerPathPlayerCell> keyValuePair = (m_ChooseSpaceRandomly ? enumerable.Random(PFStatefulRandom.UnitLogic.Abilities) : enumerable.MaxBy((KeyValuePair<GraphNode, WarhammerPathPlayerCell> i) => (evt.Attacker.Position - i.Key.Vector3Position).sqrMagnitude));
 		if (keyValuePair.Key == null)
 		{
@@ -102,6 +104,15 @@ public class HunterDodge : UnitFactComponentDelegate, IInitiatorRulebookHandler<
 			base.Owner.Position,
 			keyValuePair.Key.Vector3Position
 		}));
+	}
+
+	private bool CanDodgeInto(CustomGridNodeBase cell, in WarhammerPathPlayerCell cellData)
+	{
+		if (cellData.IsCanStand && !cell.TryGetUnit(out var _))
+		{
+			return base.Owner.CanStandHere(cell);
+		}
+		return false;
 	}
 
 	public override Hash128 GetHash128()

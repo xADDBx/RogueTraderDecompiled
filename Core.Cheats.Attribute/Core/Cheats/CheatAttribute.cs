@@ -15,4 +15,6 @@ public sealed class CheatAttribute : Attribute
 
 	public ExecutionPolicy ExecutionPolicy { get; set; } = ExecutionPolicy.All;
 
+
+	public string Category { get; set; }
 }

@@ -3,6 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints.Items.Augments;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Items;
+using Kingmaker.Items.Slots;
+using Kingmaker.ResourceLinks;
+using Kingmaker.Visual.CharacterSystem;
 using UnityEngine;
 
 namespace Kingmaker.Blueprints.Root;
@@ -11,6 +16,46 @@ namespace Kingmaker.Blueprints.Root;
 public class BlueprintAugmentsRoot : BlueprintScriptableObject
 {
 	[Serializable]
+	public class AugmentDollRoomVisual
+	{
+		public BlueprintUnitReference Unit;
+
+		public BlueprintAugmentSlotReference Slot;
+
+		[Tooltip("Lore augments of the unit for the slot; the entry applies while one of them is in the slot.")]
+		public BlueprintItemAugmentReference[] Items = Array.Empty<BlueprintItemAugmentReference>();
+
+		[Tooltip("Visual of the lore augments. Empty — the equipped item's own visual.")]
+		public KingmakerEquipmentEntityReference EquipmentEntity;
+
+		[Tooltip("EEs of the unit's base look shown only while a lore augment is in the slot.")]
+		public EquipmentEntityLink[] HiddenEquipmentEntities = Array.Empty<EquipmentEntityLink>();
+
+		public bool MatchesUnit(BaseUnitEntity unit)
+		{
+			BlueprintUnit blueprintUnit = Unit?.Get();
+			if (blueprintUnit != null)
+			{
+				if (blueprintUnit != unit.Blueprint)
+				{
+					return blueprintUnit == unit.OriginalBlueprint;
+				}
+				return true;
+			}
+			return false;
+		}
+
+		public bool HasItem(BlueprintItemAugment item)
+		{
+			if (item != null && Items != null)
+			{
+				return Items.Any((BlueprintItemAugmentReference r) => r?.Get() == item);
+			}
+			return false;
+		}
+	}
+
+	[Serializable]
 	public class Reference : BlueprintReference<BlueprintAugmentsRoot>
 	{
 	}
@@ -18,7 +63,56 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 	[SerializeField]
 	private BlueprintAugmentSlotReference[] m_CommonSlots;
 
+	[SerializeField]
+	[Tooltip("Lore augment visuals shown only in the augmentations window (naked doll). In game the unit keeps its own look (e.g. the arm from its base outfit).")]
+	private AugmentDollRoomVisual[] m_DollRoomVisuals = Array.Empty<AugmentDollRoomVisual>();
+
 	private static HashSet<BlueprintAugmentSlot> s_CommonSlotsCache;
 
 	public IReadOnlyCollection<BlueprintAugmentSlot> CommonSlots => s_CommonSlotsCache ?? (s_CommonSlotsCache = m_CommonSlots.Select((BlueprintAugmentSlotReference r) => r.Get()).ToHashSet());
+
+	public KingmakerEquipmentEntity GetDollRoomVisual(BaseUnitEntity unit, AugmentSlot slot)
+	{
+		if (unit == null || slot == null || m_DollRoomVisuals == null)
+		{
+			return null;
+		}
+		AugmentDollRoomVisual[] dollRoomVisuals = m_DollRoomVisuals;
+		foreach (AugmentDollRoomVisual augmentDollRoomVisual in dollRoomVisuals)
+		{
+			if (augmentDollRoomVisual != null && augmentDollRoomVisual.Slot?.Get() == slot.Blueprint && augmentDollRoomVisual.MatchesUnit(unit) && augmentDollRoomVisual.HasItem(slot.ItemBlueprint))
+			{
+				return augmentDollRoomVisual.EquipmentEntity?.Get();
+			}
+		}
+		return null;
+	}
+
+	public bool IsHiddenInDollRoom(BaseUnitEntity unit, EquipmentEntity ee)
+	{
+		if (unit == null || ee == null || m_DollRoomVisuals == null)
+		{
+			return false;
+		}
+		AugmentDollRoomVisual[] dollRoomVisuals = m_DollRoomVisuals;
+		foreach (AugmentDollRoomVisual augmentDollRoomVisual in dollRoomVisuals)
+		{
+			if (augmentDollRoomVisual?.HiddenEquipmentEntities == null || !augmentDollRoomVisual.MatchesUnit(unit) || !augmentDollRoomVisual.HiddenEquipmentEntities.Any((EquipmentEntityLink link) => link?.Load() == ee))
+			{
+				continue;
+			}
+			BlueprintAugmentSlot blueprintAugmentSlot = augmentDollRoomVisual.Slot?.Get();
+			AugmentSlot value = null;
+			if (blueprintAugmentSlot != null)
+			{
+				PartUnitBody body = unit.Body;
+				if (body != null && body.Augments?.Slots.TryGetValue(blueprintAugmentSlot, out value) == true && augmentDollRoomVisual.HasItem(value.ItemBlueprint))
+				{
+					continue;
+				}
+			}
+			return true;
+		}
+		return false;
+	}
 }

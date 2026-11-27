@@ -8,6 +8,7 @@ using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.PatternAttack;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.UnitLogic.Groups;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.View;
 using Kingmaker.View.Covers;
@@ -47,6 +48,18 @@ public class AbilityTargetsInPattern : AbilitySelectTarget, IAbilityAoEPatternPr
 
 	public TargetType Targets => m_PatternSettings.Targets;
 
+	public override bool IncludesNonUnitTargets
+	{
+		get
+		{
+			if (m_IncludeNonUnitTargets)
+			{
+				return Targets != TargetType.Ally;
+			}
+			return false;
+		}
+	}
+
 	public AoEPattern Pattern => m_PatternSettings.Pattern;
 
 	public void OverridePattern(AoEPattern pattern)
@@ -67,7 +80,7 @@ public class AbilityTargetsInPattern : AbilitySelectTarget, IAbilityAoEPatternPr
 		OrientedPatternData pattern = GetOrientedPattern(context.Ability, casterNode, targetNode);
 		foreach (MechanicEntity mechanicEntity in Game.Instance.State.MechanicEntities)
 		{
-			if ((!m_IncludeNonUnitTargets && !(mechanicEntity is BaseUnitEntity)) || (!m_IncludeDead && mechanicEntity != null && mechanicEntity.IsDeadOrUnconscious) || (mechanicEntity == context.Caster && !m_IncludeCaster) || ((mechanicEntity != context.Caster || !m_IncludeCaster) && (bool)mechanicEntity.Features.IsUntargetable) || !AoEPatternHelper.WouldTargetEntity(pattern, mechanicEntity))
+			if ((!(mechanicEntity is BaseUnitEntity) && (!m_IncludeNonUnitTargets || !mechanicEntity.IsIntactDestructible())) || (!m_IncludeDead && mechanicEntity != null && mechanicEntity.IsDeadOrUnconscious) || (mechanicEntity == context.Caster && !m_IncludeCaster) || ((mechanicEntity != context.Caster || !m_IncludeCaster) && mechanicEntity.IsUntargetableFor(caster)) || !AoEPatternHelper.WouldTargetEntity(pattern, mechanicEntity))
 			{
 				continue;
 			}

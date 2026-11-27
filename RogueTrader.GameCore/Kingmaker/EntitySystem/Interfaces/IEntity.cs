@@ -36,6 +36,8 @@ public interface IEntity : IDisposable
 
 	bool IsPostLoadExecuted { get; }
 
+	bool IsPreview { get; }
+
 	EntityRef Ref { get; }
 
 	new string ToString();

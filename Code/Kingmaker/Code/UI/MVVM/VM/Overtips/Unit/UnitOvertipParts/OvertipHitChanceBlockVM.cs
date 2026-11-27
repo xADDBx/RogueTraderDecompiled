@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using Kingmaker.Blueprints.Facts;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.VM.Common.UnitState;
 using Kingmaker.Controllers.Clicks.Handlers;
+using Kingmaker.Designers.Mechanics.Facts;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
@@ -19,6 +23,7 @@ using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.View.Mechanics.Entities;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UI.Utility;
@@ -27,7 +32,7 @@ using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Overtips.Unit.UnitOvertipParts;
 
-public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, ICellAbilityHandler, ISubscriber, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, IUnitDirectHoverUIHandler
+public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, ICellAbilityHandler, ISubscriber, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, IUnitDirectHoverUIHandler, IAbilityTargetHoverUIHandler
 {
 	public readonly UnitState UnitState;
 
@@ -49,6 +54,8 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 
 	public readonly ReactiveProperty<int> MaxDamage = new ReactiveProperty<int>(0);
 
+	public readonly ReactiveProperty<bool> DamageHidden = new ReactiveProperty<bool>(initialValue: false);
+
 	public bool CanDie;
 
 	public readonly ReactiveProperty<bool> CanPush = new ReactiveProperty<bool>(initialValue: false);
@@ -63,7 +70,11 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 
 	public readonly ReactiveProperty<float> BlockChance = new ReactiveProperty<float>(0f);
 
+	public readonly ReactiveProperty<float> ProjectileRedirectionChance = new ReactiveProperty<float>(0f);
+
 	public readonly ReactiveProperty<bool> ShieldEquipped = new ReactiveProperty<bool>(initialValue: false);
+
+	public readonly ReactiveProperty<bool> HasWoundsCost = new ReactiveProperty<bool>(initialValue: false);
 
 	public readonly BoolReactiveProperty IsVisibleTrigger = new BoolReactiveProperty();
 
@@ -82,7 +93,7 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 			IsVisibleTrigger.Value = value;
 		}));
 		AddDisposable(IsVisibleTrigger.CombineLatest(m_AbilityTargetUIData, (bool visible, AbilityTargetUIData uiData) => visible).ObserveLastValueOnLateUpdate().Subscribe(OnVisibilityChanged));
-		if (unitState.Unit.MechanicEntity.CanBeAttackedDirectly)
+		if (unitState.Unit.MechanicEntity.CanBeAttackedDirectly || unitState.Unit.IsDestructible)
 		{
 			AddDisposable(UnitState.Ability.Subscribe(delegate
 			{
@@ -107,7 +118,7 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 
 	private void UpdateSingleSelectedAbilityProperty()
 	{
-		if (UnitState.IsInCombat.Value && !UnitState.IsDeadOrUnconsciousIsDead.Value && !(UnitState.Ability.Value == null) && UnitState.Ability.Value.TargetAnchor == AbilityTargetAnchor.Unit && !UnitState.Ability.Value.IsChainLighting() && !UnitState.Ability.Value.CanRedirect)
+		if (UnitState.IsInCombat.Value && !UnitState.IsDeadOrUnconsciousIsDead.Value && !(UnitState.Ability.Value == null) && (UnitState.Ability.Value.TargetAnchor == AbilityTargetAnchor.Unit || (UnitState.Ability.Value.TargetAnchor == AbilityTargetAnchor.Point && Unit.IsTargetableCover(UnitState.Ability.Value))) && !UnitState.Ability.Value.IsChainLighting() && !UnitState.Ability.Value.CanRedirect)
 		{
 			AbilityTargetUIData orCreate = AbilityTargetUIDataCache.Instance.GetOrCreate(UnitState.Ability.Value, Unit, Game.Instance.VirtualPositionController.GetDesiredPosition(UnitState.Ability.Value.Caster));
 			m_AbilityTargetUIData.SetValueAndForceNotify(orCreate);
@@ -119,8 +130,14 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 		if (!state)
 		{
 			ClearProperties();
+			return;
 		}
-		else if (!UnitState.Unit.IsCover && !UnitState.Unit.IsDead)
+		bool flag = Unit.IsCoverUnderCursor(UnitState.Ability.Value, Game.Instance.ClickEventsController.WorldPosition);
+		if ((UnitState.Unit.IsCover && !flag) || UnitState.Unit.IsDead)
+		{
+			ClearProperties();
+		}
+		else
 		{
 			UpdateProperties();
 		}
@@ -141,18 +158,21 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 			return;
 		}
 		HitAlways.Value = m_AbilityTargetUIData.Value.HitAlways;
-		CanDie = m_AbilityTargetUIData.Value.MaxDamage >= UnitUIWrapper.Health.HitPointsLeft + UnitUIWrapper.Health.TemporaryHitPoints;
+		bool flag = m_AbilityTargetUIData.Value.MaxDamage > 0 && UIConfig.Instance.IsDamagePredictionHidden(Unit);
+		CanDie = !flag && m_AbilityTargetUIData.Value.MaxDamage >= UnitUIWrapper.Health.HitPointsLeft + UnitUIWrapper.Health.TemporaryHitPoints;
 		BurstIndex.Value = m_AbilityTargetUIData.Value.BurstIndex;
 		HitChance.SetValueAndForceNotify(m_AbilityTargetUIData.Value.HitWithAvoidanceChance);
 		InitialHitChance.Value = m_AbilityTargetUIData.Value.InitialHitChance;
-		bool flag = m_AbilityTargetUIData.Value.IsAbilityRedirected || (UnitPredictionManager.Instance?.IsUnitRicochetTarget(Unit) ?? false);
-		MinDamage.Value = ((!flag) ? m_AbilityTargetUIData.Value.MinDamage : 0);
-		MaxDamage.Value = ((!flag) ? m_AbilityTargetUIData.Value.MaxDamage : 0);
+		bool flag2 = m_AbilityTargetUIData.Value.IsAbilityRedirected || (UnitPredictionManager.Instance?.IsUnitIndirectPreviewTarget(Unit) ?? false);
+		DamageHidden.Value = flag && !flag2;
+		MinDamage.Value = ((!(flag2 || flag)) ? m_AbilityTargetUIData.Value.MinDamage : 0);
+		MaxDamage.Value = ((!(flag2 || flag)) ? m_AbilityTargetUIData.Value.MaxDamage : 0);
 		DodgeChance.Value = m_AbilityTargetUIData.Value.DodgeChance;
 		ParryChance.Value = m_AbilityTargetUIData.Value.ParryChance;
 		CoverChance.Value = m_AbilityTargetUIData.Value.CoverChance;
 		EvasionChance.Value = m_AbilityTargetUIData.Value.EvasionChance;
 		BlockChance.Value = m_AbilityTargetUIData.Value.BlockChance;
+		ProjectileRedirectionChance.Value = m_AbilityTargetUIData.Value.ProjectileRedirectionChance;
 		CanPush.Value = m_AbilityTargetUIData.Value.CanPush;
 		if (m_AbilityTargetUIData.Value.BurstHitChances != null)
 		{
@@ -167,7 +187,12 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 
 	private bool CalculateCanHit()
 	{
-		if (!CanAoETarget(UnitState.Ability.Value.Blueprint.AoETargets))
+		if (m_AbilityTargetUIData.Value.IsContourTarget)
+		{
+			return true;
+		}
+		bool flag = Unit.IsTargetableCover(UnitState.Ability.Value);
+		if (!CanAoETarget(UnitState.Ability.Value.Blueprint.AoETargets) && !flag)
 		{
 			return false;
 		}
@@ -177,10 +202,10 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 		}
 		ClickWithSelectedAbilityHandler selectedAbilityHandler = Game.Instance.SelectedAbilityHandler;
 		TargetWrapper targetWrapper = ((selectedAbilityHandler.Ability != null) ? selectedAbilityHandler.GetTargetForDesiredPosition(Unit.View.gameObject, Game.Instance.ClickEventsController.WorldPosition) : ((TargetWrapper)Unit));
-		bool flag = UnitPredictionManager.Instance?.IsUnitRicochetTarget(UnitState.Unit.MechanicEntity) ?? false;
+		bool flag2 = UnitPredictionManager.Instance?.IsUnitIndirectPreviewTarget(UnitState.Unit.MechanicEntity) ?? false;
 		if (targetWrapper != null)
 		{
-			if (!flag)
+			if (!flag2)
 			{
 				return UnitState.Ability.Value.CanTargetFromDesiredPosition(targetWrapper);
 			}
@@ -200,10 +225,13 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 			CanDie = false;
 			MinDamage.Value = 0;
 			MaxDamage.Value = 0;
+			DamageHidden.Value = false;
 			DodgeChance.Value = 0f;
 			ParryChance.Value = 0f;
 			CoverChance.Value = 0f;
 			EvasionChance.Value = 0f;
+			BlockChance.Value = 0f;
+			ProjectileRedirectionChance.Value = 0f;
 			CanPush.Value = false;
 			HasHit.Value = false;
 			ClearBurstHitChances();
@@ -270,6 +298,19 @@ public class OvertipHitChanceBlockVM : BaseDisposable, IViewModel, IBaseDisposab
 		else
 		{
 			ShieldEquipped.Value = false;
+		}
+	}
+
+	public void HandleAbilityTargetHover(AbilityData ability, bool hover)
+	{
+		if (!hover || ability.Caster != Unit || !(ability.ResourceLogic is AbilityResourceWounds abilityResourceWounds) || Unit.Facts.Contains((BlueprintUnitFact)abilityResourceWounds.HealInsteadOfDamageFact))
+		{
+			HasWoundsCost.Value = false;
+			return;
+		}
+		using (ContextData<DisableStatefulRandomContext>.Request())
+		{
+			HasWoundsCost.Value = abilityResourceWounds.CalculateCost(ability) > 0;
 		}
 	}
 }

@@ -96,7 +96,7 @@ public static class AttackOfOpportunityHelper
 
 	public static IEnumerable<AttackOfOpportunityData> CalculateAttackOfOpportunity(this BaseUnitEntity target, AbilityData ability)
 	{
-		if (ability.UsingInThreateningArea != 0 || (ability.UsingInThreateningArea == BlueprintAbility.UsingInThreateningAreaType.WillCauseAOO && target.HasMechanicFeature(MechanicsFeatureType.PsychicPowersDoNotProvokeAoO) && ability.Blueprint.AbilityParamsSource == WarhammerAbilityParamsSource.PsychicPower))
+		if (ability.UsingInThreateningArea != 0 || (ability.UsingInThreateningArea == BlueprintAbility.UsingInThreateningAreaType.WillCauseAOO && target.HasMechanicFeature(MechanicsFeatureType.PsychicPowersDoNotProvokeAoO) && ability.Blueprint.IsPsykerAbility))
 		{
 			yield break;
 		}
@@ -160,9 +160,9 @@ public static class AttackOfOpportunityHelper
 		}
 	}
 
-	public static bool CanMakeAttackOfOpportunity(this BaseUnitEntity attacker, BaseUnitEntity target, bool canUseInRange = false, bool isSpell = false)
+	public static bool CanMakeAttackOfOpportunity(this BaseUnitEntity attacker, BaseUnitEntity target, bool canUseInRange = false, bool isSpell = false, bool ignoreOwnTurn = false)
 	{
-		if (Game.Instance.TurnController.CurrentUnit == attacker || (bool)attacker.Features.DisableAttacksOfOpportunity)
+		if ((!ignoreOwnTurn && Game.Instance.TurnController.CurrentUnit == attacker) || (bool)attacker.Features.DisableAttacksOfOpportunity)
 		{
 			return false;
 		}

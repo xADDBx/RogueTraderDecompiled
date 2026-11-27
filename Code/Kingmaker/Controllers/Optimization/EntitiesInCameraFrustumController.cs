@@ -24,18 +24,26 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 		[ReadOnly]
 		public NativeArray<Bounds> BoundsArray;
 
+		[ReadOnly]
+		public NativeArray<Bounds> SimBoundsArray;
+
 		[WriteOnly]
 		public NativeArray<bool> Results;
 
 		[WriteOnly]
 		public NativeArray<bool> Results_Closer;
 
-		public TestInFrustrumJob(Plane[] planes, NativeArray<Bounds> bounds)
+		[WriteOnly]
+		public NativeArray<bool> Results_Sim;
+
+		public TestInFrustrumJob(Plane[] planes, NativeArray<Bounds> bounds, NativeArray<Bounds> simBounds)
 		{
 			Planes = new NativeArray<Plane>(planes, Allocator.TempJob);
 			BoundsArray = bounds;
+			SimBoundsArray = simBounds;
 			Results = new NativeArray<bool>(bounds.Length, Allocator.TempJob);
 			Results_Closer = new NativeArray<bool>(bounds.Length, Allocator.TempJob);
+			Results_Sim = new NativeArray<bool>(bounds.Length, Allocator.TempJob);
 		}
 
 		public void Cleanup()
@@ -52,17 +60,22 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 			{
 				Results_Closer.Dispose();
 			}
+			if (Results_Sim.IsCreated)
+			{
+				Results_Sim.Dispose();
+			}
 		}
 
 		public void Execute(int index)
 		{
-			Results[index] = TestPlanesAABB(index);
-			Results_Closer[index] = TestPlanesAABB(index, 0.5f);
+			Results[index] = TestPlanesAABB(BoundsArray, index);
+			Results_Closer[index] = TestPlanesAABB(BoundsArray, index, 0.5f);
+			Results_Sim[index] = TestPlanesAABB(SimBoundsArray, index);
 		}
 
-		private bool TestPlanesAABB(int index, float mul = 1f)
+		private bool TestPlanesAABB(NativeArray<Bounds> boundsArray, int index, float mul = 1f)
 		{
-			Bounds bounds = BoundsArray[index];
+			Bounds bounds = boundsArray[index];
 			bounds = new Bounds(bounds.center, bounds.size * mul);
 			Vector3 vector = default(Vector3);
 			for (int i = 0; i < Planes.Length; i++)
@@ -106,6 +119,8 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 
 	private static NativeArray<Bounds> m_BoundsArray;
 
+	private static NativeArray<Bounds> m_SimBoundsArray;
+
 	private static List<MechanicEntity> m_Entities = new List<MechanicEntity>(1024);
 
 	public void OnDisable()
@@ -113,10 +128,16 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 		foreach (Entity item in Game.Instance.State.Entities.All)
 		{
 			item.IsInCameraFrustum = true;
+			item.IsInCameraFrustumCloser = true;
+			item.IsInCameraFrustumDeterministic = true;
 		}
 		if (m_BoundsArray.IsCreated)
 		{
 			m_BoundsArray.Dispose();
+		}
+		if (m_SimBoundsArray.IsCreated)
+		{
+			m_SimBoundsArray.Dispose();
 		}
 	}
 
@@ -130,6 +151,8 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 		foreach (Entity item in Game.Instance.State.Entities.All)
 		{
 			item.IsInCameraFrustum = false;
+			item.IsInCameraFrustumCloser = false;
+			item.IsInCameraFrustumDeterministic = false;
 		}
 		foreach (PlayerCommands<SynchronizedData> player in Game.Instance.SynchronizedDataController.SynchronizedData.Players)
 		{
@@ -167,47 +190,62 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 				{
 					m_BoundsArray.Dispose();
 				}
+				if (m_SimBoundsArray.IsCreated)
+				{
+					m_SimBoundsArray.Dispose();
+				}
 				m_BoundsArray = new NativeArray<Bounds>(num, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+				m_SimBoundsArray = new NativeArray<Bounds>(num, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
 			}
 			foreach (MechanicEntity mechanicEntity in Game.Instance.State.MechanicEntities)
 			{
-				if (mechanicEntity.IsInCameraFrustum)
+				if ((!mechanicEntity.IsInCameraFrustum || !mechanicEntity.IsInCameraFrustumCloser || !mechanicEntity.IsInCameraFrustumDeterministic) && GetBoundsWithoutPosition(mechanicEntity, out var viewBounds, out var simBounds))
 				{
-					continue;
+					Vector3 center = (viewBounds.center = mechanicEntity.Position);
+					simBounds.center = center;
+					m_Entities.Add(mechanicEntity);
+					m_BoundsArray[m_Entities.Count - 1] = viewBounds;
+					m_SimBoundsArray[m_Entities.Count - 1] = simBounds;
 				}
-				Vector3 position = mechanicEntity.Position;
-				Bounds value;
-				if (mechanicEntity is AbstractUnitEntity abstractUnitEntity)
-				{
-					value = abstractUnitEntity.View.RenderersBounds;
-				}
-				else if (mechanicEntity is DestructibleEntity destructibleEntity)
-				{
-					value = destructibleEntity.View.RenderersBounds;
-				}
-				else
-				{
-					Bounds? bounds = mechanicEntity.GetOptional<EntityBoundsPart>()?.SphereBoundsCollider?.bounds;
-					if (!bounds.HasValue)
-					{
-						continue;
-					}
-					value = bounds.Value;
-					value.size += value.size + Vector3.one * value.size.x;
-				}
-				value.center = position;
-				m_Entities.Add(mechanicEntity);
-				m_BoundsArray[m_Entities.Count - 1] = value;
 			}
-			TestInFrustrumJob jobData = new TestInFrustrumJob(m_Planes, m_BoundsArray);
+			TestInFrustrumJob jobData = new TestInFrustrumJob(m_Planes, m_BoundsArray, m_SimBoundsArray);
 			IJobParallelForExtensions.Schedule(jobData, m_Entities.Count, 64).Complete();
 			for (int i = 0; i < m_Entities.Count; i++)
 			{
-				m_Entities[i].IsInCameraFrustum = jobData.Results[i];
+				m_Entities[i].IsInCameraFrustum |= jobData.Results[i];
+				m_Entities[i].IsInCameraFrustumCloser |= jobData.Results_Closer[i];
+				m_Entities[i].IsInCameraFrustumDeterministic |= jobData.Results_Sim[i];
 			}
 			jobData.Cleanup();
 			break;
 		}
 		}
+	}
+
+	private static bool GetBoundsWithoutPosition(MechanicEntity entity, out Bounds viewBounds, out Bounds simBounds)
+	{
+		if (entity is AbstractUnitEntity abstractUnitEntity)
+		{
+			viewBounds = abstractUnitEntity.View.RenderersBounds;
+			simBounds = new Bounds(Vector3.zero, abstractUnitEntity.View.BoundsSize);
+			return true;
+		}
+		if (entity is DestructibleEntity destructibleEntity)
+		{
+			viewBounds = destructibleEntity.View.RenderersBounds;
+			simBounds = destructibleEntity.View.ColliderBounds;
+			return true;
+		}
+		Bounds? bounds = entity.GetOptional<EntityBoundsPart>()?.SphereBoundsCollider?.bounds;
+		if (bounds.HasValue)
+		{
+			viewBounds = bounds.Value;
+			viewBounds.size += viewBounds.size + Vector3.one * viewBounds.size.x;
+			simBounds = viewBounds;
+			return true;
+		}
+		viewBounds = default(Bounds);
+		simBounds = default(Bounds);
+		return false;
 	}
 }

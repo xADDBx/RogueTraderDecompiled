@@ -473,7 +473,7 @@ public class LoadingScreenBaseView : ViewBase<LoadingScreenVM>
 
 	private void ShowSpaceAreaScreen(BlueprintArea area)
 	{
-		m_LoadingScreenType = ((area.AreaStatGameMode == GameModeType.GlobalMap) ? base.ViewModel.RandomLoadingScreen(4, RandomFourWithPriorityPercents) : base.ViewModel.RandomLoadingScreen(5, RandomFiveWithPriorityPercents));
+		m_LoadingScreenType = ((area.AreaStatGameMode == GameModeType.GlobalMap || area.AreaStatGameMode == GameModeType.ProcessionalMap) ? base.ViewModel.RandomLoadingScreen(4, RandomFourWithPriorityPercents) : base.ViewModel.RandomLoadingScreen(5, RandomFiveWithPriorityPercents));
 		switch (m_LoadingScreenType)
 		{
 		case 0:
@@ -489,7 +489,7 @@ public class LoadingScreenBaseView : ViewBase<LoadingScreenVM>
 			3 => m_WarpThemedScreenTuple, 
 			4 => m_StarSystemScreenTuple, 
 			_ => m_SpaceShipScreenTuples.Random(PFStatefulRandom.UI), 
-		}) : ((!(area.AreaStatGameMode == GameModeType.GlobalMap)) ? (m_LoadingScreenType switch
+		}) : ((!(area.AreaStatGameMode == GameModeType.GlobalMap) && !(area.AreaStatGameMode == GameModeType.ProcessionalMap)) ? (m_LoadingScreenType switch
 		{
 			2 => m_BridgeScreenshotTuple, 
 			3 => m_KeyArtTuple, 
@@ -502,7 +502,7 @@ public class LoadingScreenBaseView : ViewBase<LoadingScreenVM>
 			_ => m_GlobalMapScreenTuple, 
 		})));
 		SetMainSprites(mainSprites);
-		StandartDescriptionOrHint(area, (area.AreaStatGameMode == GameModeType.StarSystem) ? m_StarSystemHints : ((area.AreaStatGameMode == GameModeType.GlobalMap) ? m_GlobalMapHints : m_SpaceCombatHints));
+		StandartDescriptionOrHint(area, (area.AreaStatGameMode == GameModeType.StarSystem) ? m_StarSystemHints : ((area.AreaStatGameMode == GameModeType.GlobalMap || area.AreaStatGameMode == GameModeType.ProcessionalMap) ? m_GlobalMapHints : m_SpaceCombatHints));
 	}
 
 	private void ShowWarpAreaScreen(BlueprintArea area)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
@@ -19,6 +20,7 @@ using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View;
 using Kingmaker.View.Animation;
 using Kingmaker.View.Equipment;
+using Kingmaker.Visual;
 using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Kingmaker.Visual.CharacterSystem;
@@ -50,6 +52,8 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 
 	private UnitEntityView m_SimpleAvatar;
 
+	private readonly List<GameObject> m_SimpleAvatarFx = new List<GameObject>();
+
 	private GameObject m_SnowDecal;
 
 	private readonly List<Renderer> m_TempRenderers = new List<Renderer>();
@@ -80,7 +84,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		UISounds.Instance.Sounds.Character.CharacterDollAnimationShow.Play();
 		if ((bool)m_PlatformPrefab && m_PlatformInstance == null)
 		{
-			m_PlatformInstance = Object.Instantiate(m_PlatformPrefab, m_TargetPlaceholder.transform);
+			m_PlatformInstance = UnityEngine.Object.Instantiate(m_PlatformPrefab, m_TargetPlaceholder.transform);
 			m_PlatformInstance.transform.localPosition = Vector3.zero;
 			m_PlatformInstance.transform.rotation = Quaternion.identity;
 		}
@@ -91,7 +95,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		base.Hide();
 		if ((bool)m_PlatformInstance)
 		{
-			Object.Destroy(m_PlatformInstance);
+			UnityEngine.Object.Destroy(m_PlatformInstance);
 		}
 		if ((bool)m_OriginalAvatar)
 		{
@@ -152,7 +156,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 			foreach (Character obj in componentsInChildren)
 			{
 				obj.OnUpdated -= OnCharacterUpdated;
-				Object.Destroy(obj.gameObject);
+				UnityEngine.Object.Destroy(obj.gameObject);
 			}
 			m_Avatar = null;
 			m_AvatarHands?.Dispose();
@@ -170,11 +174,14 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		}
 		if ((bool)m_SimpleAvatar)
 		{
-			Object.Destroy(m_SimpleAvatar.gameObject);
+			UnityEngine.Object.Destroy(m_SimpleAvatar.gameObject);
 			m_SimpleAvatar = null;
 		}
+		DestroySimpleAvatarFx();
+		EventBus.Unsubscribe(this);
 		m_OriginalAvatar = null;
 		m_Unit = null;
+		EventBus.Subscribe(this);
 		if (unit?.View != null)
 		{
 			PFLog.Default.Log("[CharacterDollRoom.Cleanup] Calling ForceUpdateWeaponEnchantmentFx after m_Unit cleared");
@@ -237,7 +244,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		PooledGameObject component = obj.GetComponent<PooledGameObject>();
 		if ((bool)component)
 		{
-			Object.Destroy(component);
+			UnityEngine.Object.Destroy(component);
 		}
 		obj.GetComponentsInChildren(m_TempRenderers);
 		foreach (Renderer tempRenderer in m_TempRenderers)
@@ -274,27 +281,33 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 
 	private void CreateSimpleAvatar(BaseUnitEntity player, bool isEogann = false)
 	{
-		m_SimpleAvatar = Object.Instantiate(player.View, m_TargetPlaceholder, worldPositionStays: false);
+		m_SimpleAvatar = UnityEngine.Object.Instantiate(player.View, m_TargetPlaceholder, worldPositionStays: false);
 		Transform viewTransform = m_SimpleAvatar.ViewTransform;
+		RestoreLightsDisabledByRoom(player.View, m_SimpleAvatar);
+		SpawnPetFxOnStart[] componentsInChildren = m_SimpleAvatar.GetComponentsInChildren<SpawnPetFxOnStart>(includeInactive: true);
+		for (int i = 0; i < componentsInChildren.Length; i++)
+		{
+			componentsInChildren[i].enabled = false;
+		}
 		if (m_SimpleAvatar.HandsEquipment != null)
 		{
 			m_SimpleAvatar.HandsEquipment.UpdateAll();
 		}
-		SkinnedMeshRenderer[] componentsInChildren = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRenderer>();
-		if (componentsInChildren.Length != 0)
+		SkinnedMeshRenderer[] componentsInChildren2 = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRenderer>();
+		if (componentsInChildren2.Length != 0)
 		{
-			PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren.Length} SkinnedMeshRenderer components for pet {player.CharacterName}");
-			SkinnedMeshRenderersCombiner[] componentsInChildren2 = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRenderersCombiner>();
-			SkinnedMeshRendererToStatic[] componentsInChildren3 = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRendererToStatic>();
-			if (componentsInChildren2.Length != 0)
-			{
-				PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren2.Length} SkinnedMeshRenderersCombiner components");
-			}
+			PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren2.Length} SkinnedMeshRenderer components for pet {player.CharacterName}");
+			SkinnedMeshRenderersCombiner[] componentsInChildren3 = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRenderersCombiner>();
+			SkinnedMeshRendererToStatic[] componentsInChildren4 = m_SimpleAvatar.GetComponentsInChildren<SkinnedMeshRendererToStatic>();
 			if (componentsInChildren3.Length != 0)
 			{
-				PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren3.Length} SkinnedMeshRendererToStatic components");
+				PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren3.Length} SkinnedMeshRenderersCombiner components");
 			}
-			SkinnedMeshRenderer[] array = componentsInChildren;
+			if (componentsInChildren4.Length != 0)
+			{
+				PFLog.UI.Log($"CreateSimpleAvatar: Found {componentsInChildren4.Length} SkinnedMeshRendererToStatic components");
+			}
+			SkinnedMeshRenderer[] array = componentsInChildren2;
 			foreach (SkinnedMeshRenderer skinnedMeshRenderer in array)
 			{
 				if (skinnedMeshRenderer != null)
@@ -329,8 +342,8 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		if (!m_SimpleAvatar.gameObject.activeSelf)
 		{
 			m_SimpleAvatar.gameObject.SetActive(value: true);
-			Renderer[] componentsInChildren4 = m_SimpleAvatar.GetComponentsInChildren<Renderer>();
-			Renderer[] array2 = componentsInChildren4.Where((Renderer r) => !r.enabled).ToArray();
+			Renderer[] componentsInChildren5 = m_SimpleAvatar.GetComponentsInChildren<Renderer>();
+			Renderer[] array2 = componentsInChildren5.Where((Renderer r) => !r.enabled).ToArray();
 			Renderer[] array3;
 			if (array2.Length != 0)
 			{
@@ -341,7 +354,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 					PFLog.UI.Log("  - Disabled renderer: " + renderer.gameObject.name + " (Type: " + renderer.GetType().Name + ")");
 				}
 			}
-			array3 = componentsInChildren4;
+			array3 = componentsInChildren5;
 			for (int i = 0; i < array3.Length; i++)
 			{
 				array3[i].enabled = true;
@@ -372,12 +385,70 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 				skinnedMeshRenderer2.enabled = true;
 			}
 		}
-		ManipulusAugmentRenderers[] componentsInChildren5 = m_SimpleAvatar.GetComponentsInChildren<ManipulusAugmentRenderers>(includeInactive: true);
-		for (int i = 0; i < componentsInChildren5.Length; i++)
+		ManipulusAugmentRenderers[] componentsInChildren6 = m_SimpleAvatar.GetComponentsInChildren<ManipulusAugmentRenderers>(includeInactive: true);
+		for (int i = 0; i < componentsInChildren6.Length; i++)
 		{
-			componentsInChildren5[i].ApplyForUnit(player);
+			componentsInChildren6[i].ApplyForUnit(player);
 		}
+		SpawnSimpleAvatarPetFx(player);
 		UpdateAvatarRenderers();
+	}
+
+	private void RestoreLightsDisabledByRoom(UnitEntityView source, UnitEntityView clone)
+	{
+		if (m_DisabledLights == null)
+		{
+			return;
+		}
+		Light[] componentsInChildren = source.GetComponentsInChildren<Light>(includeInactive: true);
+		Light[] componentsInChildren2 = clone.GetComponentsInChildren<Light>(includeInactive: true);
+		for (int i = 0; i < componentsInChildren.Length && i < componentsInChildren2.Length; i++)
+		{
+			if (m_DisabledLights.Contains(componentsInChildren[i]) && componentsInChildren[i].enabled)
+			{
+				componentsInChildren2[i].gameObject.SetActive(value: true);
+			}
+		}
+	}
+
+	private void SpawnSimpleAvatarPetFx(BaseUnitEntity player)
+	{
+		m_SimpleAvatar.Blueprint = player.Blueprint;
+		SpawnPetFxOnStart[] componentsInChildren = m_SimpleAvatar.GetComponentsInChildren<SpawnPetFxOnStart>(includeInactive: true);
+		foreach (SpawnPetFxOnStart spawnPetFxOnStart in componentsInChildren)
+		{
+			GameObject gameObject = (spawnPetFxOnStart.FxPrefab.Exists() ? spawnPetFxOnStart.FxPrefab.Load() : null);
+			if (!gameObject)
+			{
+				continue;
+			}
+			try
+			{
+				GameObject gameObject2 = FxHelper.SpawnFxOnGameObject(gameObject, m_SimpleAvatar.gameObject);
+				if ((bool)gameObject2)
+				{
+					UnitFxVisibilityManager.Remove(gameObject2);
+					m_SimpleAvatarFx.Add(gameObject2);
+					UnscaleFxTimes(gameObject2);
+				}
+			}
+			catch (Exception ex)
+			{
+				PFLog.UI.Exception(ex);
+			}
+		}
+	}
+
+	private void DestroySimpleAvatarFx()
+	{
+		foreach (GameObject item in m_SimpleAvatarFx)
+		{
+			if ((bool)item)
+			{
+				UnityEngine.Object.Destroy(item);
+			}
+		}
+		m_SimpleAvatarFx.Clear();
 	}
 
 	protected void SetupAnimationManager(UnitAnimationManager animationManager)
@@ -548,7 +619,7 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 		}
 		if (m_AvatarHands != null && !m_AvatarHands.InCombat)
 		{
-			m_AvatarHands.SetCombatVisualState(inCombat: true);
+			m_AvatarHands.SetCombatVisualState(inCombat: true, persistent: false);
 			m_AvatarHands.MatchWithCurrentCombatState();
 		}
 		Physics.Simulate(Time.unscaledDeltaTime);
@@ -675,9 +746,10 @@ public class CharacterDollRoom : DollRoomBase, IUnitEquipmentHandler<EntitySubsc
 			BaseUnitEntity unit = m_Unit;
 			if (m_SimpleAvatar != null)
 			{
-				Object.Destroy(m_SimpleAvatar.gameObject);
+				UnityEngine.Object.Destroy(m_SimpleAvatar.gameObject);
 				m_SimpleAvatar = null;
 			}
+			DestroySimpleAvatarFx();
 			bool isEogann = unit.Blueprint?.GetComponent<UniqueEogannCompanionComponent>() != null;
 			CreateSimpleAvatar(unit, isEogann);
 			m_SimpleAvatar.gameObject.SetActive(value: true);

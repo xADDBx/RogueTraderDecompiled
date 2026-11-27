@@ -38,7 +38,7 @@ public class TurnDataPart : EntityPart, IHashable
 	public bool EndingTurn { get; set; }
 
 	[JsonProperty(PropertyName = "m_IsUltimateAbilityUsedThisRound")]
-	public bool IsUltimateAbilityUsedThisRound { get; set; }
+	public bool IsDesperateMeasureUsedThisRound { get; set; }
 
 	[JsonProperty(PropertyName = "m_LastTurnTime")]
 	public TimeSpan LastTurnTime { get; set; }
@@ -88,7 +88,7 @@ public class TurnDataPart : EntityPart, IHashable
 		result.Append(ref val3);
 		bool val4 = EndingTurn;
 		result.Append(ref val4);
-		bool val5 = IsUltimateAbilityUsedThisRound;
+		bool val5 = IsDesperateMeasureUsedThisRound;
 		result.Append(ref val5);
 		TimeSpan val6 = LastTurnTime;
 		result.Append(ref val6);

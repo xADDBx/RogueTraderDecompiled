@@ -38,6 +38,10 @@ public class AbilitySpecialMomentumAction : BlueprintComponent, IAbilityOnCastLo
 
 	public bool IsCasterRestrictionPassed(MechanicEntity caster)
 	{
+		if (MomentumType == MomentumAbilityType.Insanity)
+		{
+			return CheckInsanity(caster);
+		}
 		BlueprintMomentumRoot momentumRoot = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
 		if (caster.Facts.HasComponent<WarhammerFreeUltimateBuff>())
 		{
@@ -102,6 +106,14 @@ public class AbilitySpecialMomentumAction : BlueprintComponent, IAbilityOnCastLo
 				GameLogContext.Text = dmThreshold.ToString();
 			});
 		}
+		case MomentumAbilityType.Insanity:
+		{
+			int dmThreshold = caster.GetDesperateMeasureThreshold();
+			return LocalizedTexts.Instance.Reasons.NotYetDesperateMeasures.ToString(delegate
+			{
+				GameLogContext.Text = dmThreshold.ToString();
+			});
+		}
 		case MomentumAbilityType.Both:
 			return LocalizedTexts.Instance.Reasons.AlreadyHeroicActed;
 		default:
@@ -122,6 +134,12 @@ public class AbilitySpecialMomentumAction : BlueprintComponent, IAbilityOnCastLo
 		BlueprintMomentumRoot root = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
 		int threshold = Math.Min(caster.GetDesperateMeasureThreshold() + (caster.Features.WitheringShard ? 50 : 0), 100);
 		return Game.Instance.TurnController.MomentumController.Groups.Any((MomentumGroup p) => p.Blueprint == root.PartyGroup && p.Momentum <= threshold);
+	}
+
+	public bool CheckInsanity(MechanicEntity caster)
+	{
+		int threshold = Math.Min(caster.GetDesperateMeasureThreshold() + (caster.Features.WitheringShard ? 50 : 0), 100);
+		return Game.Instance.TurnController.MomentumController.Groups.Any((MomentumGroup p) => p.Units.Contains(caster) && p.Momentum <= threshold);
 	}
 
 	public static bool CheckDesperateMeasureBuff(MechanicEntity caster)
@@ -152,11 +170,14 @@ public class AbilitySpecialMomentumAction : BlueprintComponent, IAbilityOnCastLo
 
 	public void OnCast(AbilityExecutionContext context)
 	{
-		BlueprintMomentumRoot momentumRoot = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
-		context.MaybeCaster?.Buffs.Add(momentumRoot.HeroicActBuff, context, BuffEndCondition.CombatEnd);
-		if (MomentumType == MomentumAbilityType.DesperateMeasure)
+		if (MomentumType != MomentumAbilityType.Insanity)
 		{
-			context.MaybeCaster?.Buffs.Add(momentumRoot.DesperateMeasureBuff, context, 1.Rounds());
+			BlueprintMomentumRoot momentumRoot = Game.Instance.BlueprintRoot.WarhammerRoot.MomentumRoot;
+			context.MaybeCaster?.Buffs.Add(momentumRoot.HeroicActBuff, context, BuffEndCondition.CombatEnd);
+			if (MomentumType == MomentumAbilityType.DesperateMeasure)
+			{
+				context.MaybeCaster?.Buffs.Add(momentumRoot.DesperateMeasureBuff, context, 1.Rounds());
+			}
 		}
 	}
 }

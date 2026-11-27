@@ -49,18 +49,18 @@ public class PartySelectorItemConsoleView : ViewBase<PartyCharacterVM>, IConsole
 		{
 			m_CharacterName.text = n;
 		}));
-		if (!RootUIContext.Instance.IsSpace)
+		if (!RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap)
 		{
 			AreaPersistentState loadedAreaState = Game.Instance.LoadedAreaState;
 			if ((loadedAreaState == null || !loadedAreaState.Settings.CapitalPartyMode) && (UnitEntityData.IsDirectlyControllable() || UnitEntityData.IsPet))
 			{
 				AddDisposable(base.ViewModel.IsLinked.Subscribe(m_ConnectedIcon.SetActive));
-				goto IL_00bc;
+				goto IL_00c8;
 			}
 		}
 		m_ConnectedIcon.SetActive(value: false);
-		goto IL_00bc;
-		IL_00bc:
+		goto IL_00c8;
+		IL_00c8:
 		AddDisposable(base.ViewModel.IsLevelUp.CombineLatest(base.ViewModel.IsServiceWindowAvailable, (bool levelup, bool serviceWindowAvailable) => levelup && serviceWindowAvailable).Subscribe(m_LevelUpObject.gameObject.SetActive));
 	}
 

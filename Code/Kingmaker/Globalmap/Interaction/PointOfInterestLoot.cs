@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.GameCommands;
 using Kingmaker.Globalmap.Blueprints.Exploration;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.Items;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem;
@@ -34,13 +34,18 @@ public class PointOfInterestLoot : BasePointOfInterest, IItemsCollectionHandler,
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status == ExplorationStatus.Explored)
 		{
 			return;
 		}
-		m_LootHolder = entity.LootHolder.FirstOrDefault((LootFromPointOfInterestHolder lootHolder) => lootHolder.Point.Blueprint == Blueprint);
+		if (!(entity is IPointOfInterestLootOwner pointOfInterestLootOwner))
+		{
+			PFLog.Default.Warning(entity?.GetType().Name + " cannot hold loot for a point of interest");
+			return;
+		}
+		m_LootHolder = pointOfInterestLootOwner.LootHolder.FirstOrDefault((LootFromPointOfInterestHolder lootHolder) => lootHolder.Point.Blueprint == Blueprint);
 		LootFromPointOfInterestHolder[] iLootable = new LootFromPointOfInterestHolder[1] { m_LootHolder };
 		if (m_LootHolder == null)
 		{

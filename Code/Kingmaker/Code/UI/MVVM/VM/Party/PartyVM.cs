@@ -26,6 +26,8 @@ public class PartyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable,
 {
 	public readonly List<PartyCharacterVM> CharactersVM = new List<PartyCharacterVM>();
 
+	public readonly List<PartyCharacterVM> SelectorCharactersVM = new List<PartyCharacterVM>();
+
 	public readonly ReactiveProperty<bool> NextEnable = new ReactiveProperty<bool>(initialValue: false);
 
 	public readonly ReactiveProperty<bool> PrevEnable = new ReactiveProperty<bool>(initialValue: false);
@@ -112,40 +114,26 @@ public class PartyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable,
 		}));
 		AddDisposable(ObservableExtensions.Subscribe(Game.Instance.SelectionCharacter.ActualGroupUpdated, delegate
 		{
-			if (m_ActualGroupCopy.SequenceEqual(ActualGroup))
+			if (!m_ActualGroupCopy.SequenceEqual(ActualGroup))
 			{
-				return;
-			}
-			m_ActualGroupCopy = new List<BaseUnitEntity>(ActualGroup);
-			m_PetAndMasterIndexMap.Clear();
-			CharactersVM.ForEach(delegate(PartyCharacterVM c)
-			{
-				c.ClearPetMasterData();
-			});
-			int num = 1;
-			foreach (BaseUnitEntity item in m_ActualGroupCopy)
-			{
-				if (num <= 16 && item.IsMaster)
+				m_ActualGroupCopy = new List<BaseUnitEntity>(ActualGroup);
+				m_PetAndMasterIndexMap.Clear();
+				CharactersVM.ForEach(delegate(PartyCharacterVM c)
 				{
-					m_PetAndMasterIndexMap.Add(item, num);
-					m_PetAndMasterIndexMap.Add(item.Pet, num);
-					num++;
-				}
-			}
-			SetGroup();
-			foreach (PartyCharacterVM item2 in CharactersVM)
-			{
-				UnitPartPetOwner petPart = item2.UnitEntityData?.GetOptional<UnitPartPetOwner>();
-				if (petPart != null)
+					c.ClearPetMasterData();
+				});
+				int num = 1;
+				foreach (BaseUnitEntity item in m_ActualGroupCopy)
 				{
-					int num2 = CharactersVM.FindIndex((PartyCharacterVM p) => p.UnitEntityData == petPart.PetUnit);
-					int num3 = CharactersVM.FindIndex((PartyCharacterVM p) => p.UnitEntityData == petPart.Owner);
-					if (num2 != -1 && num3 != -1)
+					if (num <= 16 && item.IsMaster)
 					{
-						CharactersVM[num2].SetMasterVMReference(item2);
-						CharactersVM[num3].SetPetVMReference(CharactersVM[num2]);
+						m_PetAndMasterIndexMap.Add(item, num);
+						m_PetAndMasterIndexMap.Add(item.Pet, num);
+						num++;
 					}
 				}
+				SetGroup();
+				LinkPetsAndMasters(CharactersVM);
 			}
 		}));
 		UpdateViewLayout.Execute();
@@ -163,6 +151,29 @@ public class PartyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable,
 			vm.Dispose();
 		});
 		CharactersVM.Clear();
+		SelectorCharactersVM.ForEach(delegate(PartyCharacterVM vm)
+		{
+			vm.Dispose();
+		});
+		SelectorCharactersVM.Clear();
+	}
+
+	private static void LinkPetsAndMasters(List<PartyCharacterVM> characters)
+	{
+		foreach (PartyCharacterVM character in characters)
+		{
+			UnitPartPetOwner petPart = character.UnitEntityData?.GetOptional<UnitPartPetOwner>();
+			if (petPart != null)
+			{
+				int num = characters.FindIndex((PartyCharacterVM p) => p.UnitEntityData == petPart.PetUnit);
+				int num2 = characters.FindIndex((PartyCharacterVM p) => p.UnitEntityData == petPart.Owner);
+				if (num != -1 && num2 != -1)
+				{
+					characters[num].SetMasterVMReference(character);
+					characters[num2].SetPetVMReference(characters[num]);
+				}
+			}
+		}
 	}
 
 	private void SetGroup()
@@ -347,10 +358,10 @@ public class PartyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable,
 
 	public void SetMassLink()
 	{
-		SelectionManagerConsole.Instance.SetMassLink((from c in CharactersVM
+		SelectionManagerConsole.Instance.SetMassLink((from c in SelectorCharactersVM
 			where c.UnitEntityData != null && (c.UnitEntityData.IsDirectlyControllable() || c.UnitEntityData.IsPet)
 			select c.UnitEntityData).ToList());
-		CharactersVM.Where((PartyCharacterVM c) => c.UnitEntityData.IsDirectlyControllable()).ForEach(delegate(PartyCharacterVM c)
+		SelectorCharactersVM.Where((PartyCharacterVM c) => c.UnitEntityData.IsDirectlyControllable()).ForEach(delegate(PartyCharacterVM c)
 		{
 			c.UpdateLink();
 		});
@@ -358,23 +369,33 @@ public class PartyVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable,
 
 	public void UpdateConsoleGroup()
 	{
-		for (int i = CharactersVM.Count; i < ActualGroup.Count; i++)
+		for (int i = SelectorCharactersVM.Count; i < ActualGroup.Count; i++)
 		{
-			CharactersVM.Add(new PartyCharacterVM(NextPrev, i));
+			SelectorCharactersVM.Add(new PartyCharacterVM(NextPrev, i));
 		}
-		CharactersVM.ForEach(delegate(PartyCharacterVM vm)
+		SelectorCharactersVM.ForEach(delegate(PartyCharacterVM vm)
 		{
 			vm.SetUnitData(null);
+			vm.ClearPetMasterData();
 		});
 		for (int j = 0; j < ActualGroup.Count; j++)
 		{
-			CharactersVM[j].SetUnitData(ActualGroup[j]);
+			SelectorCharactersVM[j].SetUnitData(ActualGroup[j]);
 		}
+		LinkPetsAndMasters(SelectorCharactersVM);
 	}
 
 	public void OnPetInitialized()
 	{
-		DelayedInvoker.InvokeInFrames(SetGroup, 1);
+		BaseUnitEntity baseUnitEntity = EventInvokerExtensions.BaseUnitEntity;
+		if (baseUnitEntity != null && !baseUnitEntity.IsPreview)
+		{
+			BaseUnitEntity master = baseUnitEntity.Master;
+			if (master == null || !master.IsPreview)
+			{
+				DelayedInvoker.InvokeInFrames(SetGroup, 1);
+			}
+		}
 	}
 
 	public void HandleModalWindowUiChanged(bool state, ModalWindowUIType modalWindowUIType)

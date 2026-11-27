@@ -1,5 +1,6 @@
 using System.Linq;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Designers.EventConditionActionSystem.ContextData;
 using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Persistence;
@@ -11,7 +12,9 @@ public class CommandAction : CommandBase
 {
 	private class Data
 	{
-		public bool WasLoadingProcess;
+		public bool StartedLoading;
+
+		public bool RequestedSaveWithRerunAfterLoad;
 	}
 
 	public class PlayerData : ContextData<PlayerData>
@@ -36,19 +39,27 @@ public class CommandAction : CommandBase
 	{
 		using (ContextData<PlayerData>.Request().Setup(player))
 		{
-			player.GetCommandData<Data>(this).WasLoadingProcess = LoadingProcess.Instance.IsLoadingInProcess;
+			using ActionWithSaveNeedRerunAfterLoadContext actionWithSaveNeedRerunAfterLoadContext = ContextData<ActionWithSaveNeedRerunAfterLoadContext>.Request();
+			Data commandData = player.GetCommandData<Data>(this);
+			bool isLoadingInProcess = LoadingProcess.Instance.IsLoadingInProcess;
 			Action.Run();
+			commandData.StartedLoading = !isLoadingInProcess && LoadingProcess.Instance.IsLoadingInProcess;
+			commandData.RequestedSaveWithRerunAfterLoad = commandData.StartedLoading && actionWithSaveNeedRerunAfterLoadContext.ActionWithSaveNeedRerunAfterLoad;
 		}
 	}
 
 	public override bool IsFinished(CutscenePlayerData player)
 	{
-		Data commandData = player.GetCommandData<Data>(this);
-		if (commandData == null || !commandData.WasLoadingProcess)
+		if (player.GetCommandData<Data>(this).RequestedSaveWithRerunAfterLoad)
 		{
 			return !LoadingProcess.Instance.IsLoadingInProcess;
 		}
 		return true;
+	}
+
+	public override bool WaitForLoadingBeforeNextCommand(CutscenePlayerData player)
+	{
+		return player.GetCommandData<Data>(this).StartedLoading;
 	}
 
 	protected override void OnSetTime(double time, CutscenePlayerData player)

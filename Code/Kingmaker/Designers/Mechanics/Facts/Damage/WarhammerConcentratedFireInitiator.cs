@@ -32,6 +32,8 @@ public class WarhammerConcentratedFireInitiator : MechanicEntityFactComponentDel
 
 	private int? m_CountTargets;
 
+	private AbilityExecutionContext m_CountContext;
+
 	public void OnEventAboutToTrigger(RuleCalculateDamage evt)
 	{
 		if (!(evt.Ability == null) && m_Restrictions.IsPassed(base.Fact, evt, evt.Ability) && evt.Initiator is BaseUnitEntity)
@@ -56,18 +58,28 @@ public class WarhammerConcentratedFireInitiator : MechanicEntityFactComponentDel
 
 	void IAbilityExecutionProcessHandler.HandleExecutionProcessStart(AbilityExecutionContext context)
 	{
-		if (!(context.Ability == null) && m_Restrictions.IsPassed(base.Fact, null, context.Ability) && context.Caster is BaseUnitEntity caster)
+		if ((context.ParentCast == null || context.ParentCast != m_CountContext) && !(context.Ability == null) && m_Restrictions.IsPassed(base.Fact, null, context.Ability) && context.Caster is BaseUnitEntity caster)
 		{
 			OrientedPatternData orientedPatternData = context.Pattern;
 			m_CountTargets = GetEnemyTargetCountInPattern(in orientedPatternData, caster);
+			m_CountContext = context;
 		}
 	}
 
 	void IAbilityExecutionProcessHandler.HandleExecutionProcessEnd(AbilityExecutionContext context)
 	{
-		if (!(context.Ability == null) && m_Restrictions.IsPassed(base.Fact, null, context.Ability) && context.Caster is BaseUnitEntity)
+		if (context.ParentCast == null || context.ParentCast != m_CountContext)
 		{
-			m_CountTargets = null;
+			if (context == m_CountContext)
+			{
+				m_CountTargets = null;
+				m_CountContext = null;
+			}
+			else if (!(context.Ability == null) && m_Restrictions.IsPassed(base.Fact, null, context.Ability) && context.Caster is BaseUnitEntity)
+			{
+				m_CountTargets = null;
+				m_CountContext = null;
+			}
 		}
 	}
 

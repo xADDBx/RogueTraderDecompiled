@@ -6,6 +6,7 @@ using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.Utility;
+using Pathfinding;
 using UnityEngine;
 
 namespace Kingmaker.UnitLogic.Abilities.Components.TargetCheckers;
@@ -18,7 +19,7 @@ public class AbilityTargetEmptyCellOrSelf : BlueprintComponent, IAbilityTargetRe
 	public bool IsTargetRestrictionPassed(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
 		CustomGridNodeBase nearestNode = target.NearestNode;
-		if (!WarhammerBlockManager.Instance.NodeContainsAnyExcept(nearestNode, ability.Caster.MaybeMovementAgent.Blocker))
+		if (!WarhammerBlockManager.Instance.NodeContainsAnyExcept((GraphNode)nearestNode, ability.Caster.MaybeMovementAgent.Blocker))
 		{
 			return !AbilityTargetEmptyCell.IsVirtualPositionBlockingCell(nearestNode);
 		}

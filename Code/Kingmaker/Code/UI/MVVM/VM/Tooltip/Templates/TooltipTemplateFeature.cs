@@ -31,6 +31,8 @@ public class TooltipTemplateFeature : TooltipBaseTemplate
 
 	private readonly bool m_WithVariants;
 
+	private readonly bool m_PreviewFormulas;
+
 	private string m_Description;
 
 	private (BlueprintAbility HeroicAct, BlueprintAbility DesperateMeasure) m_Abilities;
@@ -51,7 +53,7 @@ public class TooltipTemplateFeature : TooltipBaseTemplate
 					m_Abilities = UIUtility.GetUltimateAbilities(BlueprintFeatureBase);
 				}
 				m_Description = TooltipTemplateUtils.GetFullDescription(BlueprintFeatureBase);
-				m_Description = UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Description, m_Feature?.ConcreteOwner ?? m_Caster);
+				m_Description = UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Description, m_Feature?.ConcreteOwner ?? m_Caster, m_Feature == null && m_PreviewFormulas);
 			}
 		}
 		catch (Exception arg)
@@ -66,11 +68,12 @@ public class TooltipTemplateFeature : TooltipBaseTemplate
 		m_Feature = feature;
 	}
 
-	public TooltipTemplateFeature(BlueprintFeatureBase feature, bool withVariants = false, MechanicEntity caster = null)
+	public TooltipTemplateFeature(BlueprintFeatureBase feature, bool withVariants = false, MechanicEntity caster = null, bool previewFormulas = false)
 	{
 		BlueprintFeatureBase = feature;
 		m_WithVariants = withVariants;
 		m_Caster = caster;
+		m_PreviewFormulas = previewFormulas;
 	}
 
 	public override IEnumerable<ITooltipBrick> GetHeader(TooltipTemplateType type)
@@ -108,7 +111,7 @@ public class TooltipTemplateFeature : TooltipBaseTemplate
 			}
 			yield break;
 		}
-		yield return new TooltipBrickText(m_Description, TooltipTextType.Paragraph);
+		yield return new TooltipBrickText(m_Description, TooltipTextType.Paragraph, isHeader: false, TooltipTextAlignment.Midl, needChangeSize: false, 18, m_Feature?.ConcreteOwner ?? m_Caster);
 		ITooltipBrick sourceBrick = null;
 		if ((bool)m_Feature?.SourceAbilityBlueprint)
 		{

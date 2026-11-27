@@ -52,7 +52,7 @@ public class AbilityCasterHasFacts : BlueprintComponent, IAbilityCasterRestricti
 	public string GetAbilityCasterRestrictionUIText(MechanicEntity caster)
 	{
 		LocalizedString noRequiredCondition = LocalizedTexts.Instance.Reasons.NoRequiredCondition;
-		string facts = string.Join(", ", Facts.ToArray().Select(UIUtilityTexts.GetBlueprintUnitFactNameText));
+		string facts = UIUtilityTexts.JoinLocalized(Facts.ToArray().Select(UIUtilityTexts.GetBlueprintUnitFactNameText));
 		return noRequiredCondition.ToString(delegate
 		{
 			GameLogContext.Text = facts;

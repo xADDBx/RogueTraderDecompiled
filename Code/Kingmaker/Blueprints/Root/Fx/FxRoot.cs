@@ -158,6 +158,13 @@ public class FxRoot : BlueprintScriptableObject
 	[AkEventReference]
 	public string StarshipMoveSoundEnd;
 
+	[Header("ProcessionalMap")]
+	[AkEventReference]
+	public string ProcessionalShipMoveSoundStart;
+
+	[AkEventReference]
+	public string ProcessionalShipMoveSoundEnd;
+
 	[Header("SpaceCombat")]
 	public GameObject StarLight;
 

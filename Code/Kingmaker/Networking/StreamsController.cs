@@ -100,12 +100,19 @@ public class StreamsController
 
 	private readonly List<PhotonActorNumber> m_TargetActors;
 
-	private readonly int m_StreamsCount;
+	private readonly bool m_LogPacketProgress;
 
-	public StreamsController(List<PhotonActorNumber> targetActors, int streamsCount = -1)
+	private int m_StreamsCount;
+
+	public StreamsController(List<PhotonActorNumber> targetActors, int streamsCount = -1, bool logPacketProgress = true)
 	{
 		m_TargetActors = targetActors;
+		m_LogPacketProgress = logPacketProgress;
 		m_StreamsCount = ((streamsCount == -1) ? DefaultStreamsCount : streamsCount);
+		if (m_StreamsCount <= 0)
+		{
+			throw new ArgumentOutOfRangeException("streamsCount", m_StreamsCount, "Streams count must be positive");
+		}
 		m_StreamsData = new List<StreamPacketData>(m_StreamsCount);
 		foreach (PhotonActorNumber targetActor in targetActors)
 		{
@@ -115,7 +122,7 @@ public class StreamsController
 
 	public async Task WaitAnyStream()
 	{
-		if (m_StreamsData.Count < m_StreamsCount)
+		if (m_StreamsData.Count < Volatile.Read(ref m_StreamsCount))
 		{
 			return;
 		}
@@ -125,6 +132,15 @@ public class StreamsController
 			list.Add(streamsDatum.Tcs.Task);
 		}
 		await (await Task.WhenAny(list));
+	}
+
+	public void SetStreamsCount(int streamsCount)
+	{
+		if (streamsCount <= 0)
+		{
+			throw new ArgumentOutOfRangeException("streamsCount", streamsCount, "Streams count must be positive");
+		}
+		Volatile.Write(ref m_StreamsCount, streamsCount);
 	}
 
 	public async Task WaitAllStreams()
@@ -179,7 +195,10 @@ public class StreamsController
 			return;
 		}
 		data2.OnAck(player);
-		PFLog.Net.Log($"[StreamsController.OnAck]: Player #{player.ToString()} offset={offset}");
+		if (m_LogPacketProgress)
+		{
+			PFLog.Net.Log($"[StreamsController.OnAck]: Player #{player.ToString()} offset={offset}");
+		}
 		CheckAllPlayersReady();
 		static bool TryGetByOffset(int offset, List<StreamPacketData> streamData, out StreamPacketData data)
 		{

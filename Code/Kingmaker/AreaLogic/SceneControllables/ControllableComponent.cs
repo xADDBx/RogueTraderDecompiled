@@ -13,6 +13,8 @@ public abstract class ControllableComponent : MonoBehaviour, ISerializationCallb
 
 	private ControllableState m_StateAtStartUp;
 
+	public Game RegisteredGameInstance { get; set; }
+
 	[ExecuteAlways]
 	protected virtual void Awake()
 	{
@@ -71,5 +73,10 @@ public abstract class ControllableComponent : MonoBehaviour, ISerializationCallb
 	public virtual ControllableState GetDefaultState()
 	{
 		return m_StateAtStartUp;
+	}
+
+	public virtual void ResetToDefault()
+	{
+		RegisteredGameInstance = null;
 	}
 }

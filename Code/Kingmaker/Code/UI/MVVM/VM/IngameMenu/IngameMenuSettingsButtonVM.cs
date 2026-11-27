@@ -23,9 +23,11 @@ public class IngameMenuSettingsButtonVM : IngameMenuBaseVM, INetRoleSetHandler, 
 
 	private bool IsExplorationWindow => Game.Instance.RootUiContext.IsExplorationWindow;
 
+	private bool IsProcessionalMapScanShown => Game.Instance.RootUiContext.IsProcessionalMapScanShown;
+
 	public IngameMenuSettingsButtonVM()
 	{
-		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !Game.Instance.Player.IsInCombat;
+		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap && !Game.Instance.Player.IsInCombat;
 		IsPause.Value = Game.Instance.IsPaused && !Game.Instance.PauseController.IsPausedByPlayers;
 		HandleRoleSet(string.Empty);
 		NetFirstLoadState.Value = PhotonManager.Lobby.IsActive;
@@ -60,7 +62,8 @@ public class IngameMenuSettingsButtonVM : IngameMenuBaseVM, INetRoleSetHandler, 
 	{
 		if (Game.Instance.CurrentlyLoadedArea != null)
 		{
-			ShouldShow.Value = base.IsAppropriateGameMode && IsNotServiceWindow && !IsExplorationWindow && (ShouldShow.Value || Game.Instance.CurrentMode != GameModeType.SpaceCombat);
+			ShouldShow.Value = base.IsAppropriateGameMode && IsNotServiceWindow && !IsExplorationWindow && !IsProcessionalMapScanShown && (ShouldShow.Value || Game.Instance.CurrentMode != GameModeType.SpaceCombat);
+			ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap && !Game.Instance.Player.IsInCombat;
 		}
 	}
 
@@ -99,12 +102,12 @@ public class IngameMenuSettingsButtonVM : IngameMenuBaseVM, INetRoleSetHandler, 
 
 	public void OnAreaDidLoad()
 	{
-		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !Game.Instance.Player.IsInCombat;
+		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap && !Game.Instance.Player.IsInCombat;
 		IsPause.Value = Game.Instance.IsPaused && !Game.Instance.PauseController.IsPausedByPlayers;
 	}
 
 	public void HandlePartyCombatStateChanged(bool inCombat)
 	{
-		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !inCombat;
+		ShowPauseButton.Value = !RootUIContext.Instance.IsSpace && !RootUIContext.Instance.IsProcessionalMap && !inCombat;
 	}
 }

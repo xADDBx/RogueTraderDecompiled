@@ -89,7 +89,7 @@ public class CommandMoveUnit : CommandBase
 			commandData.TakingTooLong = true;
 			return;
 		}
-		commandData.Path = PathfindingService.Instance.FindPathRT_Delayed(commandData.Unit.MovementAgent, targetPosition, 0.3f, 1, delegate(ForcedPath path)
+		commandData.Path = RealTimePathfindingService.Instance.FindPathRT_Delayed(commandData.Unit.MovementAgent, targetPosition, 0.3f, 1, delegate(ForcedPath path)
 		{
 			commandData.Path = null;
 			if (path.error)

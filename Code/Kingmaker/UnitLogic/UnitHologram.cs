@@ -155,7 +155,7 @@ public class UnitHologram : MonoBehaviour
 			if (avatarHands != null && !avatarHands.InCombat)
 			{
 				m_AvatarHands.IsUsingHologram = true;
-				m_AvatarHands.SetCombatVisualState(inCombat: true);
+				m_AvatarHands.SetCombatVisualState(inCombat: true, persistent: false);
 				m_AvatarHands.MatchWithCurrentCombatState();
 				m_AvatarHands.ForceEndChangeEquipment();
 				m_AvatarHands.AnimationManager.CustomUpdate(2f);

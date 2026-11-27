@@ -19,6 +19,8 @@ public class EtudeBracketOverrideUnitInteraction : IUnitInteraction
 
 	public bool MainPlayerPreferred => true;
 
+	public bool ShowHighlight => false;
+
 	[JsonConstructor]
 	protected EtudeBracketOverrideUnitInteraction()
 	{

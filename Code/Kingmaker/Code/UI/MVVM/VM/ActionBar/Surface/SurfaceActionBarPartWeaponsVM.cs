@@ -1,7 +1,8 @@
 using System.Collections.Generic;
-using Kingmaker.Blueprints;
+using Kingmaker.Code.UI.MVVM.VM.Slots;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Interfaces;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameCommands;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
@@ -10,15 +11,16 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UI.Common;
+using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Enums;
 using Kingmaker.Utility.DotNetExtensions;
-using Kingmaker.View.Mechadendrites;
 using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.ActionBar.Surface;
 
-public class SurfaceActionBarPartWeaponsVM : SurfaceActionBarBasePartVM, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, ISubscriber, IUnitActiveEquipmentSetHandler, ISubscriber<IBaseUnitEntity>, INetRoleSetHandler, IAbilityExecutionProcessHandler, ITurnStartHandler, IContinueTurnHandler, IInterruptTurnStartHandler, IUnitCommandEndHandler, IUnitCommandActHandler, IWarhammerAttackHandler, IUnitCommandStartHandler, IAbilityExecutionProcessClearedHandler, IInterruptTurnContinueHandler, IPlayerInputLockHandler
+public class SurfaceActionBarPartWeaponsVM : SurfaceActionBarBasePartVM, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, ISubscriber, IUnitActiveEquipmentSetHandler, ISubscriber<IBaseUnitEntity>, INetRoleSetHandler, IAbilityExecutionProcessHandler, ITurnStartHandler, IContinueTurnHandler, IInterruptTurnStartHandler, IUnitCommandEndHandler, IUnitCommandActHandler, IWarhammerAttackHandler, IUnitCommandStartHandler, IAbilityExecutionProcessClearedHandler, IInterruptTurnContinueHandler, IPlayerInputLockHandler, IUnitFeaturesHandler, ISubscriber<IAbstractUnitEntity>, IInventoryChangedHandler
 {
 	public readonly ReactiveProperty<bool> CanSwitchSets = new ReactiveProperty<bool>();
 
@@ -96,6 +98,46 @@ public class SurfaceActionBarPartWeaponsVM : SurfaceActionBarBasePartVM, IUnitEq
 		}
 	}
 
+	private void RefreshGrenadeLauncherReloadSlots()
+	{
+		if (LoadingProcess.Instance.IsLoadingInProcess)
+		{
+			return;
+		}
+		foreach (SurfaceActionBarPartWeaponSetVM set in Sets)
+		{
+			RefreshGrenadeLauncherReloadSlots(set.MainHandSlots);
+			RefreshGrenadeLauncherReloadSlots(set.OffHandSlots);
+			RefreshGrenadeLauncherReloadSlots(set.ComboHandsSlots);
+		}
+	}
+
+	private static void RefreshGrenadeLauncherReloadSlots(IList<ActionBarSlotVM> slots)
+	{
+		for (int i = 0; i < slots.Count; i++)
+		{
+			if (slots[i].IsGrenadeLauncherReload)
+			{
+				slots[i].UpdateResources();
+			}
+		}
+	}
+
+	public void HandleSetItem(ItemEntity item, int oldIndex)
+	{
+		RefreshGrenadeLauncherReloadSlots();
+	}
+
+	public void HandleUpdateItem(ItemEntity item, ItemsCollection collection, int index)
+	{
+		RefreshGrenadeLauncherReloadSlots();
+	}
+
+	public void HandleRemoveItem(ItemEntity item, ItemsCollection from, int oldIndex)
+	{
+		RefreshGrenadeLauncherReloadSlots();
+	}
+
 	public void ChangeWeaponSet()
 	{
 		SetCurrentEquipmentSet((Unit.Entity.Body.CurrentHandEquipmentSetIndex == 0) ? 1 : 0);
@@ -116,10 +158,11 @@ public class SurfaceActionBarPartWeaponsVM : SurfaceActionBarBasePartVM, IUnitEq
 		if (Unit == null || Unit.Entity == null)
 		{
 			CanSwitchSets.Value = false;
-			return;
 		}
-		bool flag = Unit.Entity.Blueprint.GetComponent<UniqueEogannCompanionComponent>() != null;
-		CanSwitchSets.Value = Unit.Entity.IsDirectlyControllable() && !Unit.Entity.HasMechadendrites() && !flag && (!TurnController.IsInTurnBasedCombat() || !(Unit.Entity?.IsBusy ?? false));
+		else
+		{
+			CanSwitchSets.Value = Unit.Entity.IsDirectlyControllable() && Unit.Entity.CanSwitchWeaponSets() && (!TurnController.IsInTurnBasedCombat() || !Unit.Entity.IsBusy);
+		}
 	}
 
 	public void HandleExecutionProcessStart(AbilityExecutionContext context)
@@ -185,5 +228,23 @@ public class SurfaceActionBarPartWeaponsVM : SurfaceActionBarBasePartVM, IUnitEq
 	void IPlayerInputLockHandler.HandlePlayerInputUnlocked()
 	{
 		RefreshCanSwitchSets();
+	}
+
+	void IUnitFeaturesHandler.HandleFeatureAdded(FeatureCountableFlag feature)
+	{
+		TryRefreshOnFeatureChange(feature);
+	}
+
+	void IUnitFeaturesHandler.HandleFeatureRemoved(FeatureCountableFlag feature)
+	{
+		TryRefreshOnFeatureChange(feature);
+	}
+
+	private void TryRefreshOnFeatureChange(FeatureCountableFlag feature)
+	{
+		if (feature.Type == MechanicsFeatureType.WeaponSetChangeForbidden && EventInvokerExtensions.BaseUnitEntity == Unit.Entity)
+		{
+			RefreshCanSwitchSets();
+		}
 	}
 }

@@ -4,6 +4,7 @@ using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Code.UI.MVVM.VM.Common;
 using Kingmaker.Code.UI.MVVM.VM.LoadingScreen;
 using Kingmaker.Code.UI.MVVM.VM.MainMenu;
+using Kingmaker.Code.UI.MVVM.VM.ProcessionalMap;
 using Kingmaker.Code.UI.MVVM.VM.Space;
 using Kingmaker.Code.UI.MVVM.VM.Surface;
 using Kingmaker.ResourceLinks;
@@ -68,6 +69,8 @@ public class UIViewConfigs : BlueprintScriptableObject
 
 	public ViewPrefabPair Space;
 
+	public ViewPrefabPair ProcessionalMap;
+
 	public ViewPrefabPair LoadingScreen;
 
 	public GameObject LoadPrefab(IViewModel vm, bool isPCInterface)
@@ -80,11 +83,15 @@ public class UIViewConfigs : BlueprintScriptableObject
 				{
 					if (!(vm is SpaceVM))
 					{
-						if (vm is LoadingScreenRootVM)
+						if (!(vm is ProcessionalMapVM))
 						{
-							return LoadingScreen.Load(isPCInterface, hold: true);
+							if (vm is LoadingScreenRootVM)
+							{
+								return LoadingScreen.Load(isPCInterface, hold: true);
+							}
+							return null;
 						}
-						return null;
+						return ProcessionalMap.Load(isPCInterface);
 					}
 					return Space.Load(isPCInterface);
 				}
@@ -105,11 +112,15 @@ public class UIViewConfigs : BlueprintScriptableObject
 				{
 					if (!(vm is SpaceVM))
 					{
-						if (vm is LoadingScreenRootVM)
+						if (!(vm is ProcessionalMapVM))
 						{
-							return await LoadingScreen.LoadAsync(isPCInterface);
+							if (vm is LoadingScreenRootVM)
+							{
+								return await LoadingScreen.LoadAsync(isPCInterface);
+							}
+							return null;
 						}
-						return null;
+						return await ProcessionalMap.LoadAsync(isPCInterface);
 					}
 					return await Space.LoadAsync(isPCInterface);
 				}
@@ -126,6 +137,7 @@ public class UIViewConfigs : BlueprintScriptableObject
 		MainMenu.Unload();
 		Surface.Unload();
 		Space.Unload();
+		ProcessionalMap.Unload();
 		LoadingScreen.Unload();
 	}
 
@@ -135,6 +147,7 @@ public class UIViewConfigs : BlueprintScriptableObject
 		MainMenu.Destroy();
 		Surface.Destroy();
 		Space.Destroy();
+		ProcessionalMap.Destroy();
 		LoadingScreen.Destroy();
 	}
 }

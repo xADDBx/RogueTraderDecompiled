@@ -117,6 +117,7 @@ public class StarshipView : MonoBehaviour, IEntitySubscriber, IUnitEquipmentHand
 		}
 		UIDollRooms.Instance?.ShipDollRoom?.UpdateStarshipRenderers();
 		UIDollRooms.Instance?.CharGenShipDollRoom?.UpdateStarshipRenderers();
+		UIDollRooms.Instance?.ProcessionalShipDollRoom?.UpdateStarshipRenderers();
 		StandardMaterialController componentInParent = GetComponentInParent<StandardMaterialController>();
 		if (componentInParent != null)
 		{

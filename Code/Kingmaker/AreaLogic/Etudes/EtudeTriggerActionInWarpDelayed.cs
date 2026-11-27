@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kingmaker.Assets.Controllers.GlobalMap;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
@@ -111,12 +112,6 @@ public class EtudeTriggerActionInWarpDelayed : EtudeBracketTrigger, ISectorMapWa
 
 	public void HandleWarpTravelStopped()
 	{
-		RequestSavableData<SavableData>();
-		if (TimeToStart == TimeToStartAction.AfterTravelFinished && Game.Instance.Player.WarpTravelState.TriggeredEtude == this)
-		{
-			ActionList.Run();
-			Complete();
-		}
 	}
 
 	public void HandleWarpTravelPaused()
@@ -169,9 +164,17 @@ public class EtudeTriggerActionInWarpDelayed : EtudeBracketTrigger, ISectorMapWa
 	{
 		if (etudeTrigger == this)
 		{
-			Game.Instance.SectorMapTravelController.PauseTravel();
+			SectorMapTravelController sectorMapTravelController = Game.Instance.SectorMapTravelController;
+			bool isTravelling = sectorMapTravelController.IsTravelling;
+			if (isTravelling)
+			{
+				sectorMapTravelController.PauseTravel();
+			}
 			ActionList.Run();
-			Game.Instance.SectorMapTravelController.UnpauseManual();
+			if (isTravelling)
+			{
+				sectorMapTravelController.UnpauseManual();
+			}
 			Complete();
 		}
 	}

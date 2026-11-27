@@ -23,8 +23,17 @@ public static class SoundPackagesManager
 			RefsCount++;
 			if (!Loaded)
 			{
-				AkSoundEngine.LoadFilePackage(PackageName, out var _);
-				Loaded = true;
+				uint out_uPackageID;
+				AKRESULT aKRESULT = AkSoundEngine.LoadFilePackage(PackageName, out out_uPackageID);
+				if (aKRESULT != AKRESULT.AK_Success)
+				{
+					PFLog.Audio.Error($"Failed to load sound file package '{PackageName}': {aKRESULT}!");
+					RefsCount--;
+				}
+				else
+				{
+					Loaded = true;
+				}
 			}
 		}
 
@@ -36,13 +45,10 @@ public static class SoundPackagesManager
 				if (RefsCount < 0)
 				{
 					RefsCount = 0;
-					PFLog.Audio.Warning("Package was already unloaded");
+					return;
 				}
-				else
-				{
-					Loaded = false;
-					AkSoundEngine.UnloadFilePackage(AkSoundEngine.GetIDFromString(PackageName));
-				}
+				Loaded = false;
+				AkSoundEngine.UnloadFilePackage(AkSoundEngine.GetIDFromString(PackageName));
 			}
 		}
 	}

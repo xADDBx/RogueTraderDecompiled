@@ -40,14 +40,11 @@ public class CopyAnotherView : GameAction
 			return;
 		}
 		UnitEntityView unitEntityView = baseUnitEntity2.CreateView();
-		UnitEntityView view = baseUnitEntity.View;
 		if (CopyPortrait)
 		{
 			baseUnitEntity.UISettings.SetPortrait(baseUnitEntity2.Portrait);
 		}
-		baseUnitEntity.DetachView();
-		view.DestroyViewObject();
-		baseUnitEntity.AttachView(unitEntityView);
+		baseUnitEntity.ReplaceView(unitEntityView);
 		if (CopyEquipmentView)
 		{
 			unitEntityView.CharacterAvatar?.AddEquipmentEntities(baseUnitEntity2.View.CharacterAvatar?.EquipmentEntities);

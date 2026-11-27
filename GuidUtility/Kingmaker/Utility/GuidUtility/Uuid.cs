@@ -1,5 +1,6 @@
 using System;
 using Faithlife.Utility;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.Utility.StatefulRandom;
 
 namespace Kingmaker.Utility.GuidUtility;
@@ -47,6 +48,10 @@ public class Uuid
 
 	public Guid CreateGuid()
 	{
+		if ((bool)ContextData<DisableStatefulRandomContext>.Current)
+		{
+			return Guid.NewGuid();
+		}
 		int i = 0;
 		for (int num = NameBytes.Length; i < num; i++)
 		{

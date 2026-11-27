@@ -17,13 +17,13 @@ namespace Kingmaker.View.MapObjects;
 
 public static class InteractionHelper
 {
-	[Cheat(Name = "add_melta_charge", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_melta_charge", Description = "Adds N melta charges to the party inventory.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Items")]
 	public static void AddMeltaCharge(int count)
 	{
 		Game.Instance.Player.Inventory.Add(Game.Instance.BlueprintRoot.SystemMechanics.Consumables.MeltaChargeItem, count);
 	}
 
-	[Cheat(Name = "add_item", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_item", Description = "Adds N of the given item blueprint to the party inventory (default 1).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Items")]
 	public static void AddItem([NotNull] string blueprintName, int count = 1)
 	{
 		BlueprintItem blueprint = Utilities.GetBlueprint<BlueprintItem>(blueprintName);
@@ -83,8 +83,8 @@ public static class InteractionHelper
 		num += (int)SettingsRoot.Difficulty.SkillCheckModifier;
 		if (unit != null)
 		{
-			ModifiableValue stat = unit.Stats.GetStat(skill);
-			num += stat.ModifiedValue;
+			ModifiableValue statRaw = unit.Stats.GetStatRaw(skill);
+			num += statRaw.ModifiedValue;
 		}
 		return Mathf.Clamp(num, 0, 100);
 	}

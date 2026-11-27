@@ -3,6 +3,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes.Experience;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Controllers.Combat;
+using Kingmaker.Controllers.Units.CameraFollow;
 using Kingmaker.Designers;
 using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.ElementsSystem.ContextData;
@@ -18,6 +19,7 @@ using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Visual.Animation.Kingmaker;
+using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
 
 namespace Kingmaker.Controllers.Units;
@@ -93,6 +95,7 @@ public class UnitLifeController : BaseUnitController
 	{
 		unit.LifeState.ScriptedKill = false;
 		unit.LifeState.MarkedForDeath = false;
+		unit.Remove<Kill.DisableCameraFollowUnitPart>();
 		if (unit.Health.HitPointsLeft < 1)
 		{
 			unit.Health.SetHitPointsLeft(1);
@@ -104,7 +107,9 @@ public class UnitLifeController : BaseUnitController
 	{
 		using (ContextData<GameLogDisabled>.RequestIf(unit.GetOptional<Kill.SilentDeathUnitPart>() != null))
 		{
+			bool condition = unit.GetOptional<Kill.DisableCameraFollowUnitPart>() != null;
 			unit.Remove<Kill.SilentDeathUnitPart>();
+			unit.Remove<Kill.DisableCameraFollowUnitPart>();
 			unit.LifeState.Set(newLifeState);
 			switch (newLifeState)
 			{
@@ -133,10 +138,13 @@ public class UnitLifeController : BaseUnitController
 			}, isCheckRuntime: true);
 			if (newLifeState == UnitLifeState.Unconscious || newLifeState == UnitLifeState.Dead)
 			{
-				EventBus.RaiseEvent(delegate(IUnitDeathHandler h)
+				using (ContextData<DeathCameraFollowDisabled>.RequestIf(condition))
 				{
-					h.HandleUnitDeath(unit);
-				});
+					EventBus.RaiseEvent(delegate(IUnitDeathHandler h)
+					{
+						h.HandleUnitDeath(unit);
+					});
+				}
 			}
 			if (unit.IsInCombat && newLifeState != 0)
 			{
@@ -190,7 +198,7 @@ public class UnitLifeController : BaseUnitController
 				item.UpdateSlotIndex(force: true);
 			}
 		}
-		unit.View.HandleDeath();
+		ObjectExtensions.Or(unit.View, null)?.HandleDeath();
 		EventBus.RaiseEvent((IAbstractUnitEntity)unit, (Action<IUnitDieHandler>)delegate(IUnitDieHandler x)
 		{
 			x.OnUnitDie();

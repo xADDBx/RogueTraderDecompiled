@@ -4,6 +4,8 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Enums;
 using MemoryPack;
 using MemoryPack.Formatters;
 using MemoryPack.Internal;
@@ -71,13 +73,15 @@ public sealed class SwitchHandEquipmentGameCommand : GameCommand, IMemoryPackabl
 		if (entity == null)
 		{
 			PFLog.GameCommands.Error("Unit #" + m_Unit.Id + " not found!");
-			return;
 		}
-		entity.Body.CurrentHandEquipmentSetIndex = m_HandEquipmentSetIndex;
-		EventBus.RaiseEvent(delegate(IWeaponSetChangedTooltipUpdateHandler h)
+		else if (!entity.HasMechanicFeature(MechanicsFeatureType.WeaponSetChangeForbidden))
 		{
-			h.OnWeaponChangeTooltipUpdate();
-		});
+			entity.Body.CurrentHandEquipmentSetIndex = m_HandEquipmentSetIndex;
+			EventBus.RaiseEvent(delegate(IWeaponSetChangedTooltipUpdateHandler h)
+			{
+				h.OnWeaponChangeTooltipUpdate();
+			});
+		}
 	}
 
 	static SwitchHandEquipmentGameCommand()

@@ -1,9 +1,9 @@
 using System;
 using Kingmaker.Blueprints.Cargo;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.GameCommands;
 using Kingmaker.Globalmap.Blueprints.Exploration;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using StateHasher.Core;
@@ -26,7 +26,7 @@ public class PointOfInterestCargo : BasePointOfInterest, IHashable
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status != ExplorationStatus.Explored)
 		{

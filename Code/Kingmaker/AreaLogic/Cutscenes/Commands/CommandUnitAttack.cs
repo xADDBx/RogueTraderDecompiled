@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Code.Visual.Animation;
 using JetBrains.Annotations;
@@ -26,6 +27,10 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.View;
 using Kingmaker.View.Animation;
+using Kingmaker.View.Mechanics.Entities;
+using Kingmaker.Visual.Animation;
+using Kingmaker.Visual.Animation.Kingmaker;
+using Kingmaker.Visual.Particles;
 using Pathfinding;
 using UnityEngine;
 
@@ -62,6 +67,9 @@ public class CommandUnitAttack : CommandBase
 		public IAbilityCustomAnimation CustomAnimation { get; set; }
 
 		public Path Path { get; set; }
+
+		[CanBeNull]
+		public UnitWeaponPitchAim PitchAim { get; set; }
 	}
 
 	public enum AttackType
@@ -71,6 +79,8 @@ public class CommandUnitAttack : CommandBase
 		Melee,
 		Custom
 	}
+
+	private const float PitchAimBlendTime = 0.2f;
 
 	public AttackType Type;
 
@@ -109,6 +119,9 @@ public class CommandUnitAttack : CommandBase
 	public bool EnableLog;
 
 	public bool MuteAttacker;
+
+	[Tooltip("Tilt the attacker's body up/down during the attack animation so the weapon muzzle points at the target. Use when the target is noticeably above or below the attacker.")]
+	public bool AimWeaponAtTarget;
 
 	private bool IsCustomWeaponVisible => Type == AttackType.Custom;
 
@@ -183,7 +196,7 @@ public class CommandUnitAttack : CommandBase
 		if (num)
 		{
 			float distance = weapon.AttackRange;
-			data.Path = PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, target.Position, distance, 1, delegate(ForcedPath path)
+			data.Path = RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, target.Position, distance, 1, delegate(ForcedPath path)
 			{
 				data.Path = null;
 				if (path.error)
@@ -279,6 +292,10 @@ public class CommandUnitAttack : CommandBase
 		{
 			commandData.AttackCmdHandle?.Interrupt();
 		}
+		if (commandData.PitchAim != null)
+		{
+			commandData.PitchAim.StopAim(0.2f);
+		}
 		if (commandData.CutsceneWeaponSet)
 		{
 			commandData.Unit.GetBodyOptional()?.SetCutsceneHandsEquipment(null);
@@ -363,6 +380,42 @@ public class CommandUnitAttack : CommandBase
 		{
 			commandData.AttackCmdHandle = commandData.Unit.Commands.Run(unitUseAbilityParams);
 		}
+		TryStartPitchAim(commandData);
+	}
+
+	private void TryStartPitchAim(Data data)
+	{
+		if (!AimWeaponAtTarget || data.PitchAim != null)
+		{
+			return;
+		}
+		AbstractUnitCommand abstractUnitCommand = data.AttackCmdHandle?.Cmd;
+		if (!(abstractUnitCommand is UnitUseAbility unitUseAbility) || abstractUnitCommand.Animation == null)
+		{
+			return;
+		}
+		AbstractUnitEntityView view = data.Unit.View;
+		if ((object)view == null)
+		{
+			return;
+		}
+		UnitAnimationManager animationManager = view.AnimationManager;
+		if ((object)animationManager != null)
+		{
+			AbilityData ability = data.Ability;
+			data.PitchAim = UnitWeaponPitchAim.StartAim(animationManager.gameObject, () => GetMuzzle(ability), unitUseAbility.Target.Point, 0.2f);
+		}
+	}
+
+	[CanBeNull]
+	private static Transform GetMuzzle(AbilityData ability)
+	{
+		IReadOnlyList<FxBone> readOnlyList = (ability.Weapon?.HoldingSlot as WeaponSlot)?.FxSnapMap?.GetLocators(ability.FXSettings?.VisualFXSettings?.ProjectileOrigin);
+		if (readOnlyList == null || readOnlyList.Count <= 0)
+		{
+			return null;
+		}
+		return readOnlyList[0].Transform;
 	}
 
 	public override bool TryPrepareForStop(CutscenePlayerData player)

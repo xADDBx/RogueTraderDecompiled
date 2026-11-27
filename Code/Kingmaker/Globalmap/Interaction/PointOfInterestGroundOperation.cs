@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.Globalmap.Blueprints.Exploration;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Utility.DotNetExtensions;
@@ -27,7 +27,7 @@ public class PointOfInterestGroundOperation : BasePointOfInterest, IHashable
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status == ExplorationStatus.Explored)
 		{

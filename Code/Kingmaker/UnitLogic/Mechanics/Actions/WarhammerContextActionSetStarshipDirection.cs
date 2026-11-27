@@ -118,7 +118,7 @@ public class WarhammerContextActionSetStarshipDirection : ContextAction
 	private int GetResultOrientation(StarshipEntity rotationTarget, out int angle)
 	{
 		PropertyContext context = new PropertyContext(base.Context.MaybeCaster, null, null, base.Context);
-		angle = (((int)rotationTarget.Stats.GetStat(StatType.Inertia) > maximalTargetInertiaToApplyLowInertiaAngle) ? Angle.GetValue(context) : LowInertiaAngle.GetValue(context));
+		angle = (((int)rotationTarget.Stats.GetStatRaw(StatType.Inertia) > maximalTargetInertiaToApplyLowInertiaAngle) ? Angle.GetValue(context) : LowInertiaAngle.GetValue(context));
 		return Rotation switch
 		{
 			RotationType.FixedAngle => (int)rotationTarget.Orientation + angle, 

@@ -4,6 +4,8 @@ using Kingmaker.Controllers.Projectiles;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.Sound.Base;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.Utility.UnityExtensions;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
 
@@ -15,10 +17,14 @@ public class DopplerSoundController : IControllerTick, IController, IProjectileL
 
 	public void HandleProjectileLaunched(Projectile projectile)
 	{
-		if (!m_Projectiles.ContainsKey(projectile) && !(projectile.Ability == null) && projectile.Ability.FXSettings?.SoundFXSettings?.DopplerStart != null && !(projectile.Ability.FXSettings?.SoundFXSettings?.DopplerStart == ""))
+		if (!m_Projectiles.ContainsKey(projectile))
 		{
-			uint value = SoundEventsManager.PostEvent(projectile.Ability.FXSettings.SoundFXSettings.DopplerStart, projectile.View);
-			m_Projectiles.Add(projectile, value);
+			string text = projectile.Ability?.SoundFXSettings?.DopplerStart;
+			if (!text.IsNullOrEmpty())
+			{
+				uint value = SoundEventsManager.PostEvent(text, projectile.View);
+				m_Projectiles.Add(projectile, value);
+			}
 		}
 	}
 
@@ -48,7 +54,8 @@ public class DopplerSoundController : IControllerTick, IController, IProjectileL
 			Projectile projectile = key;
 			uint in_playingID = value;
 			float in_value = Mathf.Clamp(projectile.PassedDistance / 30f, 0f, 1f);
-			if (projectile.Ability?.FXSettings?.SoundFXSettings != null && projectile.Ability.FXSettings.SoundFXSettings.DopplerRTPC != "" && AkSoundEngine.SetRTPCValueByPlayingID(projectile.Ability.FXSettings.SoundFXSettings.DopplerRTPC, in_value, in_playingID) == AKRESULT.AK_PlayingIDNotFound)
+			BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = projectile.Ability?.SoundFXSettings;
+			if (blueprintAbilitySoundFXSettings != null && blueprintAbilitySoundFXSettings.DopplerRTPC != "" && AkSoundEngine.SetRTPCValueByPlayingID(blueprintAbilitySoundFXSettings.DopplerRTPC, in_value, in_playingID) == AKRESULT.AK_PlayingIDNotFound)
 			{
 				list.Add(projectile);
 			}
@@ -62,11 +69,12 @@ public class DopplerSoundController : IControllerTick, IController, IProjectileL
 
 	public void HandleProjectileHit(Projectile projectile)
 	{
-		if (projectile.Ability?.FXSettings == null || (m_Projectiles.ContainsKey(projectile) && !(projectile.Ability == null) && projectile.Ability.FXSettings.SoundFXSettings?.DopplerStart != null))
+		BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = projectile.Ability?.SoundFXSettings;
+		if (projectile.Ability?.FXSettings == null || (m_Projectiles.ContainsKey(projectile) && blueprintAbilitySoundFXSettings != null && blueprintAbilitySoundFXSettings.DopplerStart != null))
 		{
-			if (projectile.Ability?.FXSettings?.SoundFXSettings != null)
+			if (blueprintAbilitySoundFXSettings != null)
 			{
-				SoundEventsManager.PostEvent(projectile.Ability.FXSettings.SoundFXSettings.DopplerFinish, projectile.View);
+				SoundEventsManager.PostEvent(blueprintAbilitySoundFXSettings.DopplerFinish, projectile.View);
 			}
 			m_Projectiles.Remove(projectile);
 		}

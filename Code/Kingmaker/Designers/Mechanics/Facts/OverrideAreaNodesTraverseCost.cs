@@ -2,6 +2,7 @@ using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Properties;
@@ -23,8 +24,11 @@ public class OverrideAreaNodesTraverseCost : EntityFactComponentDelegate<AreaEff
 	[CanBeNull]
 	private RestrictionsHolder.Reference m_UnitRestriction;
 
+	[KDB("Стоимость прохода клетки внутри зоны. Значение НЕ в процентах: оно делится на 100 и ПОДМЕНЯЕТ собой стоимость клетки в очках действия, а не уменьшает её. Бесплатное движение — это 0. Отрицательное значение ломает просчёт пути и может подвесить редактор или игру.")]
 	[SerializeField]
 	private PropertyCalculator m_CostProc;
+
+	public PropertyCalculator CostProc => m_CostProc;
 
 	protected override void OnActivate()
 	{

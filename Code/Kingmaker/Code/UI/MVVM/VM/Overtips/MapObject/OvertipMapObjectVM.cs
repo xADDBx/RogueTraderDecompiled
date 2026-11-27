@@ -65,6 +65,8 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 
 	private readonly bool m_IsInSpace;
 
+	private readonly bool m_HasCollider;
+
 	private bool m_IsLoot;
 
 	public readonly ReactiveProperty<int?> HasResourceCount = new ReactiveProperty<int?>();
@@ -99,7 +101,7 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 
 	public bool IsTwitchDrops { get; private set; }
 
-	public InteractionPart FirstInteractionPart => m_Interactions.FirstOrDefault();
+	public InteractionPart FirstInteractionPart => GetActiveInteractionPart();
 
 	public bool ActiveCharacterIsNear { get; private set; }
 
@@ -111,7 +113,7 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 
 	public UIInteractionType Type => FirstInteractionPart?.UIInteractionType ?? UIInteractionType.None;
 
-	public override bool ForceOnScreen
+	public new bool ForceOnScreen
 	{
 		get
 		{
@@ -131,6 +133,7 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 		m_Interactions = mapObjectEntity.Parts.GetAll<InteractionPart>();
 		HasInteractions = m_Interactions.Any();
 		HasInteractionsWithOvertip = m_Interactions.Any((InteractionPart i) => i.Settings?.ShowOvertip ?? false);
+		m_HasCollider = mapObjectEntity.View.GetComponentInChildren<Collider>(includeInactive: true) != null;
 		m_ProximityRadius = (HasInteractionsWithOvertip ? Mathf.Max(FirstInteractionPart.ApproachRadius, 6.35f) : 6.35f);
 		InteractionTwitchDropsPart interactionTwitchDropsPart = m_Interactions.Select((InteractionPart interaction) => interaction as InteractionTwitchDropsPart).FirstOrDefault();
 		IsTwitchDrops = interactionTwitchDropsPart != null;
@@ -250,7 +253,7 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 
 	private static async void TryApproachAndInteractRT(BaseUnitEntity[] units, InteractionPart interactionPart)
 	{
-		Task<ForcedPath>[] findPathTasks = units.Select((BaseUnitEntity i) => PathfindingService.Instance.FindPathRTAsync(i.MovementAgent, interactionPart.Owner.Position, interactionPart.ApproachRadius)).ToArray();
+		Task<ForcedPath>[] findPathTasks = units.Select((BaseUnitEntity i) => RealTimePathfindingService.Instance.FindPathRTAsync(i.MovementAgent, interactionPart.Owner.Position, interactionPart.ApproachRadius)).ToArray();
 		await Task.WhenAll(findPathTasks);
 		using PooledList<BaseUnitEntity> pooledList = PooledList<BaseUnitEntity>.Get();
 		for (int j = 0; j < units.Length; j++)
@@ -320,31 +323,31 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 		{
 			return;
 		}
-		InteractionPart interactionPart = m_Interactions.FirstOrDefault();
-		if (interactionPart == null)
+		InteractionPart firstInteractionPart = FirstInteractionPart;
+		if (firstInteractionPart == null)
 		{
 			OvertipVerticalCorrection = 0f;
 			return;
 		}
-		OvertipVerticalCorrection = interactionPart.Settings.OvertipVerticalCorrection;
-		bool flag = interactionPart.Enabled;
+		OvertipVerticalCorrection = firstInteractionPart.Settings.OvertipVerticalCorrection;
+		bool flag = firstInteractionPart.Enabled;
 		if (flag)
 		{
-			InteractionSkillCheckPart interactionSkillCheckPart = interactionPart as InteractionSkillCheckPart;
+			InteractionSkillCheckPart interactionSkillCheckPart = firstInteractionPart as InteractionSkillCheckPart;
 			if (interactionSkillCheckPart == null)
 			{
-				DisableTrapInteractionPart disableTrapInteractionPart = interactionPart as DisableTrapInteractionPart;
+				DisableTrapInteractionPart disableTrapInteractionPart = firstInteractionPart as DisableTrapInteractionPart;
 				if (disableTrapInteractionPart == null)
 				{
-					if (!(interactionPart is InteractionDoorPart interactionDoorPart))
+					if (!(firstInteractionPart is InteractionDoorPart interactionDoorPart))
 					{
-						if (!(interactionPart is InteractionLootPart interactionLootPart))
+						if (!(firstInteractionPart is InteractionLootPart interactionLootPart))
 						{
-							if (!(interactionPart is InteractionStairsPart))
+							if (!(firstInteractionPart is InteractionStairsPart))
 							{
-								if (!(interactionPart is InteractionTwitchDropsPart))
+								if (!(firstInteractionPart is InteractionTwitchDropsPart))
 								{
-									if (interactionPart is InteractionActionPart interactionActionPart)
+									if (firstInteractionPart is InteractionActionPart interactionActionPart)
 									{
 										string @string = GetString(interactionActionPart.Settings.DisplayName, string.Empty);
 										Name.Value = ((interactionActionPart.Settings.IsFakeLoot && StringUtility.IsNullOrInvisible(@string)) ? ((string)UIStrings.Instance.LootWindow.Loot) : @string);
@@ -433,6 +436,10 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 				}
 			}
 		}
+		if (!HasInteractionsWithOvertip && !m_HasCollider)
+		{
+			Name.Value = string.Empty;
+		}
 		UpdateCanInteract();
 		IsEnabled.Value = flag;
 		void UpdateResourceCount(BlueprintItem blueprintItem)
@@ -466,6 +473,31 @@ public class OvertipMapObjectVM : BaseOvertipMapObjectVM
 	{
 		NotAvailable = HasInteractionsWithOvertip && !FirstInteractionPart.CanInteract();
 		CanInteract.Value = ClickMapObjectHandler.HasAvailableInteractions(MapObjectEntity.View.GO) && (!RequiredResourceCount.HasValue || HasResourceCount.Value >= RequiredResourceCount);
+	}
+
+	private InteractionPart GetActiveInteractionPart()
+	{
+		InteractionPart interactionPart = null;
+		InteractionPart interactionPart2 = null;
+		foreach (InteractionPart interaction in m_Interactions)
+		{
+			if (interaction != null)
+			{
+				if (interaction.CanInteract())
+				{
+					return interaction;
+				}
+				if (interactionPart == null)
+				{
+					interactionPart = interaction;
+				}
+				if (interactionPart2 == null && interaction.Enabled)
+				{
+					interactionPart2 = interaction;
+				}
+			}
+		}
+		return interactionPart2 ?? interactionPart;
 	}
 
 	public void UpdateInteraction(bool active)

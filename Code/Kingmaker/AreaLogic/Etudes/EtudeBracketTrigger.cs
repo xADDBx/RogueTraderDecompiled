@@ -44,6 +44,18 @@ public abstract class EtudeBracketTrigger : EntityFactComponentDelegate<EtudesSy
 
 		private bool LinkedAreaUnavailable => IsLinkedAreaUnavailable(Etude.Blueprint, Game.Instance.CurrentlyLoadedAreaPart);
 
+		public bool IsEntered
+		{
+			get
+			{
+				if (base.Fact.Active && RequestSavableData<SavableData>().AlreadyProcessedActivation && !m_NeedResume)
+				{
+					return !LinkedAreaUnavailable;
+				}
+				return false;
+			}
+		}
+
 		private bool LinkedAreaUnavailableOnExit
 		{
 			get
@@ -199,6 +211,8 @@ public abstract class EtudeBracketTrigger : EntityFactComponentDelegate<EtudesSy
 	public virtual bool RequireLinkedArea => false;
 
 	protected static Etude Etude => (Etude)ComponentEventContext.CurrentRuntime.Fact;
+
+	protected static bool IsEntered => ((EtudeBracketRuntime)ComponentEventContext.CurrentRuntime).IsEntered;
 
 	protected virtual void OnEnter()
 	{

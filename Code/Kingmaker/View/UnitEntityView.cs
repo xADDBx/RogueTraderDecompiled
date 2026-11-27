@@ -50,6 +50,7 @@ using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.Visual.Highlighting;
 using Owlcat.Runtime.Visual.OcclusionGeometryClip;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Kingmaker.View;
 
@@ -236,6 +237,14 @@ public class UnitEntityView : AbstractUnitEntityView, IUnitEquipmentHandler<Enti
 		base.Awake();
 		m_OriginalScale = base.ViewTransform.localScale;
 		m_Scale = 1f;
+		if (!Character.DisableShadows)
+		{
+			return;
+		}
+		foreach (Renderer renderer in Renderers)
+		{
+			renderer.shadowCastingMode = ShadowCastingMode.Off;
+		}
 	}
 
 	public void ConvertCharacterController()
@@ -310,10 +319,22 @@ public class UnitEntityView : AbstractUnitEntityView, IUnitEquipmentHandler<Enti
 
 	public override void UpdateViewActive()
 	{
+		bool activeSelf = base.gameObject.activeSelf;
 		base.UpdateViewActive();
 		if (Data == null)
 		{
 			return;
+		}
+		if (activeSelf != base.gameObject.activeSelf)
+		{
+			if (base.gameObject.activeSelf)
+			{
+				HandsEquipment?.UpdateVisibility(base.IsVisible);
+			}
+			else
+			{
+				HandsEquipment?.DestroyWeaponEnchantmentFx();
+			}
 		}
 		Data.GetOptional<UnitPartFamiliarLeader>()?.UpdateFamiliarsVisibility();
 		if (Data.Commands.Current != null && Data.Commands.Current.ForcedPath != null)

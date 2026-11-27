@@ -79,7 +79,7 @@ public class VisualEffectsController : IController, IAnimationEventHandler, ISub
 		{
 			ability = context.Caster.GetCommandsOptional()?.GetCurrent<UnitUseAbility>()?.Ability;
 		}
-		BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = ability?.FXSettings?.SoundFXSettings;
+		BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = ability?.SoundFXSettings;
 		if (blueprintAbilitySoundFXSettings != null)
 		{
 			SoundEventPlayer.Play(blueprintAbilitySoundFXSettings, context, abilityEvent);
@@ -92,7 +92,7 @@ public class VisualEffectsController : IController, IAnimationEventHandler, ISub
 		{
 			ability = caster.GetCommandsOptional()?.GetCurrent<UnitUseAbility>()?.Ability;
 		}
-		BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = ability?.FXSettings?.SoundFXSettings;
+		BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = ability?.SoundFXSettings;
 		if (blueprintAbilitySoundFXSettings != null)
 		{
 			SoundEventPlayer.Play(blueprintAbilitySoundFXSettings, caster, target, abilityEvent);
@@ -208,6 +208,7 @@ public class VisualEffectsController : IController, IAnimationEventHandler, ISub
 			UnitAnimationActionHandle unitAnimationActionHandle = mechanicEntity.View.EntityData.MaybeAnimationManager.CreateHandle(UnitAnimationType.Hit, errorOnEmpty: false);
 			if (unitAnimationActionHandle != null && !(mechanicEntity.View.EntityData.MaybeAnimationManager.CurrentAction.Action is UnitAnimationActionJump))
 			{
+				unitAnimationActionHandle.DoesNotInterruptPendingAttack = rule.InitiatorUnit?.Commands.Current is UnitOverwatchAttack;
 				mechanicEntity.View.EntityData.MaybeAnimationManager.Execute(unitAnimationActionHandle);
 			}
 		}

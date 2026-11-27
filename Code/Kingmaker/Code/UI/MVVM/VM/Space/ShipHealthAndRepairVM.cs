@@ -79,11 +79,11 @@ public class ShipHealthAndRepairVM : BaseDisposable, IViewModel, IBaseDisposable
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		ShouldShow.Value = Game.Instance?.CurrentMode == GameModeType.StarSystem || RootUIContext.Instance.IsShipInventoryShown;
+		ShouldShow.Value = Game.Instance?.CurrentMode == GameModeType.StarSystem || Game.Instance?.CurrentMode == GameModeType.ProcessionalMap || RootUIContext.Instance.IsShipInventoryShown;
 	}
 
 	public void OnGameModeStop(GameModeType gameMode)
 	{
-		ShouldShow.Value = Game.Instance?.CurrentMode == GameModeType.StarSystem || RootUIContext.Instance.IsShipInventoryShown;
+		ShouldShow.Value = Game.Instance?.CurrentMode == GameModeType.StarSystem || Game.Instance?.CurrentMode == GameModeType.ProcessionalMap || RootUIContext.Instance.IsShipInventoryShown;
 	}
 }

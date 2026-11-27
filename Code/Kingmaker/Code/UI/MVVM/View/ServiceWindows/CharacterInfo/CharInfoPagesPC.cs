@@ -81,7 +81,8 @@ public class CharInfoPagesPC : BaseDisposable
 				ComponentsForAll = new List<CharInfoComponentType>
 				{
 					CharInfoComponentType.NameFullPortrait,
-					CharInfoComponentType.AlignmentWheel
+					CharInfoComponentType.AlignmentWheel,
+					CharInfoComponentType.Insanity
 				},
 				ComponentsForMainCharacter = new List<CharInfoComponentType> { CharInfoComponentType.AlignmentHistory },
 				ComponentsForCompanions = new List<CharInfoComponentType> { CharInfoComponentType.BiographyStories },

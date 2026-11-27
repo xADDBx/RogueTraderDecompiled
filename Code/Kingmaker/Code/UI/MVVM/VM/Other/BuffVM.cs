@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Code.Enums;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Entities;
@@ -20,7 +21,7 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Other;
 
-public class BuffVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, ISubscriber, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, IEntitySubscriber
+public class BuffVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitEquipmentHandler, ISubscriber<IMechanicEntity>, ISubscriber, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, IEntitySubscriber, IUnitDOTDamageChangedHandler<EntitySubscriber>, IEventTag<IUnitDOTDamageChangedHandler, EntitySubscriber>, IUnitDOTDamageChangedHandler
 {
 	public readonly ReactiveProperty<Sprite> Icon = new ReactiveProperty<Sprite>();
 
@@ -35,6 +36,8 @@ public class BuffVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 	private readonly Subject<Unit> m_CalculateDamageSubject = new Subject<Unit>();
 
 	private readonly UnitPartNonStackBonuses m_NonStackBonus;
+
+	private readonly DOTLogicVisual m_DotLogicVisual;
 
 	public Buff Buff { get; }
 
@@ -53,16 +56,16 @@ public class BuffVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 		m_NonStackBonus = Buff?.Owner?.GetOptional<UnitPartNonStackBonuses>();
 		Icon.Value = ObjectExtensions.Or(buff.Icon, UIConfig.Instance.UIIcons.DefaultAbilityIcon);
 		ShowNonStackNotification.Value = ShowNonStackWarning();
-		DOTLogicVisual dOTLogicVisual = buff.Blueprint?.GetComponent<DOTLogicVisual>();
-		IsDamage.Value = dOTLogicVisual != null;
+		m_DotLogicVisual = buff.Blueprint?.GetComponent<DOTLogicVisual>();
+		IsDamage.Value = m_DotLogicVisual != null;
 		SetGroup();
 		SetSortOrder();
 		AddDisposable(EventBus.Subscribe(this));
-		AddDisposable(m_CalculateDamageSubject.ThrottleFirstFrame(1).Subscribe(delegate
+		AddDisposable(m_CalculateDamageSubject.ThrottleFrame(1).Subscribe(delegate
 		{
 			CalculateDamage();
 		}));
-		UpdateRank();
+		UpdateRank(immediate: true);
 	}
 
 	protected override void DisposeImplementation()
@@ -171,11 +174,23 @@ public class BuffVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, 
 		}
 	}
 
-	private void UpdateRank()
+	public void HandleDOTDamageChanged(DOT dotType)
 	{
-		if (Buff.Blueprint?.GetComponent<DOTLogicVisual>() == null)
+		if (m_DotLogicVisual != null && m_DotLogicVisual.Type == dotType)
+		{
+			m_CalculateDamageSubject.OnNext(default(Unit));
+		}
+	}
+
+	private void UpdateRank(bool immediate = false)
+	{
+		if (m_DotLogicVisual == null)
 		{
 			Rank.Value = Buff.Rank;
+		}
+		else if (immediate)
+		{
+			CalculateDamage();
 		}
 		else
 		{

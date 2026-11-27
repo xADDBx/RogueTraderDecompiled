@@ -45,9 +45,9 @@ public abstract class IngameMenuBaseVM : BaseDisposable, IViewModel, IBaseDispos
 	{
 		get
 		{
-			if (Game.Instance.CurrentMode != GameModeType.Dialog && Game.Instance.CurrentMode != GameModeType.Cutscene && Game.Instance.CurrentMode != GameModeType.GameOver)
+			if (Game.Instance.CurrentMode != GameModeType.Dialog && Game.Instance.CurrentMode != GameModeType.Cutscene && Game.Instance.CurrentMode != GameModeType.GameOver && Game.Instance.CurrentMode != GameModeType.CutsceneGlobalMap)
 			{
-				return Game.Instance.CurrentMode != GameModeType.CutsceneGlobalMap;
+				return Game.Instance.CurrentMode != GameModeType.CutsceneProcessionalMap;
 			}
 			return false;
 		}

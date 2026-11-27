@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
+using Kingmaker.Controllers;
 using Kingmaker.Controllers.Projectiles;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
-using Kingmaker.Pathfinding;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -18,7 +18,6 @@ using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility;
 using Newtonsoft.Json;
-using Pathfinding;
 using StateHasher.Core;
 using StateHasher.Core.Hashers;
 using UnityEngine;
@@ -60,7 +59,18 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 	public readonly TargetWrapper ClickedTarget;
 
 	[JsonIgnore]
+	[CanBeNull]
+	private HashSet<EntityRef<IMechanicEntity>> m_DamagedTargets;
+
+	[JsonIgnore]
+	[CanBeNull]
+	private List<AbilityExecutionProcess> m_SubCasts;
+
+	[JsonIgnore]
 	private HashSet<EntityRef<UnitEntity>> m_UnitsBlockingAttack;
+
+	[JsonIgnore]
+	private HashSet<EntityRef<UnitEntity>> m_UnitsRedirectingAttack;
 
 	private bool m_PatternConfigured;
 
@@ -70,8 +80,6 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 	public bool RedirectActive;
 
 	public readonly List<MechanicEntity> RedirectTargets = new List<MechanicEntity>();
-
-	private Dictionary<CustomGridNodeBase, (WarhammerSingleNodeBlocker Blocker, IntRect Rect, Vector3 Direction)> m_BlockedNodes = new Dictionary<CustomGridNodeBase, (WarhammerSingleNodeBlocker, IntRect, Vector3)>();
 
 	[JsonIgnore]
 	public bool ExecutionFromPsychicPhenomena;
@@ -106,8 +114,55 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
 	public bool DoNotClearMovementPoints { get; set; }
 
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool IgnoreAmmo { get; set; }
+
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool IsBonusOrFreeCast { get; set; }
+
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool? PrimaryHandWasOnCooldown { get; set; }
+
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool? SecondaryHandWasOnCooldown { get; set; }
+
 	[JsonIgnore]
 	public MechanicEntity BladeDanceTarget { get; set; }
+
+	[JsonIgnore]
+	public int DealtDamage { get; private set; }
+
+	[JsonIgnore]
+	public int DamagedTargetsCount => m_DamagedTargets?.Count ?? 0;
+
+	[JsonIgnore]
+	[CanBeNull]
+	public HandedCastData HandedCast { get; set; }
+
+	[JsonIgnore]
+	[CanBeNull]
+	public AbilityExecutionContext ParentCast { get; private set; }
+
+	public bool HasSubCasts => m_SubCasts != null;
+
+	public bool HasLiveSubCasts
+	{
+		get
+		{
+			if (m_SubCasts == null)
+			{
+				return false;
+			}
+			foreach (AbilityExecutionProcess subCast in m_SubCasts)
+			{
+				if (!subCast.IsEnded)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+	}
 
 	[CanBeNull]
 	public List<AbilityApproachingEffect> ApproachingEffects { get; private set; }
@@ -153,34 +208,6 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 
 	public Vector3 CastPosition { get; }
 
-	public void TemporarilyBlockNode(Vector3 pos, BaseUnitEntity unit)
-	{
-		TemporarilyBlockNode(pos.GetNearestNodeXZ(), unit);
-	}
-
-	public void TemporarilyBlockLastPathNode(Path path, BaseUnitEntity unit)
-	{
-		TemporarilyBlockNode(path.vectorPath.Last(), unit);
-	}
-
-	public void TemporarilyBlockNode(CustomGridNodeBase node, BaseUnitEntity unit)
-	{
-		if (!m_BlockedNodes.ContainsKey(node))
-		{
-			BlockType blockType = (unit.IsInvisible ? BlockType.Invisible : (unit.Faction.IsPlayerEnemy ? BlockType.Enemy : BlockType.Friend));
-			WarhammerBlockManager.Instance.InternalBlock(node, unit.MovementAgent.Blocker, unit.SizeRect, unit.Forward, blockType);
-			m_BlockedNodes.Add(node, (unit.MovementAgent.Blocker, unit.SizeRect, unit.Forward));
-		}
-	}
-
-	public void ClearBlockedNodes()
-	{
-		foreach (KeyValuePair<CustomGridNodeBase, (WarhammerSingleNodeBlocker, IntRect, Vector3)> blockedNode in m_BlockedNodes)
-		{
-			WarhammerBlockManager.Instance.InternalUnblock(blockedNode.Key, blockedNode.Value.Item1, blockedNode.Value.Item2, blockedNode.Value.Item3);
-		}
-	}
-
 	public AbilityExecutionContext(AbilityData ability, TargetWrapper clickedTarget, Vector3 casterPosition)
 		: base(ability.Caster, null, ability.Blueprint)
 	{
@@ -216,6 +243,19 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 		}
 	}
 
+	public void RegisterDealtDamage([NotNull] IMechanicEntity target, int damage)
+	{
+		if (damage > 0)
+		{
+			DealtDamage += damage;
+			if (m_DamagedTargets == null)
+			{
+				m_DamagedTargets = new HashSet<EntityRef<IMechanicEntity>>();
+			}
+			m_DamagedTargets.Add(new EntityRef<IMechanicEntity>(target));
+		}
+	}
+
 	public void AddApproachingEffect([NotNull] AbilityApproachingEffect effect)
 	{
 		if (ApproachingEffects == null)
@@ -223,6 +263,38 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 			List<AbilityApproachingEffect> list2 = (ApproachingEffects = new List<AbilityApproachingEffect>());
 		}
 		ApproachingEffects.Add(effect);
+	}
+
+	public void AttachToParentCast([NotNull] AbilityExecutionContext parent)
+	{
+		ParentCast = parent;
+		BlueprintAbility explicitSourceAbility = parent.ExplicitSourceAbility;
+		if (explicitSourceAbility != null)
+		{
+			SetSourceAbility(explicitSourceAbility);
+		}
+	}
+
+	public void RegisterSubCast([NotNull] AbilityExecutionProcess process)
+	{
+		if (m_SubCasts == null)
+		{
+			m_SubCasts = new List<AbilityExecutionProcess>();
+		}
+		m_SubCasts.Add(process);
+	}
+
+	public void ReleaseSubCasts()
+	{
+		if (m_SubCasts == null)
+		{
+			return;
+		}
+		foreach (AbilityExecutionProcess subCast in m_SubCasts)
+		{
+			subCast.Context.ParentCast = null;
+		}
+		m_SubCasts = null;
 	}
 
 	public void CleanupApproachingEffects()
@@ -252,6 +324,23 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 	public bool IsUnitBlockingAttack(UnitEntity unit)
 	{
 		return m_UnitsBlockingAttack?.Contains(unit) ?? false;
+	}
+
+	public void AddUnitRedirectingAttack(UnitEntity unit)
+	{
+		if (unit != null)
+		{
+			if (m_UnitsRedirectingAttack == null)
+			{
+				m_UnitsRedirectingAttack = new HashSet<EntityRef<UnitEntity>>();
+			}
+			m_UnitsRedirectingAttack.Add(new EntityRef<UnitEntity>(unit));
+		}
+	}
+
+	public bool IsUnitRedirectingAttack(UnitEntity unit)
+	{
+		return m_UnitsRedirectingAttack?.Contains(unit) ?? false;
 	}
 
 	public override T TriggerRule<T>(T rule)
@@ -319,6 +408,20 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 		result.Append(ref val13);
 		bool val14 = DoNotClearMovementPoints;
 		result.Append(ref val14);
+		bool val15 = IgnoreAmmo;
+		result.Append(ref val15);
+		bool val16 = IsBonusOrFreeCast;
+		result.Append(ref val16);
+		if (PrimaryHandWasOnCooldown.HasValue)
+		{
+			bool val17 = PrimaryHandWasOnCooldown.Value;
+			result.Append(ref val17);
+		}
+		if (SecondaryHandWasOnCooldown.HasValue)
+		{
+			bool val18 = SecondaryHandWasOnCooldown.Value;
+			result.Append(ref val18);
+		}
 		return result;
 	}
 }

@@ -7,11 +7,11 @@ using Kingmaker.Pathfinding;
 using Kingmaker.ResourceLinks;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
-using Kingmaker.UnitLogic.Commands;
-using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
+using Kingmaker.View;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Pathfinding;
+using UnityEngine;
 
 namespace Kingmaker.UnitLogic.Abilities.Components;
 
@@ -19,6 +19,17 @@ namespace Kingmaker.UnitLogic.Abilities.Components;
 [TypeId("c025c21f456147f79c8b48b24c5e1da3")]
 public class AbilityCustomBattleDance : AbilityCustomLogic, IAbilityCustomAnimation
 {
+	private class Approach
+	{
+		public int Direction = -1;
+
+		public ForcedPath Path;
+
+		public bool IsFound => Direction >= 0;
+	}
+
+	private const int DirectionsCount = 4;
+
 	public override bool IsEngageUnit => true;
 
 	public override bool IsMoveUnit => true;
@@ -31,7 +42,8 @@ public class AbilityCustomBattleDance : AbilityCustomLogic, IAbilityCustomAnimat
 			PFLog.Default.Error("Target unit is missing");
 			yield break;
 		}
-		if (!(context.Caster is UnitEntity caster))
+		MechanicEntity caster2 = context.Caster;
+		if (!(caster2 is UnitEntity caster))
 		{
 			PFLog.Default.Error("Caster unit is missing");
 			yield break;
@@ -41,6 +53,57 @@ public class AbilityCustomBattleDance : AbilityCustomLogic, IAbilityCustomAnimat
 			PFLog.Default.Error("Invalid caster's weapon");
 			yield break;
 		}
+		PrepareCaster(caster);
+		List<(GraphNode node, int direction)> possibleApproachNodes = CollectPossibleApproachNodes(target);
+		while (possibleApproachNodes.Count > 0 && target.IsConscious && caster.IsConscious)
+		{
+			Approach approach = new Approach();
+			IEnumerator<AbilityDeliveryTarget> search = FindNearestApproach(caster, possibleApproachNodes, approach);
+			while (search.MoveNext())
+			{
+				yield return search.Current;
+			}
+			if (!approach.IsFound)
+			{
+				break;
+			}
+			if (approach.Path != null)
+			{
+				IEnumerator<AbilityDeliveryTarget> move = MoveAlong(caster, approach.Path);
+				while (move.MoveNext())
+				{
+					yield return move.Current;
+				}
+				if (!caster.CanMove)
+				{
+					break;
+				}
+				yield return null;
+			}
+			IEnumerator<AbilityDeliveryTarget> attack = new AbilityDeliverAttackWithWeapon().Deliver(context, target);
+			while (attack.MoveNext())
+			{
+				yield return attack.Current;
+			}
+			possibleApproachNodes.RemoveAll(((GraphNode node, int direction) e) => e.direction == approach.Direction);
+		}
+	}
+
+	public override void Cleanup(AbilityExecutionContext context)
+	{
+		if (context.Caster is UnitEntity { MaybeMovementAgent: { IsCharging: not false } maybeMovementAgent })
+		{
+			maybeMovementAgent.IsCharging = false;
+		}
+	}
+
+	public UnitAnimationActionLink GetAbilityAction(BaseUnitEntity caster)
+	{
+		return null;
+	}
+
+	private static void PrepareCaster(UnitEntity caster)
+	{
 		if (caster.View.AnimationManager?.CurrentAction is UnitAnimationActionHandle unitAnimationActionHandle)
 		{
 			unitAnimationActionHandle.DoesNotPreventMovement = true;
@@ -50,71 +113,84 @@ public class AbilityCustomBattleDance : AbilityCustomLogic, IAbilityCustomAnimat
 			PFLog.Default.Error("No animation handle found");
 		}
 		caster.View.StopMoving();
-		caster.View.MovementAgent.IsCharging = true;
-		List<(GraphNode node, int direction)> possibleNodsWithDirection = new List<(GraphNode, int)>();
+		caster.MovementAgent.IsCharging = true;
+	}
+
+	private static List<(GraphNode node, int direction)> CollectPossibleApproachNodes(MechanicEntity target)
+	{
+		List<(GraphNode, int)> list = new List<(GraphNode, int)>();
 		foreach (CustomGridNodeBase item in target.GetOccupiedNodes().ToList())
 		{
 			for (int i = 0; i < 4; i++)
 			{
 				CustomGridNodeBase neighbourAlongDirection = item.GetNeighbourAlongDirection(i);
-				if (neighbourAlongDirection != null && neighbourAlongDirection != null && neighbourAlongDirection.Walkable && !neighbourAlongDirection.ContainsUnit())
+				if (neighbourAlongDirection != null && neighbourAlongDirection.Walkable && !neighbourAlongDirection.ContainsUnit())
 				{
-					possibleNodsWithDirection.Add((neighbourAlongDirection, i));
+					list.Add((neighbourAlongDirection, i));
 				}
 			}
 		}
-		while (possibleNodsWithDirection.Count > 0 && target.IsConscious && caster.IsConscious)
+		return list;
+	}
+
+	private IEnumerator<AbilityDeliveryTarget> FindNearestApproach(UnitEntity caster, List<(GraphNode node, int direction)> possibleApproachNodes, Approach approach)
+	{
+		PathDisposable<WarhammerPathPlayer> shortestPath = null;
+		int shortestPathLen = int.MaxValue;
+		foreach (var possibleApproachNode in possibleApproachNodes)
 		{
-			WarhammerPathPlayer shortestPath = null;
-			int bestDirection = -1;
-			int shortestPathLen = int.MaxValue;
-			foreach (var item2 in possibleNodsWithDirection)
-			{
-				WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(caster.MovementAgent, item2.node.Vector3Position);
-				warhammerPathPlayer.Claim(this);
-				int num = warhammerPathPlayer.LengthInCells();
-				if (num < shortestPathLen)
-				{
-					shortestPathLen = num;
-					shortestPath?.Release(this);
-					shortestPath = warhammerPathPlayer;
-					bestDirection = item2.direction;
-				}
-				yield return null;
-			}
-			UnitMoveToProperParams cmdParams = new UnitMoveToProperParams(ForcedPath.Construct(shortestPath), 0f);
-			shortestPath?.Release(this);
-			UnitCommandHandle movement = caster.Commands.Run(cmdParams);
-			while (!movement.IsFinished)
+			GraphNode item = possibleApproachNode.node;
+			int direction = possibleApproachNode.direction;
+			PathDisposable<WarhammerPathPlayer> pathDisposable = TurnBasedPathfindingService.Instance.FindPathTB_Delayed(caster.MovementAgent, item.Vector3Position, limitRangeByActionPoints: true, 1, this);
+			WarhammerPathPlayer path = pathDisposable.Path;
+			while (!path.IsDoneAndPostProcessed())
 			{
 				yield return null;
 			}
-			while (caster.View.MovementAgent.IsReallyMoving)
+			int num = (path.error ? int.MaxValue : path.LengthInCells());
+			if (num < shortestPathLen)
 			{
-				yield return null;
+				shortestPathLen = num;
+				shortestPath?.Dispose();
+				shortestPath = pathDisposable;
+				approach.Direction = direction;
 			}
-			AbilityDeliverAttackWithWeapon abilityDeliverAttackWithWeapon = new AbilityDeliverAttackWithWeapon();
-			IEnumerator<AbilityDeliveryTarget> attackEnum = abilityDeliverAttackWithWeapon.Deliver(context, target);
-			while (attackEnum.MoveNext())
+			else
 			{
-				yield return attackEnum.Current;
+				pathDisposable.Dispose();
 			}
-			possibleNodsWithDirection.RemoveAll(((GraphNode node, int direction) e) => e.direction == bestDirection);
+			yield return null;
+		}
+		if (shortestPath != null)
+		{
+			approach.Path = ((shortestPathLen > 0) ? ForcedPath.Construct(shortestPath.Path) : null);
+			shortestPath.Dispose();
 		}
 	}
 
-	public override void Cleanup(AbilityExecutionContext context)
+	private static IEnumerator<AbilityDeliveryTarget> MoveAlong(UnitEntity caster, ForcedPath path)
 	{
-		if (context.Caster is UnitEntity unitEntity)
+		UnitMovementAgentBase agent = caster.MovementAgent;
+		List<Vector3> vectorPath = path.vectorPath;
+		Vector3 destination = vectorPath[vectorPath.Count - 1];
+		agent.ForcePath(path, disableApproachRadius: true);
+		while (agent.IsReallyMoving)
 		{
-			unitEntity.View.MovementAgent.IsCharging = false;
-			unitEntity.View.MovementAgent.MaxSpeedOverride = null;
-			unitEntity.State.IsCharging = false;
+			if (!caster.CanMove)
+			{
+				agent.Stop();
+				caster.SnapToGrid();
+				yield break;
+			}
+			yield return null;
 		}
-	}
-
-	public UnitAnimationActionLink GetAbilityAction(BaseUnitEntity caster)
-	{
-		return null;
+		Vector3 position = ((caster.IsConscious && !caster.State.IsProne) ? destination : caster.Position);
+		CustomGridNodeBase nearestNodeXZ = position.GetNearestNodeXZ();
+		if (!WarhammerBlockManager.Instance.NodeContainsInvisibleAnyExcept(nearestNodeXZ, agent.Blocker))
+		{
+			caster.Position = position;
+		}
+		agent.Blocker.Unblock();
+		agent.Blocker.BlockAtCurrentPosition();
 	}
 }

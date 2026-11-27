@@ -236,6 +236,13 @@ public class ColonizationController : IControllerEnable, IController, IControlle
 		}
 		if (resourceCount == 0)
 		{
+			if (needEvent)
+			{
+				EventBus.RaiseEvent(delegate(IColonizationResourcesHandler h)
+				{
+					h.HandleColonyResourcesUpdated(resource, resourceCount - initialCount);
+				});
+			}
 			return;
 		}
 		foreach (ColoniesState.ColonyData colony in coloniesState.Colonies)

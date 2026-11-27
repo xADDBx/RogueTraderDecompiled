@@ -23,16 +23,17 @@ public class AbilityTargetSizeRestriction : BlueprintComponent, IAbilityTargetRe
 
 	public bool IsTargetRestrictionPassed(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		StarshipEntity starship = target.Entity as StarshipEntity;
-		if (starship == null)
+		MechanicEntity entity = target.Entity;
+		if (entity == null)
 		{
 			return false;
 		}
-		if (AllowedSizes.Length != 0 && !AllowedSizes.Any((Size sz) => sz == starship.Blueprint.Size))
+		Size size = entity.Size;
+		if (AllowedSizes.Length != 0 && !AllowedSizes.Any((Size sz) => sz == size))
 		{
 			return false;
 		}
-		if (ForbiddenSizes.Any((Size sz) => sz == starship.Blueprint.Size))
+		if (ForbiddenSizes.Any((Size sz) => sz == size))
 		{
 			return false;
 		}

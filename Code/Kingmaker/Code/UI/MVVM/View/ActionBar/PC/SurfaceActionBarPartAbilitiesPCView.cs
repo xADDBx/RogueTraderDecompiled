@@ -37,6 +37,9 @@ public class SurfaceActionBarPartAbilitiesPCView : SurfaceActionBarPartAbilities
 	[SerializeField]
 	protected WidgetListMVVM m_OverdriveAbilityViewContainer;
 
+	[SerializeField]
+	private ScrollRectExtended m_AbilitiesScrollRectExtended;
+
 	public override void Initialize()
 	{
 		m_RowsPool = m_RowsContainer.GetComponentsInChildren<SurfaceActionBarAbilitiesRowView>().ToList();
@@ -146,7 +149,7 @@ public class SurfaceActionBarPartAbilitiesPCView : SurfaceActionBarPartAbilities
 				SurfaceActionBarSlotAbilityPCView slotPCView = m_SlotPCView;
 				slotPCView.SetClickSound(UISounds.ButtonSoundsEnum.AugmentationsOverdriveClick);
 				slotPCView.SetHoverSound(UISounds.ButtonSoundsEnum.AugmentationsOverdriveHover);
-				m_OverdriveAbilityViewContainer.DrawEntries(vmCollection, slotPCView);
+				m_OverdriveAbilityViewContainer.DrawEntries(vmCollection, slotPCView, strictMatching: true);
 			}
 			for (int k = 0; k < num; k++)
 			{
@@ -157,6 +160,10 @@ public class SurfaceActionBarPartAbilitiesPCView : SurfaceActionBarPartAbilities
 			}
 			HideRowsFrom(num);
 			SetKeyBindings();
+			if (m_AbilitiesScrollRectExtended != null)
+			{
+				m_AbilitiesScrollRectExtended.ScrollToTop();
+			}
 		}
 	}
 

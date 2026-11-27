@@ -88,7 +88,7 @@ public class AbilityTargetUIDataCache : MonoBehaviour, IAbilityTargetSelectionUI
 			OverpenetrationUIData overpenetrationData = overpenetrationUIData;
 			value = new AbilityTargetUIData(ability, target, casterPosition, ref overpenetrationData);
 			UnitPredictionManager instance = UnitPredictionManager.Instance;
-			if ((object)instance == null || !instance.IsUnitRicochetTarget(target))
+			if ((object)instance == null || !instance.IsUnitIndirectPreviewTarget(target))
 			{
 				m_UIDataCache.Add((ability, target, casterPosition), value);
 			}
@@ -109,7 +109,7 @@ public class AbilityTargetUIDataCache : MonoBehaviour, IAbilityTargetSelectionUI
 	{
 		foreach (Buff buff in caster.Buffs)
 		{
-			if (buff.Blueprint.DynamicDamage)
+			if (buff.DynamicDamage)
 			{
 				return true;
 			}

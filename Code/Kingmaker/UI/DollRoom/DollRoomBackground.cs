@@ -104,7 +104,7 @@ public class DollRoomBackground : MonoBehaviour
 	{
 		if (m_BackgroundRt != null)
 		{
-			m_BackgroundRt.Release();
+			CoreUtils.Destroy(m_BackgroundRt);
 			m_BackgroundRt = null;
 		}
 	}

@@ -99,6 +99,8 @@ public class TooltipBricksView : MonoBehaviour
 
 	public TooltipBrickIconPatternView IconPatternView;
 
+	public TooltipBrickAbilitiesListView AbilitiesListView;
+
 	public TooltipBricksGroupView BricksGroupView;
 
 	public TooltipBrickCargoCapacityView CargoCapacityView;
@@ -130,6 +132,8 @@ public class TooltipBricksView : MonoBehaviour
 	public TooltipBrickRankEntrySelectionView BrickRankEntrySelectionView;
 
 	public TooltipBrickTextBackgroundView BrickTextBackgroundView;
+
+	public TooltipBrickDangerLevelView DangerLevelView;
 
 	public TooltipBrickAttributeView BrickAttributeView;
 

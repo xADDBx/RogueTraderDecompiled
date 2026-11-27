@@ -299,7 +299,7 @@ public class StatsContainer : IHashable
 	}
 
 	[CanBeNull]
-	public ModifiableValue GetStat(StatType type, bool canBeNull = false)
+	public ModifiableValue GetStatRaw(StatType type, bool canBeNull = false)
 	{
 		ModifiableValue modifiableValue = m_Container.Get((int)type);
 		if (modifiableValue == null && !canBeNull)
@@ -312,7 +312,7 @@ public class StatsContainer : IHashable
 	[NotNull]
 	public TModifiableValue GetStat<TModifiableValue>(StatType type) where TModifiableValue : ModifiableValue
 	{
-		return (TModifiableValue)GetStat(type.TryGetOverride(Owner));
+		return (TModifiableValue)GetStatRaw(type.TryGetOverride(Owner));
 	}
 
 	[NotNull]

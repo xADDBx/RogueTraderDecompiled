@@ -3,16 +3,13 @@ using Kingmaker.Sound;
 using Kingmaker.Sound.Base;
 using Kingmaker.View;
 using Kingmaker.Visual.HitSystem;
-using Owlcat.Runtime.Core.Logging;
 using UnityEngine;
 
 namespace Kingmaker;
 
 public class RagdollRecieverMain : MonoBehaviour
 {
-	private AkSwitchReference testAkRef;
-
-	private AkSwitchReference testAkRef02;
+	private const string SoundString = "BodyfallsRagDoll_Play";
 
 	public float TimerWait = 0.5f;
 
@@ -22,15 +19,15 @@ public class RagdollRecieverMain : MonoBehaviour
 
 	public float Impulse02 = 5f;
 
-	private float previousImpulse;
-
 	public UnitEntityView _UnitEntityView;
 
 	private Coroutine m_CurrentDelayedStop;
 
-	private bool firstLaunch = true;
+	private bool m_FirstLaunch = true;
 
-	private string SoundString = "BodyfallsRagDoll_Play";
+	private AkSwitchReference m_TestAkRef;
+
+	private AkSwitchReference m_TestAkRef02;
 
 	private void Awake()
 	{
@@ -48,45 +45,31 @@ public class RagdollRecieverMain : MonoBehaviour
 		_UnitEntityView = GetComponentInParent<UnitEntityView>();
 		if (componentsInChildren.Length == 0 && _UnitEntityView != null)
 		{
-			PFLog.TechArt.Log("No Ragdoll sender scripts! Rebake prefab:" + _UnitEntityView.name);
+			PFLog.TechArt.Error("No Ragdoll sender scripts! Rebake prefab:" + _UnitEntityView.name);
 		}
 	}
 
-	public void Send(string _name, float _value, SurfaceType? _surface)
+	public void Send(string eventName, float value, SurfaceType? surface)
 	{
-		LogChannel techArt = PFLog.TechArt;
-		string[] obj = new string[6]
+		if (m_FirstLaunch)
 		{
-			"bone:",
-			_name,
-			", impulse:",
-			_value.ToString(),
-			" surfaceType:",
-			null
-		};
-		SurfaceType? surfaceType = _surface;
-		obj[5] = surfaceType.ToString();
-		techArt.Log(string.Concat(obj));
-		if (firstLaunch)
-		{
-			firstLaunch = false;
+			m_FirstLaunch = false;
 			m_CurrentDelayedStop = StartCoroutine(DelayedStop(TimerWaitStart));
 		}
-		if (_value > Impulse01 && m_CurrentDelayedStop == null && _UnitEntityView.EntityData.Health.LastHandledDamage != null)
+		if (!(value <= Impulse01) && m_CurrentDelayedStop == null && _UnitEntityView.EntityData.Health.LastHandledDamage != null)
 		{
-			previousImpulse = _value;
 			if (_UnitEntityView != null)
 			{
-				testAkRef = _UnitEntityView.Blueprint.VisualSettings.BodySizeSoundSwitch;
-				testAkRef02 = _UnitEntityView.Blueprint.VisualSettings.BodyTypeSoundSwitch;
-				testAkRef.Set(base.gameObject);
-				testAkRef02.Set(base.gameObject);
+				m_TestAkRef = _UnitEntityView.Blueprint.VisualSettings.BodySizeSoundSwitch;
+				m_TestAkRef02 = _UnitEntityView.Blueprint.VisualSettings.BodyTypeSoundSwitch;
+				m_TestAkRef.Set(base.gameObject);
+				m_TestAkRef02.Set(base.gameObject);
 			}
-			if (_surface.HasValue)
+			if (surface.HasValue)
 			{
-				AkSoundEngine.SetSwitch("Terrain", _surface.ToString(), base.gameObject);
+				AkSoundEngine.SetSwitch("Terrain", surface.ToString(), base.gameObject);
 			}
-			SoundEventsManager.PostEvent(SoundString, base.gameObject);
+			SoundEventsManager.PostEvent("BodyfallsRagDoll_Play", base.gameObject);
 			m_CurrentDelayedStop = StartCoroutine(DelayedStop(TimerWait));
 		}
 	}

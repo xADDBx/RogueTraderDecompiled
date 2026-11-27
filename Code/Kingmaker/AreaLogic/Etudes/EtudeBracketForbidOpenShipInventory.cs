@@ -28,7 +28,7 @@ public class EtudeBracketForbidOpenShipInventory : EtudeBracketTrigger, IHashabl
 		});
 	}
 
-	[Cheat(Name = "change_ship_access")]
+	[Cheat(Name = "change_ship_access", Description = "Toggles whether the player can access the starship inventory.", Category = "System")]
 	public static void ChangeStarshipAccess()
 	{
 		Game.Instance.Player.CanAccessStarshipInventory = !Game.Instance.Player.CanAccessStarshipInventory;

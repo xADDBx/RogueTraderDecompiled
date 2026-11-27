@@ -1,5 +1,5 @@
 using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Text;
 using JetBrains.Annotations;
 using Kingmaker.Code.Enums.Helper;
@@ -41,6 +41,7 @@ using Pathfinding;
 using StateHasher.Core;
 using StateHasher.Core.Hashers;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.EntitySystem.Entities;
 
@@ -195,9 +196,9 @@ public abstract class MechanicEntity : Entity, IEntityPartsManagerDelegate, IIni
 	{
 		get
 		{
-			if (!HasRunningOrQueuedCommands && !Game.Instance.AbilityExecutor.Abilities.Contains((AbilityExecutionProcess a) => a.Context.Caster == this && !a.IsEnded))
+			if (!HasRunningOrQueuedCommands && !Game.Instance.AbilityExecutor.Abilities.Contains((AbilityExecutionProcess a) => a.Context.Caster == this && !a.IsEnded) && !IsDoingJumping)
 			{
-				return IsDoingJumping;
+				return IsForceMoved;
 			}
 			return true;
 		}
@@ -206,6 +207,8 @@ public abstract class MechanicEntity : Entity, IEntityPartsManagerDelegate, IIni
 	public bool HasRunningOrQueuedCommands => this.GetCommandsOptional()?.HasRunningOrQueuedCommands ?? false;
 
 	public bool IsDoingJumping => Parts.GetOptional<UnitPartJump>() != null;
+
+	public bool IsForceMoved => Parts.GetOptional<UnitPartForceMove>() != null;
 
 	public Size Size => this.GetStateOptional()?.Size ?? OriginalSize;
 
@@ -247,7 +250,7 @@ public abstract class MechanicEntity : Entity, IEntityPartsManagerDelegate, IIni
 	{
 		get
 		{
-			if (m_CurrentNode.node == null || m_GraphVersionIndex != GraphParamsMechanicsCache.GraphVersionIndex)
+			if (m_CurrentNode.node == null || m_CurrentNode.node.Destroyed || m_GraphVersionIndex != GraphParamsMechanicsCache.GraphVersionIndex)
 			{
 				UpdateNodeCache();
 			}
@@ -263,7 +266,7 @@ public abstract class MechanicEntity : Entity, IEntityPartsManagerDelegate, IIni
 	{
 		get
 		{
-			if (m_CurrentUnwalkableNode == null || m_GraphVersionIndex != GraphParamsMechanicsCache.GraphVersionIndex)
+			if (m_CurrentUnwalkableNode == null || m_CurrentUnwalkableNode.Destroyed || m_GraphVersionIndex != GraphParamsMechanicsCache.GraphVersionIndex)
 			{
 				UpdateNodeCache();
 			}
@@ -444,9 +447,20 @@ public abstract class MechanicEntity : Entity, IEntityPartsManagerDelegate, IIni
 		{
 			return;
 		}
-		foreach (AbilityExecutionProcess item in abilityExecutionController.Abilities.Where((AbilityExecutionProcess a) => a.Context.Caster == this))
+		List<AbilityExecutionProcess> value;
+		using (CollectionPool<List<AbilityExecutionProcess>, AbilityExecutionProcess>.Get(out value))
 		{
-			abilityExecutionController.Detach(item);
+			foreach (AbilityExecutionProcess ability in abilityExecutionController.Abilities)
+			{
+				if (ability.Context.MaybeCaster == this)
+				{
+					value.Add(ability);
+				}
+			}
+			foreach (AbilityExecutionProcess item in value)
+			{
+				abilityExecutionController.Detach(item);
+			}
 		}
 		base.DisposeImplementation();
 	}

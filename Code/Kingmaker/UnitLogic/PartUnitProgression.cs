@@ -96,6 +96,23 @@ public class PartUnitProgression : BaseUnitPart, IHashable
 	[Obsolete]
 	public List<ClassData> Classes => TempList.Get<ClassData>();
 
+	public bool HasHunterCareerPath()
+	{
+		List<Feature> rawFacts = Features.RawFacts;
+		if (rawFacts == null)
+		{
+			return false;
+		}
+		foreach (Feature item in rawFacts)
+		{
+			if (item.Blueprint is BlueprintCareerPath { IsHunter: not false })
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	protected override void OnAttach()
 	{
 		Features = base.Owner.Facts.EnsureFactProcessor<FeatureCollection>();
@@ -290,6 +307,18 @@ public class PartUnitProgression : BaseUnitPart, IHashable
 	public void AddFeatureSelection([NotNull] BlueprintPath path, int level, [NotNull] BlueprintSelectionFeature selection, [NotNull] BlueprintFeature feature, int rank)
 	{
 		m_Selections.Add(new FeatureSelectionData(path, level, selection, feature, rank));
+	}
+
+	public FeatureSelectionData? RemoveLastFeatureSelection([NotNull] BlueprintPath path, int level, [NotNull] BlueprintSelectionFeature selection)
+	{
+		int num = m_Selections.FindLastIndex((FeatureSelectionData i) => i.Path == path && i.Level == level && i.Selection == selection);
+		if (num < 0)
+		{
+			return null;
+		}
+		FeatureSelectionData value = m_Selections[num];
+		m_Selections.RemoveAt(num);
+		return value;
 	}
 
 	[CanBeNull]

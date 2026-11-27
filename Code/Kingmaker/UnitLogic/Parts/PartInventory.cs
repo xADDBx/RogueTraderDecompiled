@@ -309,14 +309,14 @@ public class PartInventory : PartItemsCollection, IUnitFactionHandler<EntitySubs
 			PFLog.Items.Log("RestoreSharedInventory: skip " + text + " (is pet)");
 			return;
 		}
-		ItemsCollection sharedStash = Game.Instance.Player.Inventory;
-		if (sharedStash == null)
+		ItemsCollection inventory = Game.Instance.Player.Inventory;
+		if (inventory == null)
 		{
 			PFLog.Items.Log("RestoreSharedInventory: skip " + text + " (shared stash == null)");
 			return;
 		}
 		int num = 0;
-		if (base.Collection != sharedStash)
+		if (base.Collection != inventory)
 		{
 			using (ContextData<ItemSlot.IgnoreLock>.Request())
 			{
@@ -324,10 +324,18 @@ public class PartInventory : PartItemsCollection, IUnitFactionHandler<EntitySubs
 				{
 					ItemEntity[] array = base.Collection.Items.ToArray();
 					num = array.Length;
-					array.ForEach(delegate(ItemEntity item)
+					ItemEntity[] array2 = array;
+					foreach (ItemEntity itemEntity in array2)
 					{
-						Transfer(item, sharedStash);
-					});
+						if (itemEntity.HoldingSlot != null)
+						{
+							TransferWithoutMerge(itemEntity, itemEntity.Count, inventory);
+						}
+						else
+						{
+							Transfer(itemEntity, inventory);
+						}
+					}
 				}
 			}
 		}

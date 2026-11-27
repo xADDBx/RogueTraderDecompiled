@@ -5,7 +5,7 @@ namespace Kingmaker.Controllers.StarSystem;
 
 public class StarSystemTimeController : BaseGameTimeController, IControllerDisable, IController, IControllerTick
 {
-	[Cheat(Name = "space_time_multiplier")]
+	[Cheat(Name = "space_time_multiplier", Description = "Star-system time multiplier (game-time seconds elapsed per real second).", Category = "Time")]
 	public static float TimeMultiplier { get; set; } = 2880f;
 
 

@@ -569,6 +569,47 @@ public static class FxHelper
 		ListPool<RecursiveFx>.Release(list);
 	}
 
+	public static void DestroyFxSnappedTo(Transform root, bool immediate = false)
+	{
+		if (root == null || FxRoot == null)
+		{
+			return;
+		}
+		List<GameObject> list = ListPool<GameObject>.Claim();
+		List<SnapToLocator> list2 = ListPool<SnapToLocator>.Claim();
+		try
+		{
+			int i = 0;
+			for (int childCount = FxRoot.childCount; i < childCount; i++)
+			{
+				GameObject gameObject = FxRoot.GetChild(i).gameObject;
+				if (!gameObject.activeSelf)
+				{
+					continue;
+				}
+				gameObject.GetComponentsInChildren(list2);
+				foreach (SnapToLocator item in list2)
+				{
+					Transform transform = item.Locator?.Transform;
+					if (transform != null && transform.IsChildOf(root))
+					{
+						list.Add(gameObject);
+						break;
+					}
+				}
+			}
+			foreach (GameObject item2 in list)
+			{
+				Destroy(item2, immediate);
+			}
+		}
+		finally
+		{
+			ListPool<SnapToLocator>.Release(list2);
+			ListPool<GameObject>.Release(list);
+		}
+	}
+
 	public static void DestroyAll()
 	{
 		for (int num = FxRoot.childCount - 1; num >= 0; num--)

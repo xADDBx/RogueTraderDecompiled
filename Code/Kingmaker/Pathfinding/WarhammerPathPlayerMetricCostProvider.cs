@@ -19,6 +19,8 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 		ThreateningArea
 	}
 
+	private const float EPS = 0.001f;
+
 	private readonly AbstractUnitEntity m_Unit;
 
 	private readonly ICollection<GraphNode> m_ThreateningAreaCells;
@@ -94,20 +96,16 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 	{
 		if (m_TargetNode == null)
 		{
-			return Comparer<float>.Default.Compare(lengthA.Length, lengthB.Length);
+			return CompareLengths(lengthA.Length, lengthB.Length, lengthA.DiagonalsCount, lengthB.DiagonalsCount);
 		}
 		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)nodeA;
 		CustomGridNodeBase customGridNodeBase2 = (CustomGridNodeBase)nodeB;
 		Vector2Int from = new Vector2Int(customGridNodeBase.XCoordinateInGrid, customGridNodeBase.ZCoordinateInGrid);
 		Vector2Int from2 = new Vector2Int(customGridNodeBase2.XCoordinateInGrid, customGridNodeBase2.ZCoordinateInGrid);
 		Vector2Int to = new Vector2Int(m_TargetNode.XCoordinateInGrid, m_TargetNode.ZCoordinateInGrid);
-		float num = lengthA.Length + (float)WarhammerGeometryUtils.DistanceToInCells(from, default(IntRect), to, default(IntRect)) * m_Unit.Blueprint.WarhammerMovementApPerCell;
-		float num2 = lengthB.Length + (float)WarhammerGeometryUtils.DistanceToInCells(from2, default(IntRect), to, default(IntRect)) * m_Unit.Blueprint.WarhammerMovementApPerCell;
-		if (!(Math.Abs(num - num2) < 0.001f))
-		{
-			return Comparer<float>.Default.Compare(num, num2);
-		}
-		return Comparer<int>.Default.Compare(lengthB.DiagonalsCount, lengthA.DiagonalsCount);
+		float lengthA2 = lengthA.Length + (float)WarhammerGeometryUtils.DistanceToInCells(from, default(IntRect), to, default(IntRect)) * m_Unit.Blueprint.WarhammerMovementApPerCell;
+		float lengthB2 = lengthB.Length + (float)WarhammerGeometryUtils.DistanceToInCells(from2, default(IntRect), to, default(IntRect)) * m_Unit.Blueprint.WarhammerMovementApPerCell;
+		return CompareLengths(lengthA2, lengthB2, lengthA.DiagonalsCount, lengthB.DiagonalsCount);
 	}
 
 	public bool IsWithinRange(in WarhammerPathPlayerMetric node)
@@ -126,6 +124,15 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 			return m_Unit.CanStandHere(node);
 		}
 		return false;
+	}
+
+	private static int CompareLengths(float lengthA, float lengthB, int diagonalsCountA, int diagonalsCountB)
+	{
+		if (!(Math.Abs(lengthA - lengthB) < 0.001f))
+		{
+			return Comparer<float>.Default.Compare(lengthA, lengthB);
+		}
+		return Comparer<int>.Default.Compare(diagonalsCountB, diagonalsCountA);
 	}
 
 	int ITraversalCostProvider<WarhammerPathPlayerMetric, WarhammerPathPlayerCell>.Compare(in WarhammerPathPlayerMetric lengthA, in GraphNode nodeA, in WarhammerPathPlayerMetric lengthB, in GraphNode nodeB)

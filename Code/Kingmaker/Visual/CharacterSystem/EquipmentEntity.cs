@@ -6,6 +6,7 @@ using Kingmaker.DLC;
 using Kingmaker.ResourceLinks.BaseInterfaces;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.Serialization;
 
 namespace Kingmaker.Visual.CharacterSystem;
@@ -107,9 +108,16 @@ public class EquipmentEntity : ScriptableObject, IResource
 				return null;
 			}
 			Renderer[] array = componentsInChildren;
-			for (int i = 0; i < array.Length; i++)
+			foreach (Renderer renderer in array)
 			{
-				array[i].sharedMaterial = m_Material;
+				if (materialForPart != null)
+				{
+					renderer.sharedMaterial = materialForPart;
+				}
+				if (Character.DisableShadows)
+				{
+					renderer.shadowCastingMode = ShadowCastingMode.Off;
+				}
 			}
 			return componentsInChildren;
 		}
@@ -128,10 +136,7 @@ public class EquipmentEntity : ScriptableObject, IResource
 				return (outfit: null, bone: null);
 			}
 			GameObject gameObject = UnityEngine.Object.Instantiate(m_Prefab, transform, worldPositionStays: false);
-			if ((bool)m_Material)
-			{
-				SetupMaterialsInNewOutfitPart(gameObject, m_Material);
-			}
+			SetupMaterialsInNewOutfitPart(gameObject, m_Material);
 			gameObject.transform.localPosition = m_Position;
 			gameObject.transform.localScale = m_Scale;
 			gameObject.transform.localRotation = Quaternion.Euler(m_Rotation);
@@ -248,6 +253,11 @@ public class EquipmentEntity : ScriptableObject, IResource
 	[FormerlySerializedAs("HideBodyParts")]
 	private long m_HideBodyParts;
 
+	[Tooltip("Body parts of this entity that other entities can neither hide (Hide Body Parts) nor replace or paint over with a higher-layer part of the same type")]
+	[LongAsEnumFlags(typeof(BodyPartType))]
+	[SerializeField]
+	private long m_PinnedBodyParts;
+
 	public bool ShowLowerMaterials;
 
 	public bool isOnlyRightBP;
@@ -324,6 +334,18 @@ public class EquipmentEntity : ScriptableObject, IResource
 		set
 		{
 			m_HideBodyParts = (long)value;
+		}
+	}
+
+	public BodyPartType PinnedBodyParts
+	{
+		get
+		{
+			return (BodyPartType)m_PinnedBodyParts;
+		}
+		set
+		{
+			m_PinnedBodyParts = (long)value;
 		}
 	}
 

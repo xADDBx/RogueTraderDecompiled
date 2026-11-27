@@ -4,6 +4,7 @@ using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
+using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.Utility;
 using Kingmaker.Utility.CodeTimer;
 using Owlcat.Runtime.Core.Utility;
@@ -82,12 +83,13 @@ public class AOETargetSelector : AbilityTargetSelector
 
 	public override TargetWrapper SelectTarget(DecisionContext context, CustomGridNodeBase casterNode)
 	{
+		base.AffectedTargets.Clear();
 		Vector3 point = Vector3.zero;
 		CustomGridNodeBase node = null;
 		HashSet<CustomGridNodeBase> hashSet = GatherNodesToCheck(context, casterNode);
 		float num = 0f;
 		float hitUnintendedTargetPenalty = context.Unit.Brain.HitUnintendedTargetPenalty;
-		List<MechanicEntity> abilityTargets = TempList.Get<MechanicEntity>();
+		List<AffectedTarget> abilityTargets = TempList.Get<AffectedTarget>();
 		bool flag = AbilityInfo.ability.TargetAnchor != AbilityTargetAnchor.Point;
 		foreach (CustomGridNodeBase item in hashSet)
 		{
@@ -109,30 +111,34 @@ public class AOETargetSelector : AbilityTargetSelector
 			Vector3 vector3Position = item.Vector3Position;
 			bool flag2 = AbilityInfo.aoeIntendedTargets == TargetType.Ally;
 			bool flag3 = !flag2 && !unit2.IsPlayerEnemy;
-			foreach (MechanicEntity item2 in abilityTargets)
+			foreach (AffectedTarget item2 in abilityTargets)
 			{
-				if (!IsTargetCounts(item2))
+				MechanicEntity entity = item2.Entity;
+				if (!IsTargetCounts(entity))
 				{
 					continue;
 				}
-				if (unit2.CombatGroup.IsEnemy(item2) || unit2.Brain.IsTraitor)
+				float num4 = (float)item2.DamagePercent / 100f;
+				float num5 = (10000f - (entity.Position - vector3Position).sqrMagnitude) * num4;
+				float num6 = hitUnintendedTargetPenalty * 10000f * num4;
+				if (unit2.CombatGroup.IsEnemy(entity) || unit2.Brain.IsTraitor)
 				{
-					num2 += ((!flag2) ? (10000f - (item2.Position - vector3Position).sqrMagnitude) : ((0f - hitUnintendedTargetPenalty) * 10000f));
+					num2 += ((!flag2) ? num5 : (0f - num6));
 					num3 += ((!flag2) ? 1 : 0);
 				}
-				else if (unit2.CombatGroup.IsAlly(item2))
+				else if (unit2.CombatGroup.IsAlly(entity))
 				{
-					if (flag3 && item2.IsInPlayerParty)
+					if (flag3 && entity.IsInPlayerParty)
 					{
 						num2 = float.MinValue;
 						break;
 					}
-					num2 += (flag2 ? (10000f - (item2.Position - vector3Position).sqrMagnitude) : ((0f - hitUnintendedTargetPenalty) * 10000f));
+					num2 += (flag2 ? num5 : (0f - num6));
 					num3 += (flag2 ? 1 : 0);
 				}
-				else if (item2 == unit2)
+				else if (entity == unit2)
 				{
-					num2 += (flag2 ? (10000f - (item2.Position - vector3Position).sqrMagnitude) : (-2f * hitUnintendedTargetPenalty * 10000f));
+					num2 += (flag2 ? num5 : (-2f * num6));
 					num3 += (flag2 ? 1 : 0);
 				}
 			}
@@ -191,13 +197,13 @@ public class AOETargetSelector : AbilityTargetSelector
 
 	private bool HasGrenadeAOENodesToCheck(DecisionContext context, CustomGridNodeBase casterNode)
 	{
+		if (AbilityInfo.ability.CanTargetSelf)
+		{
+			return true;
+		}
 		HasAnyNodeVisitor visitor = default(HasAnyNodeVisitor);
 		ScanGrenadeAOENodes(context, casterNode, ref visitor);
-		if (!visitor.Found)
-		{
-			return AbilityInfo.ability.CanTargetSelf;
-		}
-		return true;
+		return visitor.Found;
 	}
 
 	private HashSet<CustomGridNodeBase> GatherGrenadeAOENodesToCheck(DecisionContext context, CustomGridNodeBase casterNode)
@@ -321,7 +327,7 @@ public class AOETargetSelector : AbilityTargetSelector
 		return context.HatedTargets;
 	}
 
-	private void GatherAffectedTargets(CustomGridNodeBase castNode, TargetWrapper targetWrapper, in List<MechanicEntity> abilityTargets)
+	private void GatherAffectedTargets(CustomGridNodeBase castNode, TargetWrapper targetWrapper, in List<AffectedTarget> abilityTargets)
 	{
 		if (!AbilityInfo.ability.CanTargetFromNode(castNode, targetWrapper.NearestNode, targetWrapper, out var _, out var _))
 		{
@@ -332,13 +338,26 @@ public class AOETargetSelector : AbilityTargetSelector
 		{
 			return;
 		}
-		foreach (CustomGridNodeBase node in patternProvider.GetOrientedPattern(AbilityInfo, castNode, targetWrapper.NearestNode, coveredTargetsOnly: true).Nodes)
+		OrientedPatternData pattern = patternProvider.GetOrientedPattern(AbilityInfo, castNode, targetWrapper.NearestNode, coveredTargetsOnly: true);
+		foreach (CustomGridNodeBase node in pattern.Nodes)
 		{
-			if (node.TryGetUnit(out var unit))
+			if (node.TryGetUnit(out var unit) && !ContainsEntity(abilityTargets, unit))
 			{
-				abilityTargets.Add(unit);
+				abilityTargets.Add(new AffectedTarget(unit, AoEPatternHelper.GetDamagePercent(unit, in pattern, AbilityInfo.sidePatternDamagePercent)));
 			}
 		}
+	}
+
+	private static bool ContainsEntity(List<AffectedTarget> targets, MechanicEntity entity)
+	{
+		foreach (AffectedTarget target in targets)
+		{
+			if (target.Entity == entity)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private int CountTargetsInPattern(DecisionContext context, CustomGridNodeBase castNode, in PatternGridData gridData)

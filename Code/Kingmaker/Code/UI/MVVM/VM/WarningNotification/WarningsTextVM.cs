@@ -10,13 +10,15 @@ using UniRx;
 
 namespace Kingmaker.Code.UI.MVVM.VM.WarningNotification;
 
-public class WarningsTextVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IWarningNotificationUIHandler, ISubscriber, IEtudeCounterHandler
+public class WarningsTextVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IWarningNotificationUIHandler, ISubscriber, IEtudeCounterHandler, IProcessionalScanScreenStateHandler
 {
 	public readonly ReactiveProperty<string> ShowString = new ReactiveProperty<string>();
 
 	public readonly ReactiveProperty<WarningNotificationFormat> ShowFormat = new ReactiveProperty<WarningNotificationFormat>(WarningNotificationFormat.Common);
 
 	public readonly ReactiveProperty<bool> IsEtudeCounterShowing = new ReactiveProperty<bool>(initialValue: false);
+
+	public readonly ReactiveProperty<bool> IsProcessionalScanOpen = new ReactiveProperty<bool>(initialValue: false);
 
 	public bool ShowWithSound;
 
@@ -57,5 +59,10 @@ public class WarningsTextVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 	{
 		m_EtudeCounters.Remove(id);
 		IsEtudeCounterShowing.Value = m_EtudeCounters.Count > 0;
+	}
+
+	public void HandleProcessionalScanScreenStateChanged(bool isOpen)
+	{
+		IsProcessionalScanOpen.Value = isOpen;
 	}
 }

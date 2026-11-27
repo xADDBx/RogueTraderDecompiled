@@ -179,9 +179,25 @@ public class SurfaceDialogBaseView<TAnswerView> : ViewBase<DialogVM>, IEncyclope
 
 	protected bool IsDirty;
 
+	private bool m_IsAnswerPartUpdateFinished = true;
+
+	private bool m_IsCuePartUpdateFinished = true;
+
 	private CanvasGroup CanvasGroup => m_CanvasGroup = (m_CanvasGroup ? m_CanvasGroup : this.EnsureComponent<CanvasGroup>());
 
 	private RectTransform RectTransform => m_RectTransform = (m_RectTransform ? m_RectTransform : GetComponent<RectTransform>());
+
+	private bool IsReady
+	{
+		get
+		{
+			if (!IsDirty && m_IsAnswerPartUpdateFinished)
+			{
+				return m_IsCuePartUpdateFinished;
+			}
+			return false;
+		}
+	}
 
 	public BlueprintScriptableObject Blueprint => Game.Instance.DialogController.Dialog;
 
@@ -394,6 +410,7 @@ public class SurfaceDialogBaseView<TAnswerView> : ViewBase<DialogVM>, IEncyclope
 
 	private IEnumerator AnswerPartUpdateCoroutine()
 	{
+		m_IsAnswerPartUpdateFinished = false;
 		EventBus.RaiseEvent(delegate(IDialogNavigationCreatedHandler h)
 		{
 			h.HandleDialogNavigationBuildStarted();
@@ -422,11 +439,13 @@ public class SurfaceDialogBaseView<TAnswerView> : ViewBase<DialogVM>, IEncyclope
 		{
 			h.HandleDialogNavigationBuildFinished();
 		});
+		m_IsAnswerPartUpdateFinished = true;
 		PFLog.UI.Log($"[{Time.frameCount}] AnswerPartUpdate Finished");
 	}
 
 	private IEnumerator CuePartUpdateCoroutine()
 	{
+		m_IsCuePartUpdateFinished = false;
 		m_SpeakerContentCanvasGroup.alpha = 0f;
 		yield return null;
 		foreach (IDialogShowData item in m_HistoryEntitiesToAdd)
@@ -446,6 +465,7 @@ public class SurfaceDialogBaseView<TAnswerView> : ViewBase<DialogVM>, IEncyclope
 		yield return null;
 		DOTween.Kill(m_CueView.m_CueGroup);
 		m_CueView.m_CueGroup.DOFade(1f, m_SpeakerContentFadeTime).SetUpdate(isIndependentUpdate: true).SetAutoKill(autoKillOnCompletion: true);
+		m_IsCuePartUpdateFinished = true;
 		PFLog.UI.Log($"[{Time.frameCount}] CuePartUpdate Finished");
 	}
 
@@ -546,7 +566,10 @@ public class SurfaceDialogBaseView<TAnswerView> : ViewBase<DialogVM>, IEncyclope
 
 	private void OnConfirmClick(InputActionEventData obj)
 	{
-		(NavigationBehaviour.CurrentEntity as IConfirmClickHandler)?.OnConfirmClick();
+		if (IsReady)
+		{
+			(NavigationBehaviour.CurrentEntity as IConfirmClickHandler)?.OnConfirmClick();
+		}
 	}
 
 	public void HandleGlossaryMode(bool state)

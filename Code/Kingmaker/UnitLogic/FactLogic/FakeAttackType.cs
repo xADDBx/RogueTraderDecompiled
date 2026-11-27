@@ -1,6 +1,7 @@
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Utility.Attributes;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -12,6 +13,9 @@ namespace Kingmaker.UnitLogic.FactLogic;
 public class FakeAttackType : UnitFactComponentDelegate, IHashable
 {
 	public bool CountAsMelee;
+
+	[ShowIf("CountAsMelee")]
+	public bool IgnoreMeleeLevelDifference;
 
 	public bool CountAsScatter;
 

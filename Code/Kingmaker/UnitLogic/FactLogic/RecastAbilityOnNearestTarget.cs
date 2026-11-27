@@ -63,11 +63,12 @@ public class RecastAbilityOnNearestTarget : MechanicEntityFactComponentDelegate,
 			if (mechanicEntity == null)
 			{
 				PFLog.EntityFact.ErrorWithReport("Can't find suitable target");
-				return;
 			}
-			AbilityExecutionContext abilityExecutionContext = context.Ability.CreateExecutionContext(mechanicEntity);
-			BlueprintComponentsEnumerator<AbilityApplyEffect> components = abilityExecutionContext.AbilityBlueprint.GetComponents<AbilityApplyEffect>();
-			AbilityExecutionProcess.ApplyEffectHit(selectTargets: abilityExecutionContext.AbilityBlueprint.GetComponent<AbilitySelectTarget>(), context: abilityExecutionContext, deliveryTarget: new AbilityDeliveryTarget(mechanicEntity), applyEffects: components, instant: true);
+			else
+			{
+				AbilityExecutionContext abilityExecutionContext = context.Ability.CreateExecutionContext(mechanicEntity);
+				AbilityExecutionProcess.ApplyEffectHit(applyEffects: abilityExecutionContext.AbilityBlueprint.GetEnabledComponents<AbilityApplyEffect>(), selectTargets: abilityExecutionContext.AbilityBlueprint.GetComponent<AbilitySelectTarget>(), context: abilityExecutionContext, deliveryTarget: new AbilityDeliveryTarget(mechanicEntity), instant: true);
+			}
 		}
 	}
 

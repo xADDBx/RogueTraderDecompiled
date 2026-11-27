@@ -1,12 +1,10 @@
 using System.Collections.Generic;
-using System.Linq;
 using Kingmaker.Controllers.Interfaces;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.GameModes;
 using Kingmaker.Mechanics.Entities;
-using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -22,10 +20,6 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 {
 	private StarshipEntity m_CurrentStarship;
 
-	private bool m_InternalDeadEnd;
-
-	public bool IsCurrentShipInDeadEnd { get; private set; }
-
 	public TickType GetTickType()
 	{
 		return TickType.Simulation;
@@ -39,12 +33,12 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 	public void Tick()
 	{
 		m_CurrentStarship = Game.Instance.TurnController.CurrentUnit as StarshipEntity;
-		if (m_CurrentStarship != null && m_CurrentStarship.IsDirectlyControllable && m_CurrentStarship.Navigation.ShouldUpdateReachableTiles())
+		if (m_CurrentStarship != null && m_CurrentStarship.IsDirectlyControllable && m_CurrentStarship.Navigation.ShouldUpdateReachableTiles(allowDeadEndTurn: true))
 		{
 			m_CurrentStarship.Navigation.UpdateReachableTiles(delegate(Path p)
 			{
 				SetPath(p);
-			});
+			}, unitMaxMovePoints: false, allowDeadEndTurn: true);
 		}
 	}
 
@@ -52,7 +46,6 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 	{
 		if (command.Executor == m_CurrentStarship)
 		{
-			IsCurrentShipInDeadEnd = false;
 			HideCurrentShipPath();
 		}
 	}
@@ -108,7 +101,7 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 			m_CurrentStarship.Navigation.UpdateReachableTiles(delegate(Path p)
 			{
 				SetPath(p);
-			});
+			}, unitMaxMovePoints: false, allowDeadEndTurn: true);
 		}
 	}
 
@@ -123,12 +116,12 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 		{
 			return;
 		}
-		if (m_CurrentStarship.Navigation.ShouldUpdateReachableTiles())
+		if (m_CurrentStarship.Navigation.ShouldUpdateReachableTiles(allowDeadEndTurn: true))
 		{
 			m_CurrentStarship.Navigation.UpdateReachableTiles(delegate
 			{
 				ShowCurrentShipPath();
-			});
+			}, unitMaxMovePoints: false, allowDeadEndTurn: true);
 		}
 		else
 		{
@@ -139,23 +132,10 @@ public class StarshipPathController : IControllerTick, IController, IControllerS
 	private void SetPath(Path p)
 	{
 		ShipPathManager.Instance.SetPathMarkers(m_CurrentStarship, p);
-		if (UpdateIsShipInDeadEnd(p as ShipPath))
-		{
-			m_CurrentStarship.Navigation.UpdateReachableTiles(SetPath, unitMaxMovePoints: false, isDeadEnd: true);
-			IsCurrentShipInDeadEnd = true;
-		}
 	}
 
 	private void HideCurrentShipPath()
 	{
 		ShipPathManager.Instance.ClearPathMarkers();
-	}
-
-	private bool UpdateIsShipInDeadEnd(ShipPath path)
-	{
-		bool flag = (path?.Result?.Count((KeyValuePair<GraphNode, ShipPath.PathCell> x) => x.Value.CanStand)).GetValueOrDefault() > 1;
-		bool flag2 = m_CurrentStarship.CombatState.ActionPointsBlue > (float)Game.Instance.BlueprintRoot.DeadEndTurnCost;
-		m_InternalDeadEnd = !flag && flag2;
-		return m_InternalDeadEnd;
 	}
 }

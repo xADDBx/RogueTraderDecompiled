@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Text;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Components;
+using Kingmaker.Blueprints.Items.Weapons;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem.Properties.BaseGetter;
 using Kingmaker.Enums;
 using Kingmaker.Items;
-using Kingmaker.Items.Slots;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using UnityEngine;
@@ -18,8 +19,18 @@ namespace Kingmaker.EntitySystem.Properties.Getters;
 [TypeId("82291f7a1d9b4de39ab337e8712715d4")]
 public class EquippedWeaponBlueprintStatsGetter : MechanicEntityPropertyGetter, PropertyContextAccessor.IAbilityWeapon, PropertyContextAccessor.IRequired, PropertyContextAccessor.IBase
 {
+	public enum HandRestriction
+	{
+		AnyHand,
+		PrimaryHand,
+		SecondaryHand
+	}
+
 	[SerializeField]
 	private CurrentWeaponBlueprintStatsGetter.WeaponStatType StatType;
+
+	[SerializeField]
+	private HandRestriction Hand;
 
 	public bool RestrictByFamily;
 
@@ -37,80 +48,167 @@ public class EquippedWeaponBlueprintStatsGetter : MechanicEntityPropertyGetter, 
 	[ShowIf("RestrictByCategory")]
 	public bool InvertCategoryRestriction;
 
+	public bool RestrictByClassification;
+
+	[ShowIf("RestrictByClassification")]
+	public WeaponClassification[] AllowedWeaponClassifications;
+
+	[ShowIf("RestrictByClassification")]
+	public bool InvertClassificationRestriction;
+
 	public bool RestrictByEquipmentFact;
 
 	[ShowIf("RestrictByEquipmentFact")]
-	private List<BlueprintUnitFactReference> AllowedFacts;
+	public List<BlueprintUnitFactReference> AllowedFacts;
 
 	[ShowIf("RestrictByEquipmentFact")]
 	public bool InvertFactRestriction;
 
 	protected override string GetInnerCaption(bool useLineBreaks)
 	{
-		return StatType.ToString() + " of equipped weapon under restrictions";
+		StringBuilder stringBuilder = new StringBuilder(StatType.ToString() + " of equipped weapon under restrictions");
+		if (Hand != 0)
+		{
+			stringBuilder.Append(", " + Hand);
+		}
+		if (RestrictByFamily)
+		{
+			AppendRestrictionCaption(stringBuilder, AllowedWeaponFamily.ToString(), InvertFamilyRestriction);
+		}
+		if (RestrictByCategory)
+		{
+			AppendRestrictionCaption(stringBuilder, AllowedWeaponCategory.ToString(), InvertCategoryRestriction);
+		}
+		if (RestrictByClassification)
+		{
+			string value = ((AllowedWeaponClassifications == null) ? string.Empty : string.Join("/", AllowedWeaponClassifications));
+			AppendRestrictionCaption(stringBuilder, value, InvertClassificationRestriction);
+		}
+		if (RestrictByEquipmentFact)
+		{
+			AppendRestrictionCaption(stringBuilder, "equipment fact", InvertFactRestriction);
+		}
+		return stringBuilder.ToString();
 	}
 
 	protected override int GetBaseValue()
 	{
-		ItemEntityWeapon itemEntityWeapon = null;
-		IEnumerable<ItemEntityWeapon> enumerable = (from h in base.CurrentEntity.GetBodyOptional()?.CurrentHandsEquipmentSet.Hands
-			select h.MaybeWeapon into w
-			where (!RestrictByFamily || (InvertFamilyRestriction ? (w.Blueprint.Family != AllowedWeaponFamily) : (w.Blueprint.Family == AllowedWeaponFamily))) && (!RestrictByCategory || ((!InvertCategoryRestriction) ? (w.Blueprint.Category == AllowedWeaponCategory) : (w.Blueprint.Category != AllowedWeaponCategory)))
-			select w);
-		if (enumerable != null && !enumerable.Empty())
-		{
-			if (!RestrictByEquipmentFact)
-			{
-				itemEntityWeapon = enumerable.FirstOrDefault();
-			}
-			else
-			{
-				foreach (ItemEntityWeapon item in enumerable)
-				{
-					BlueprintComponentsEnumerator<AddFactToEquipmentWielder> facts = item.Blueprint.GetComponents<AddFactToEquipmentWielder>();
-					if (InvertFactRestriction)
-					{
-						if (AllowedFacts.All((BlueprintUnitFactReference allowedFact) => facts.All((AddFactToEquipmentWielder f) => allowedFact.Get() != f.Fact)))
-						{
-							itemEntityWeapon = item;
-							break;
-						}
-					}
-					else if (AllowedFacts.Any((BlueprintUnitFactReference allowedFact) => facts.Any((AddFactToEquipmentWielder f) => allowedFact.Get() == f.Fact)))
-					{
-						itemEntityWeapon = item;
-						break;
-					}
-				}
-			}
-		}
-		if (itemEntityWeapon == null)
+		ItemEntityWeapon correctWeapon = GetCorrectWeapon();
+		if (correctWeapon == null)
 		{
 			PFLog.EntityFact.Warning($"no valid weapon for EquippedWeaponBlueprintStatsGetter of {base.CurrentEntity}");
+			return 0;
 		}
 		switch (StatType)
 		{
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.Damage:
-			return itemEntityWeapon.Blueprint.WarhammerDamage;
+			return correctWeapon.Blueprint.WarhammerDamage;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.MaxDamage:
-			return itemEntityWeapon.Blueprint.WarhammerMaxDamage;
+			return correctWeapon.Blueprint.WarhammerMaxDamage;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.Penetration:
-			return itemEntityWeapon.Blueprint.WarhammerPenetration;
+			return correctWeapon.Blueprint.WarhammerPenetration;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.DodgePenetration:
-			return itemEntityWeapon.Blueprint.DodgePenetration;
+			return correctWeapon.Blueprint.DodgePenetration;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.AdditionalHitChance:
-			return itemEntityWeapon.Blueprint.AdditionalHitChance;
+			return correctWeapon.Blueprint.AdditionalHitChance;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.Recoil:
-			return itemEntityWeapon.Blueprint.WarhammerRecoil;
+			return correctWeapon.Blueprint.WarhammerRecoil;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.MaxDistance:
-			return itemEntityWeapon.Blueprint.WarhammerMaxDistance;
+			return correctWeapon.Blueprint.WarhammerMaxDistance;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.MaxAmmo:
-			return itemEntityWeapon.Blueprint.WarhammerMaxAmmo;
+			return correctWeapon.Blueprint.WarhammerMaxAmmo;
 		case CurrentWeaponBlueprintStatsGetter.WeaponStatType.RateOfFire:
-			return itemEntityWeapon.Blueprint.RateOfFire;
+			return correctWeapon.Blueprint.RateOfFire;
 		default:
 			PFLog.Ability.Error($"Wrong stat type in EquippedWeaponBlueprintStatsGetter : {StatType}");
 			return 0;
 		}
+	}
+
+	[CanBeNull]
+	private ItemEntityWeapon GetCorrectWeapon()
+	{
+		PartUnitBody bodyOptional = base.CurrentEntity.GetBodyOptional();
+		if (bodyOptional == null)
+		{
+			return null;
+		}
+		HandsEquipmentSet currentHandsEquipmentSet = bodyOptional.CurrentHandsEquipmentSet;
+		if (Hand != HandRestriction.SecondaryHand)
+		{
+			ItemEntityWeapon maybeWeapon = currentHandsEquipmentSet.PrimaryHand.MaybeWeapon;
+			if (IsMatchesRestrictions(maybeWeapon))
+			{
+				return maybeWeapon;
+			}
+		}
+		if (Hand != HandRestriction.PrimaryHand)
+		{
+			ItemEntityWeapon maybeWeapon2 = currentHandsEquipmentSet.SecondaryHand.MaybeWeapon;
+			if (IsMatchesRestrictions(maybeWeapon2))
+			{
+				return maybeWeapon2;
+			}
+		}
+		return null;
+	}
+
+	private bool IsMatchesRestrictions([CanBeNull] ItemEntityWeapon weapon)
+	{
+		if (weapon == null)
+		{
+			return false;
+		}
+		BlueprintItemWeapon blueprint = weapon.Blueprint;
+		if (RestrictByFamily && !PassesRestriction(blueprint.Family == AllowedWeaponFamily, InvertFamilyRestriction))
+		{
+			return false;
+		}
+		if (RestrictByCategory && !PassesRestriction(blueprint.Category == AllowedWeaponCategory, InvertCategoryRestriction))
+		{
+			return false;
+		}
+		if (RestrictByClassification && !PassesRestriction(AllowedWeaponClassifications.HasItem(blueprint.Classification), InvertClassificationRestriction))
+		{
+			return false;
+		}
+		if (RestrictByEquipmentFact && !PassesRestriction(HasAllowedFact(blueprint), InvertFactRestriction))
+		{
+			return false;
+		}
+		return true;
+	}
+
+	private bool HasAllowedFact([NotNull] BlueprintItemWeapon blueprint)
+	{
+		if (AllowedFacts == null)
+		{
+			return false;
+		}
+		foreach (AddFactToEquipmentWielder component in blueprint.GetComponents<AddFactToEquipmentWielder>())
+		{
+			if (component.Fact == null)
+			{
+				continue;
+			}
+			foreach (BlueprintUnitFactReference allowedFact in AllowedFacts)
+			{
+				if (allowedFact.Get() == component.Fact)
+				{
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	private static bool PassesRestriction(bool matches, bool invert)
+	{
+		return matches != invert;
+	}
+
+	private static void AppendRestrictionCaption(StringBuilder caption, string value, bool invert)
+	{
+		caption.Append(invert ? (", not " + value) : (", " + value));
 	}
 }

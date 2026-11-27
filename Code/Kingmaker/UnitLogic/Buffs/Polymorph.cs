@@ -28,6 +28,7 @@ using Kingmaker.Utility.UnityExtensions;
 using Kingmaker.View;
 using Kingmaker.Visual;
 using Kingmaker.Visual.Animation.Kingmaker;
+using Kingmaker.Visual.Animation.Kingmaker.Actions;
 using Kingmaker.Visual.Particles;
 using Owlcat.QA.Validation;
 using Owlcat.Runtime.Core.Utility;
@@ -65,6 +66,11 @@ public class Polymorph : UnitBuffComponentDelegate, IUnitSpawnHandler<EntitySubs
 
 		[ShowIf("ScaleNewPrefab")]
 		public AnimationCurve NewScaleCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
+
+		public bool PlayNewPrefabCastAnimation;
+
+		[ShowIf("PlayNewPrefabCastAnimation")]
+		public UnitAnimationActionCastSpell.CastAnimationStyle NewPrefabCastStyle = UnitAnimationActionCastSpell.CastAnimationStyle.BattleCry;
 
 		public bool HasScale
 		{
@@ -355,6 +361,10 @@ public class Polymorph : UnitBuffComponentDelegate, IUnitSpawnHandler<EntitySubs
 		{
 			FxHelper.SpawnFxOnGameObject(settings.NewPrefabFX, newView.gameObject);
 		}
+		if (settings.PlayNewPrefabCastAnimation)
+		{
+			MonoSingleton<CoroutineRunner>.Instance.StartCoroutine(PlayCastAnimation(newView, settings.NewPrefabCastStyle));
+		}
 		if (!settings.HasScale)
 		{
 			yield break;
@@ -396,6 +406,19 @@ public class Polymorph : UnitBuffComponentDelegate, IUnitSpawnHandler<EntitySubs
 		{
 			newView.ViewTransform.localScale = newOriginalScale;
 			newView.DoNotAdjustScale = false;
+		}
+	}
+
+	private static IEnumerator PlayCastAnimation(UnitEntityView view, UnitAnimationActionCastSpell.CastAnimationStyle style)
+	{
+		yield return null;
+		UnitEntityView unitEntityView = ObjectExtensions.Or(view, null);
+		UnitAnimationManager unitAnimationManager = (((object)unitEntityView != null) ? ObjectExtensions.Or(unitEntityView.AnimationManager, null) : null);
+		UnitAnimationActionHandle unitAnimationActionHandle = unitAnimationManager?.CreateHandle(UnitAnimationType.CastSpell);
+		if (unitAnimationActionHandle != null)
+		{
+			unitAnimationActionHandle.CastStyle = style;
+			unitAnimationManager.Execute(unitAnimationActionHandle);
 		}
 	}
 

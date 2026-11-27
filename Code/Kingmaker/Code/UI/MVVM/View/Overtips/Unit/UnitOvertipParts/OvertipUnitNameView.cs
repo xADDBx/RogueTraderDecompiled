@@ -38,15 +38,11 @@ public class OvertipUnitNameView : ViewBase<OvertipHitChanceBlockVM>
 			{
 				return true;
 			}
-			if (!base.ViewModel.UnitState.IsTBM.Value)
+			if (!base.ViewModel.UnitState.IsInCombat.Value)
 			{
 				return false;
 			}
-			if (base.ViewModel.UnitState.IsDestructibleNotCover.Value)
-			{
-				return true;
-			}
-			return base.ViewModel.UnitState.IsMouseOverUnit.Value;
+			return base.ViewModel.UnitState.IsDestructibleNotCover.Value;
 		}
 	}
 
@@ -108,7 +104,7 @@ public class OvertipUnitNameView : ViewBase<OvertipHitChanceBlockVM>
 		{
 			UpdateVisibility();
 		}));
-		AddDisposable(base.ViewModel.UnitState.IsCurrentUnitTurn.CombineLatest(base.ViewModel.UnitState.Ability, base.ViewModel.UnitState.IsActing, (bool _, AbilityData _, bool _) => true).ObserveLastValueOnLateUpdate().Subscribe(delegate
+		AddDisposable(base.ViewModel.UnitState.IsCurrentUnitTurn.CombineLatest(base.ViewModel.UnitState.Ability, base.ViewModel.UnitState.IsActing, base.ViewModel.UnitState.IsInCombat, (bool _, AbilityData _, bool _, bool _) => true).ObserveLastValueOnLateUpdate().Subscribe(delegate
 		{
 			UpdateVisibility();
 		}));

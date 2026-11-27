@@ -1,5 +1,6 @@
 using System.Collections;
 using Kingmaker.UI.Pointer;
+using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
 
 namespace Kingmaker;
@@ -29,9 +30,23 @@ public class LookAtMousePosition : MonoBehaviour
 	[Tooltip("Time for rotation. Required only in smooth mode")]
 	private float rotationSpeed = 0.1f;
 
+	private const float CameraHeadingAimDistance = 10f;
+
 	private Vector3 m_LookAtTargetPoint;
 
 	private bool IsReady => m_Camera != null;
+
+	private static bool IsAimedByCursor
+	{
+		get
+		{
+			if (!Game.Instance.IsControllerMouse)
+			{
+				return ConsoleCursor.Instance.Or(null)?.IsActive ?? false;
+			}
+			return true;
+		}
+	}
 
 	private void Awake()
 	{
@@ -68,14 +83,25 @@ public class LookAtMousePosition : MonoBehaviour
 
 	private void LookAtMouse()
 	{
-		m_RayToMouse = m_Camera.ScreenPointToRay(CursorController.CursorPosition);
-		if (Physics.Raycast(m_RayToMouse, out m_RayHit, 40f, 2359553))
+		if (IsAimedByCursor)
 		{
-			m_LookAtTargetPoint = m_RayHit.point;
+			m_RayToMouse = m_Camera.ScreenPointToRay(CursorController.CursorPosition);
+			if (Physics.Raycast(m_RayToMouse, out m_RayHit, 40f, 2359553))
+			{
+				m_LookAtTargetPoint = m_RayHit.point;
+			}
+		}
+		else
+		{
+			Vector3 vector = Vector3.ProjectOnPlane(m_Camera.transform.forward, Vector3.up);
+			if (vector.sqrMagnitude > 0f)
+			{
+				m_LookAtTargetPoint = base.transform.position + vector.normalized * 10f;
+			}
 		}
 		if (!smooth)
 		{
-			base.transform.LookAt(m_RayHit.point);
+			base.transform.LookAt(m_LookAtTargetPoint);
 			return;
 		}
 		Quaternion rotation = base.transform.rotation;

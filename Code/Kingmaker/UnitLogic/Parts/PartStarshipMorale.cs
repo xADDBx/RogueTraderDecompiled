@@ -29,7 +29,7 @@ public class PartStarshipMorale : MechanicEntityPart, IHashable
 		}
 	}
 
-	public int MaxMorale => StatsContainer.GetStat(StatType.Morale);
+	public int MaxMorale => StatsContainer.GetStatRaw(StatType.Morale);
 
 	public int MoraleLeft => MaxMorale - MoraleDamage;
 

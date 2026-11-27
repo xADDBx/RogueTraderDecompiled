@@ -5,6 +5,8 @@ using Kingmaker.Blueprints.Area;
 using Kingmaker.Code.UI.MVVM.VM.FirstLaunchSettings;
 using Kingmaker.DLC;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.PubSubSystem;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Settings;
 using Kingmaker.Sound;
 using Kingmaker.Sound.Base;
@@ -77,7 +79,7 @@ public class MusicStateHandler
 	{
 		if (FirstLaunchSettingsVM.HasShown)
 		{
-			SoundEventsManager.PostEvent(MainMusicEventStart, m_MusicPlayerObject);
+			PostMusicPlayEvent();
 			m_EventStarted = true;
 			m_ActiveBossFight.ReleaseAll();
 			m_ActiveHardUnit.ReleaseAll();
@@ -326,8 +328,25 @@ public class MusicStateHandler
 
 	public void StartMusicPlayEvent()
 	{
-		SoundEventsManager.PostEvent(MainMusicEventStart, m_MusicPlayerObject);
+		PostMusicPlayEvent();
 		m_EventStarted = true;
+	}
+
+	private void PostMusicPlayEvent()
+	{
+		SoundEventsManager.PostEvent(MainMusicEventStart, m_MusicPlayerObject, 8192u, OnMusicUserCue, null);
+	}
+
+	private static void OnMusicUserCue(object cookie, AkCallbackType type, AkCallbackInfo info)
+	{
+		if (Application.isPlaying && info is AkMusicSyncCallbackInfo akMusicSyncCallbackInfo)
+		{
+			string cueName = akMusicSyncCallbackInfo.userCueName;
+			EventBus.RaiseEvent(delegate(IMusicUserCueHandler h)
+			{
+				h.HandleMusicUserCue(cueName);
+			});
+		}
 	}
 
 	public void OverrideAreaSetting(AkStateReference overrideMusicSetting)

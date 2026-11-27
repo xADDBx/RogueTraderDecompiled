@@ -35,20 +35,23 @@ public class BlueprintSimpleArrayPatchOperation : BlueprintPatchOperation
 	{
 		PFLog.Mods.Log("Patching array " + FieldName + " of " + TargetGuid);
 		base.Apply(bp);
-		switch (OperationType)
+		if (!(fieldType == null))
 		{
-		case BlueprintPatchOperationType.InsertAfterElement:
-		case BlueprintPatchOperationType.InsertBeforeElement:
-		case BlueprintPatchOperationType.InsertAtBeginning:
-		case BlueprintPatchOperationType.InsertLast:
-			InsertElement();
-			break;
-		case BlueprintPatchOperationType.RemoveElement:
-			RemoveElement();
-			break;
-		default:
-			PFLog.Mods.Error($"Current patch operation type is unsupported {OperationType}");
-			break;
+			switch (OperationType)
+			{
+			case BlueprintPatchOperationType.InsertAfterElement:
+			case BlueprintPatchOperationType.InsertBeforeElement:
+			case BlueprintPatchOperationType.InsertAtBeginning:
+			case BlueprintPatchOperationType.InsertLast:
+				InsertElement();
+				break;
+			case BlueprintPatchOperationType.RemoveElement:
+				RemoveElement();
+				break;
+			default:
+				PFLog.Mods.Error($"Current patch operation type is unsupported {OperationType}");
+				break;
+			}
 		}
 	}
 

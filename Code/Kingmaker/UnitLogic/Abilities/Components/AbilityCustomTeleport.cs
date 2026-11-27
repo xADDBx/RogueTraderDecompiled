@@ -316,10 +316,13 @@ public class AbilityCustomTeleport : AbilityCustomLogic, IAbilityTargetRestricti
 	private static IEnumerator CreateProjectileRoutine(AbilityExecutionContext context, BlueprintProjectile blueprint, BaseUnitEntity unit, Vector3? sourcePosition, Vector3 targetPosition)
 	{
 		Projectile projectile = new ProjectileLauncher(blueprint, unit, targetPosition).Ability(context.Ability).LaunchPosition(sourcePosition).Launch();
-		float distance = projectile.Distance(unit.Position, targetPosition);
-		while (!projectile.IsEnoughTimePassedToTraverseDistance(distance))
+		if ((bool)projectile.View)
 		{
-			yield return null;
+			float distance = projectile.Distance(unit.Position, targetPosition);
+			while (!projectile.IsEnoughTimePassedToTraverseDistance(distance))
+			{
+				yield return null;
+			}
 		}
 	}
 

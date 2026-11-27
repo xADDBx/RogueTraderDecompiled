@@ -114,19 +114,19 @@ public static class StatModifiersBreakdown
 	{
 		if (bonus.Value != 0 || ShouldShowIfZero(bonus))
 		{
-			AddBonus(bonus.Value, GetBonusSourceText(bonus), bonus.Descriptor, ShouldShowIfZero(bonus));
+			AddBonus(bonus.Value, GetBonusSourceText(bonus), bonus.Descriptor, ShouldShowIfZero(bonus), bonus.Type);
 		}
 	}
 
-	private static void AddBonus(int value, [CanBeNull] IUIDataProvider bonusSource, ModifierDescriptor descriptor)
+	private static void AddBonus(int value, [CanBeNull] IUIDataProvider bonusSource, ModifierDescriptor descriptor, ModifierType type = ModifierType.ValAdd)
 	{
 		if (value != 0)
 		{
-			AddBonus(value, GetBonusSourceText(bonusSource), descriptor);
+			AddBonus(value, GetBonusSourceText(bonusSource), descriptor, addZero: false, type);
 		}
 	}
 
-	public static void AddBonus(int bonusValue, [CanBeNull] string bonusSource, ModifierDescriptor descriptor = ModifierDescriptor.None, bool addZero = false)
+	public static void AddBonus(int bonusValue, [CanBeNull] string bonusSource, ModifierDescriptor descriptor = ModifierDescriptor.None, bool addZero = false, ModifierType type = ModifierType.ValAdd)
 	{
 		if (bonusValue != 0 || addZero)
 		{
@@ -134,7 +134,8 @@ public static class StatModifiersBreakdown
 			{
 				Bonus = bonusValue,
 				Source = bonusSource,
-				Descriptor = descriptor
+				Descriptor = descriptor,
+				Type = type
 			});
 		}
 	}
@@ -159,12 +160,12 @@ public static class StatModifiersBreakdown
 				if (modifier.Stat != 0)
 				{
 					string text = LocalizedTexts.Instance.Stats.GetText(modifier.Stat);
-					AddBonus(modifier.Value, text, descriptor);
+					AddBonus(modifier.Value, text, descriptor, addZero: false, modifier.Type);
 				}
 				else
 				{
 					IUIDataProvider bonusSource = TryGetSourceFromFact(modifier.Fact) ?? modifier.Item;
-					AddBonus(modifier.Value, bonusSource, descriptor);
+					AddBonus(modifier.Value, bonusSource, descriptor, modifier.Type);
 				}
 			}
 		}

@@ -90,10 +90,7 @@ public class CastAbilityOnMultipleTargetsConsequently : AbilityCustomLogic, IAbi
 
 	private AbilityData CreateAbility(AbilityExecutionContext context)
 	{
-		return new AbilityData(Ability, context.Caster)
-		{
-			OverrideWeapon = context.Ability.Weapon
-		};
+		return AbilityData.CreateSubAbility(Ability, context.Caster, context.Ability.Weapon);
 	}
 
 	private IEnumerable<MechanicEntity> EnumerateTargets(AbilityExecutionContext context, TargetWrapper target)

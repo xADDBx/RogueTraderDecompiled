@@ -56,6 +56,8 @@ public class UnitAnimationActionTraverseNodeLink : UnitAnimationAction
 	private class Data
 	{
 		public WarhammerNodeLinkTraverser.State AnimationType;
+
+		public bool IsUpTraverse;
 	}
 
 	[Serializable]
@@ -158,9 +160,8 @@ public class UnitAnimationActionTraverseNodeLink : UnitAnimationAction
 			handle.Unit.MovementAgent.NodeLinkTraverser.OutDownVerticalClipDuration = setByTraverseHeight.DownAnimationsSet.GetAnimationClip(WarhammerNodeLinkTraverser.State.TraverseOut)?.Length ?? 0f;
 			handle.Unit.MovementAgent.NodeLinkTraverser.OutDownVerticalClipDuration = setByTraverseHeight.DownAnimationsSet.GetAnimationClip(WarhammerNodeLinkTraverser.State.TraverseOut)?.Length ?? 0f;
 			handle.Unit.MovementAgent.NodeLinkTraverser.OnlyHorizontalTraverseTime = ((!handle.Unit.MovementAgent.NodeLinkTraverser.IsHighTraverseHorizontal) ? ((!handle.Unit.MovementAgent.NodeLinkTraverser.IsJumpTraverseHorizontal) ? (m_HorizontalTraverse?.Length ?? 0f) : (m_HorizontalTraverseJump?.Length ?? 0f)) : (m_HorizontalTraverseHigh?.Length ?? 0f));
-			WarhammerNodeLinkTraverser nodeLinkTraverser = handle.Unit.MovementAgent.NodeLinkTraverser;
-			float verticalSpeed = (handle.Unit.MovementAgent.NodeLinkTraverser.VerticalSpeed = (handle.Unit.MovementAgent.NodeLinkTraverser.IsUpTraverse ? setByTraverseHeight.UpAnimationsSet.VerticalSpeed : setByTraverseHeight.DownAnimationsSet.VerticalSpeed));
-			nodeLinkTraverser.VerticalSpeed = verticalSpeed;
+			handle.Unit.MovementAgent.NodeLinkTraverser.UpVerticalSpeed = setByTraverseHeight.UpAnimationsSet.VerticalSpeed;
+			handle.Unit.MovementAgent.NodeLinkTraverser.DownVerticalSpeed = setByTraverseHeight.DownAnimationsSet.VerticalSpeed;
 			handle.HasCrossfadePriority = true;
 		}
 	}
@@ -168,7 +169,7 @@ public class UnitAnimationActionTraverseNodeLink : UnitAnimationAction
 	public override void OnUpdate(UnitAnimationActionHandle handle, float deltaTime)
 	{
 		WarhammerNodeLinkTraverser.State lastState = handle.Unit.MovementAgent.NodeLinkTraverser.LastState;
-		if (handle.ActionData is Data data && data.AnimationType == lastState)
+		if (handle.ActionData is Data data && data.AnimationType == lastState && data.IsUpTraverse == handle.Unit.MovementAgent.NodeLinkTraverser.IsUpTraverse)
 		{
 			AnimationBase activeAnimation = handle.ActiveAnimation;
 			if (activeAnimation == null || activeAnimation.State == AnimationState.Finished)
@@ -190,7 +191,8 @@ public class UnitAnimationActionTraverseNodeLink : UnitAnimationAction
 	{
 		handle.ActionData = new Data
 		{
-			AnimationType = animationType
+			AnimationType = animationType,
+			IsUpTraverse = handle.Unit.MovementAgent.NodeLinkTraverser.IsUpTraverse
 		};
 		ClipSetByHeight setByTraverseHeight = GetSetByTraverseHeight(handle);
 		if (setByTraverseHeight == null)

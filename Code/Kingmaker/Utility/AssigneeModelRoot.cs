@@ -22,6 +22,18 @@ public class AssigneeModelRoot
 	public MainTable MainTable { get; } = new MainTable();
 
 
+	[JsonProperty(PropertyName = "Area Designer")]
+	public Dictionary<string, string> AreaDesigners { get; } = new Dictionary<string, string>();
+
+
+	[JsonProperty(PropertyName = "Area Game Designer")]
+	public Dictionary<string, string> AreaGameDesigners { get; } = new Dictionary<string, string>();
+
+
+	[JsonProperty(PropertyName = "Area Narrative Designer")]
+	public Dictionary<string, string> AreaNarrativeDesigners { get; } = new Dictionary<string, string>();
+
+
 	[JsonProperty(PropertyName = "UI Designer")]
 	public Dictionary<string, string> UiDesigners { get; } = new Dictionary<string, string>();
 

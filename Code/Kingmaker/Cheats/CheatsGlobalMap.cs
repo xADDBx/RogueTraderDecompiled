@@ -11,7 +11,7 @@ namespace Kingmaker.Cheats;
 
 internal static class CheatsGlobalMap
 {
-	[Cheat(Name = "reveal_map", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "reveal_map", Description = "Explores every star system and passage on the global map (global map only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RevealGlobalMap()
 	{
 		if (Game.Instance.CurrentMode == GameModeType.GlobalMap)
@@ -37,7 +37,7 @@ internal static class CheatsGlobalMap
 		PFLog.Default.Log("Cannot reveal not on global map area");
 	}
 
-	[Cheat(Name = "move_to_system", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "move_to_system", Description = "Moves the player ship to the named star system and explores it (global map only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void MoveToSystemOnGlobalMap(string systemPointBlueprintName)
 	{
 		if (Game.Instance.CurrentMode == GameModeType.GlobalMap)
@@ -59,7 +59,7 @@ internal static class CheatsGlobalMap
 		}
 	}
 
-	[Cheat(Name = "lower_passage_difficulty", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "lower_passage_difficulty", Description = "Lowers the warp-route difficulty to the named system to the given level (global map only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void LowerPassageDifficulty(string systemPointBlueprintName, int difficulty)
 	{
 		if (Game.Instance.CurrentMode == GameModeType.GlobalMap)
@@ -76,7 +76,7 @@ internal static class CheatsGlobalMap
 		}
 	}
 
-	[Cheat(Name = "create_new_passage", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "create_new_passage", Description = "Creates a warp route from the current system to the named system (global map only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void CreateNewPassage(string systemPointBlueprintName)
 	{
 		if (Game.Instance.CurrentMode == GameModeType.GlobalMap)
@@ -100,7 +100,7 @@ internal static class CheatsGlobalMap
 		}
 	}
 
-	[Cheat(Name = "set_scan_radius", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_scan_radius", Description = "Sets the global-map scan radius (global map only).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetScanRadius(int value)
 	{
 		if (Game.Instance.CurrentMode == GameModeType.GlobalMap)
@@ -113,7 +113,7 @@ internal static class CheatsGlobalMap
 		}
 	}
 
-	[Cheat(Name = "add_navigator_resource", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "add_navigator_resource", Description = "Adds the given amount of navigator resource.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void AddNavigatorResource(int value)
 	{
 		Game.Instance.SectorMapController.ChangeNavigatorResourceCount(value);

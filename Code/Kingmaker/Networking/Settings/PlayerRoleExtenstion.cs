@@ -12,14 +12,19 @@ public static class PlayerRoleExtenstion
 
 	public static bool Can(this PlayerRole playerRole, Entity entity, NetPlayer player)
 	{
+		return playerRole.Can(entity.GetRoleEntityId(), player);
+	}
+
+	public static string GetRoleEntityId(this Entity entity)
+	{
 		if (entity is StarshipEntity)
 		{
-			return playerRole.Can(Game.Instance.Player.MainCharacter.Id, player);
+			return Game.Instance.Player.MainCharacter.Id;
 		}
-		if (entity is BaseUnitEntity { IsPet: not false } baseUnitEntity)
+		if (entity is BaseUnitEntity { IsPet: not false, Master: not null } baseUnitEntity)
 		{
-			return playerRole.Can(baseUnitEntity.Master.UniqueId, player);
+			return baseUnitEntity.Master.UniqueId;
 		}
-		return playerRole.Can(entity.UniqueId, player);
+		return entity.UniqueId;
 	}
 }

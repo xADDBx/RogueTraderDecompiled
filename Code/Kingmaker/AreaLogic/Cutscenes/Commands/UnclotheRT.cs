@@ -66,6 +66,7 @@ public class UnclotheRT : CommandBase
 			{
 				playerCharacter.View.CharacterAvatar.AddEquipmentEntity(equipmentEntityLink);
 			}
+			UnitUnclotheUtility.AddAugmentEquipmentEntities(playerCharacter, playerCharacter.View.CharacterAvatar);
 			playerCharacter.View.HandsEquipment.UpdateVisibility(isVisible: false);
 			playerCharacter.View.HandsEquipment.HiddenByCutscene = true;
 		}

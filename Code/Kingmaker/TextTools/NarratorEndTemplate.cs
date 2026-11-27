@@ -9,6 +9,10 @@ public class NarratorEndTemplate : TextTemplate
 
 	public override string Generate(bool capitalized, List<string> parameters)
 	{
-		return "</color></i>";
+		if (!NarratorStartTemplate.IsItalicOnly)
+		{
+			return "</color></i>";
+		}
+		return "</i>";
 	}
 }

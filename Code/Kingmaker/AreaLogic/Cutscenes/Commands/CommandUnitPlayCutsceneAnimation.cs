@@ -328,7 +328,7 @@ public sealed class CommandUnitPlayCutsceneAnimation : CommandBase
 		}
 		else if (commandData.Handle != null)
 		{
-			if (!commandData.Finished && commandData.Handle.ActiveAnimation != null)
+			if ((!IsContinuous || commandData.SkippedByPlayer || player.IsStoppingInProgress) && !commandData.Finished && commandData.Handle.ActiveAnimation != null)
 			{
 				commandData.Handle.ActiveAnimation.ChangeTransitionTime(0f);
 			}

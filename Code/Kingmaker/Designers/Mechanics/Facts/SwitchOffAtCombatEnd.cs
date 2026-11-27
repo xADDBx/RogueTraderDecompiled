@@ -6,6 +6,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -21,7 +22,7 @@ public class SwitchOffAtCombatEnd : EntityFactComponentDelegate, IUnitCombatHand
 
 	public void HandleUnitLeaveCombat()
 	{
-		if (base.Fact is ActivatableAbility activatableAbility)
+		if (!EventInvokerExtensions.BaseUnitEntity.IsInSuppressedUnitReplacement() && base.Fact is ActivatableAbility activatableAbility)
 		{
 			activatableAbility.IsOn = false;
 		}

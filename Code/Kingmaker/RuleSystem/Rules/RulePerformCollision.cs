@@ -54,6 +54,7 @@ public class RulePerformCollision : RulebookTargetEvent<MechanicEntity, Mechanic
 	{
 		RuleDealDamage preparedDealDamageRule = GetPreparedDealDamageRule();
 		Rulebook.Trigger(preparedDealDamageRule);
+		ResultDamage = preparedDealDamageRule.Result;
 		if (!(Pushed is UnitEntity))
 		{
 			return;
@@ -68,7 +69,6 @@ public class RulePerformCollision : RulebookTargetEvent<MechanicEntity, Mechanic
 				Pushed.Buffs.Add(control, Pushed, 1.Rounds());
 			}
 		}
-		ResultDamage = preparedDealDamageRule.Result;
 	}
 
 	private RuleDealDamage GetPreparedDealDamageRule()
@@ -76,9 +76,9 @@ public class RulePerformCollision : RulebookTargetEvent<MechanicEntity, Mechanic
 		int value = DamageRank * 2;
 		DamageData resultDamage = new CalculateDamageParams(Pusher, Pushed, null, null, new DamageData(DamageType.Impact, value)).Trigger().ResultDamage;
 		resultDamage.Modifiers.CopyFrom(DamageModifiers);
-		return new RuleDealDamage(Pusher, Pushed, resultDamage)
-		{
-			IsCollisionDamage = true
-		};
+		RuleDealDamage ruleDealDamage = new RuleDealDamage(Pusher, Pushed, resultDamage);
+		ruleDealDamage.IsCollisionDamage = true;
+		ruleDealDamage.RollDamageRule.IgnoreArmourAbsorption = true;
+		return ruleDealDamage;
 	}
 }

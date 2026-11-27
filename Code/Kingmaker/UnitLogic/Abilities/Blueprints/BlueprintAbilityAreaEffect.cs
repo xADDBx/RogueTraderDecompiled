@@ -13,6 +13,7 @@ using Kingmaker.QA;
 using Kingmaker.ResourceLinks;
 using Kingmaker.UI.SurfaceCombatHUD;
 using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Abilities.Components.AreaEffects;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
@@ -70,7 +71,16 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 	private AoEPattern m_Pattern;
 
 	[HideIf("IsAllArea")]
+	public bool StretchPatternToAbilityRange;
+
+	[HideIf("IsAllArea")]
+	public bool ClipPatternToAbilityRange;
+
+	[HideIf("IsAllArea")]
 	public bool IgnoreLosWhenSpread;
+
+	[HideIf("IsAllArea")]
+	public bool IgnorePreviewLos;
 
 	[HideIf("IsAllArea")]
 	public bool IgnoreLevelDifferenceWhenSpread;
@@ -80,6 +90,13 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 	public PrefabLink FxOnEndAreaEffect;
 
 	public bool ScrollCameraToAreaEffectWhenEnded;
+
+	public bool HighlightOnCasterHover;
+
+	[ShowIf("HighlightOnCasterHover")]
+	public Color HighlightOutlineColor = new Color(0.15f, 1f, 0.25f);
+
+	public bool MarkUnitsInsideOnCasterHover;
 
 	[SerializeField]
 	private BlueprintAbilityFXSettings.Reference m_FXSettings;
@@ -154,6 +171,10 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 	}
 
 	bool IAbilityAoEPatternProvider.IsIgnoreLos => IgnoreLosWhenSpread;
+
+	bool IAbilityAoEPatternProvider.IsIgnorePreviewLos => IgnorePreviewLos;
+
+	bool IAbilityAoEPatternProvider.ClipToAbilityRange => ClipPatternToAbilityRange;
 
 	public bool UseMeleeLos => false;
 
@@ -305,6 +326,22 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 		}
 	}
 
+	public void HandleRadiusChanged(MechanicsContext context, AreaEffectEntity areaEffect)
+	{
+		BlueprintComponent[] array = TryOverrideComponentsArray();
+		foreach (BlueprintComponent blueprintComponent in array)
+		{
+			try
+			{
+				(blueprintComponent as AreaEffectLifecycleTrigger)?.HandleRadiusChanged(context, areaEffect);
+			}
+			catch (Exception exception)
+			{
+				PFLog.Default.ExceptionWithReport(exception, null);
+			}
+		}
+	}
+
 	public void HandleEnd(MechanicsContext context, AreaEffectEntity areaEffect)
 	{
 		if (ScrollCameraToAreaEffectWhenEnded)
@@ -317,6 +354,7 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 			try
 			{
 				(blueprintComponent as AbilityAreaEffectLogic)?.HandleEnd(context, areaEffect);
+				(blueprintComponent as AreaEffectLifecycleTrigger)?.HandleDestroy(context, areaEffect);
 			}
 			catch (Exception exception)
 			{
@@ -342,6 +380,16 @@ public class BlueprintAbilityAreaEffect : BlueprintMechanicEntityFact, IAbilityA
 	OrientedPatternData IAbilityAoEPatternProvider.GetOrientedPattern(IAbilityDataProviderForPattern ability, CustomGridNodeBase casterNode, CustomGridNodeBase targetNode, bool coveredTargetsOnly)
 	{
 		CustomGridNodeBase actualCastNode;
-		return AoEPatternHelper.GetOrientedPattern(ability, ability.Caster, Pattern, this, casterNode, targetNode, castOnSameLevel: false, directional: false, coveredTargetsOnly, out actualCastNode);
+		return AoEPatternHelper.GetOrientedPattern(ability, ability.Caster, GetStretchedPattern(ability), this, casterNode, targetNode, castOnSameLevel: false, directional: false, coveredTargetsOnly, out actualCastNode);
+	}
+
+	internal AoEPattern GetStretchedPattern([NotNull] IAbilityDataProviderForPattern ability)
+	{
+		AoEPattern pattern = Pattern;
+		if (!StretchPatternToAbilityRange || pattern == null || pattern.IsCustom)
+		{
+			return pattern;
+		}
+		return AoEPattern.CopyAndOverrideRadius(pattern, ability.RangeCells);
 	}
 }

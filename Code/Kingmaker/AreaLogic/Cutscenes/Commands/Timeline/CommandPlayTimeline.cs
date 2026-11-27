@@ -58,7 +58,7 @@ public class CommandPlayTimeline : CommandBase
 		DirectorAdapter.UnitBinding[] boundUnits = directorAdapter.BoundUnits;
 		for (int i = 0; i < boundUnits.Length; i++)
 		{
-			boundUnits[i].BoundUnit.ControlledByDirector.Retain();
+			boundUnits[i].BoundUnit?.ControlledByDirector.Retain();
 		}
 		playableDirector.Play();
 		directorAdapter.Play();

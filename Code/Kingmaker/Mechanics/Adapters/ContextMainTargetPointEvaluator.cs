@@ -13,7 +13,7 @@ public class ContextMainTargetPointEvaluator : PositionEvaluator
 {
 	public override string GetCaption()
 	{
-		return "Evaluate target position of Context";
+		return "Evaluate main target position of Context";
 	}
 
 	protected override Vector3 GetValueInternal()

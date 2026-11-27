@@ -6,6 +6,7 @@ using Kingmaker.Blueprints.Facts;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.UI.Common;
 using Kingmaker.UI.Models.Log.GameLogCntxt;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
@@ -123,7 +124,7 @@ public class AbilityTargetHasNoFactUnless : BlueprintComponent, IAbilityTargetRe
 
 	public string GetAbilityTargetRestrictionUIText(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		string noFacts = string.Join(", ", CheckedFacts.Select((BlueprintUnitFact f) => f.Name));
+		string noFacts = UIUtilityTexts.JoinLocalized(CheckedFacts.Select((BlueprintUnitFact f) => f.Name));
 		return BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoFactUnless.ToString(delegate
 		{
 			GameLogContext.Text = noFacts;

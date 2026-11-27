@@ -183,7 +183,7 @@ public class BlueprintAbilityResource : BlueprintScriptableObject, IUIDataProvid
 		}
 		if (m_MaxAmount.IncreasedByStat)
 		{
-			if (baseUnitEntity.Stats.GetStat(m_MaxAmount.ResourceBonusStat) is ModifiableValueAttributeStat modifiableValueAttributeStat)
+			if (baseUnitEntity.Stats.GetStatRaw(m_MaxAmount.ResourceBonusStat) is ModifiableValueAttributeStat modifiableValueAttributeStat)
 			{
 				num += modifiableValueAttributeStat.Bonus;
 			}

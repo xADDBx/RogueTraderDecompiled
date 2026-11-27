@@ -98,17 +98,23 @@ public class EtudeBracketAllPlanetsVisited : EtudeBracketTrigger, IAreaHandler, 
 
 	private void OnAreaActive()
 	{
+		if (Game.Instance.CurrentlyLoadedArea.AreaStatGameMode != GameModeType.GlobalMap)
+		{
+			return;
+		}
 		SavableData savableData = RequestSavableData<SavableData>();
-		if (Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.GlobalMap && savableData.AllAreasToExplore.Empty())
+		if (savableData.AllAreasToExplore.Empty())
 		{
 			savableData.AllAreasToExplore = (from area in Game.Instance.State.SectorMapObjects.All.Select((SectorMapObjectEntity sectorMapObj) => sectorMapObj.StarSystemArea).Except(ExcludedAreas)
 				where area != null
 				select area).ToHashSet();
 		}
-		if (Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.GlobalMap)
-		{
-			CheckAllPlanets();
-		}
+		CheckAllPlanets();
+	}
+
+	public void RemoveExcludedAreasToExplore()
+	{
+		RequestSavableData<SavableData>().AllAreasToExplore.ExceptWith(ExcludedAreas);
 	}
 
 	private void CheckAllPlanets()
@@ -126,10 +132,12 @@ public class EtudeBracketAllPlanetsVisited : EtudeBracketTrigger, IAreaHandler, 
 				continue;
 			}
 			IEnumerable<BlueprintPlanet> enumerable = area.Planets.Dereference();
-			IEnumerable<BlueprintPlanet> source = Game.Instance.Player.StarSystemsState.ScannedPlanets.Where((PlanetExplorationInfo info) => info.StarSystemMap == area)?.Select((PlanetExplorationInfo info) => info.Planet);
+			HashSet<BlueprintPlanet> hashSet = (from info in Game.Instance.Player.StarSystemsState.ScannedPlanets
+				where info.StarSystemMap == area
+				select info.Planet).ToHashSet();
 			foreach (BlueprintPlanet item in enumerable)
 			{
-				if (!source.Contains(item))
+				if (!hashSet.Contains(item))
 				{
 					flag = false;
 				}

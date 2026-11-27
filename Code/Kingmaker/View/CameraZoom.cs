@@ -1,9 +1,14 @@
 using System.Collections;
+using System.Collections.Generic;
 using Cinemachine;
 using Kingmaker.Controllers.Clicks;
 using Kingmaker.GameModes;
+using Kingmaker.UI.Pointer;
+using Kingmaker.Utility;
 using Kingmaker.Utility.UnityExtensions;
+using Rewired.Integration.UnityUI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Kingmaker.View;
 
@@ -90,9 +95,43 @@ public class CameraZoom : MonoBehaviour
 		}
 	}
 
+	private static bool IsScrollBusy
+	{
+		get
+		{
+			if (ApplicationHelper.IsRunningOnSwitch2)
+			{
+				return RewiredStandaloneInputModule.IsScrollBusy;
+			}
+			return IsPointerOverScrollHandler();
+		}
+	}
+
 	public bool IsOutOfScreen => false;
 
 	public float FovDefaultNormalized => Mathf.InverseLerp(FovMax, FovMin, FovDefault);
+
+	private static bool IsPointerOverScrollHandler()
+	{
+		if (EventSystem.current == null)
+		{
+			return false;
+		}
+		PointerEventData eventData = new PointerEventData(EventSystem.current)
+		{
+			position = CursorController.CursorPosition
+		};
+		List<RaycastResult> list = new List<RaycastResult>();
+		EventSystem.current.RaycastAll(eventData, list);
+		foreach (RaycastResult item in list)
+		{
+			if (ExecuteEvents.GetEventHandler<IScrollHandler>(item.gameObject) != null)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 
 	public void TickZoom()
 	{
@@ -105,7 +144,7 @@ public class CameraZoom : MonoBehaviour
 			GameObject gameObject = GameObject.Find("VcMain");
 			m_VirtualCamera = gameObject.GetComponent<CinemachineVirtualCamera>();
 		}
-		if (Game.Instance.IsControllerMouse && !IsOutOfScreen && !PointerController.InGui)
+		if (Game.Instance.IsControllerMouse && !IsScrollBusy && !IsOutOfScreen && !PointerController.InGui)
 		{
 			m_PlayerScrollPosition += Input.GetAxis("Mouse ScrollWheel");
 		}

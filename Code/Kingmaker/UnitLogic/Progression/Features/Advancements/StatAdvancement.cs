@@ -15,12 +15,12 @@ public class StatAdvancement : UnitFactComponentDelegate, IHashable
 
 	protected override void OnActivateOrPostLoad()
 	{
-		base.Owner.Stats.GetStat(Settings.Stat).AddModifier(Settings.ValuePerRank * base.Fact.GetRank(), base.Runtime, Settings.ModifierDescriptor);
+		base.Owner.Stats.GetStatRaw(Settings.Stat).AddModifier(Settings.ValuePerRank * base.Fact.GetRank(), base.Runtime, Settings.ModifierDescriptor);
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Settings.Stat).RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Settings.Stat).RemoveModifiersFrom(base.Runtime);
 	}
 
 	public override Hash128 GetHash128()

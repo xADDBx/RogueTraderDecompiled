@@ -72,9 +72,9 @@ public class CharInfoBaseAbilityScoresBlockVM : CharInfoComponentWithLevelUpVM
 		ClearStats();
 		foreach (StatType statsType in StatsTypes)
 		{
-			ModifiableValue stat = stats.GetStat(statsType);
-			ModifiableValue previewStat = previewStats?.GetStat(statsType);
-			CharInfoStatVM charInfoStatVM = new CharInfoStatVM(stat, previewStat);
+			ModifiableValue statRaw = stats.GetStatRaw(statsType);
+			ModifiableValue previewStat = previewStats?.GetStatRaw(statsType);
+			CharInfoStatVM charInfoStatVM = new CharInfoStatVM(statRaw, previewStat);
 			AddDisposable(charInfoStatVM);
 			Stats.Add(charInfoStatVM);
 		}

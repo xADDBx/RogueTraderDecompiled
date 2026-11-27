@@ -30,15 +30,17 @@ public class AutoPauseController : IController, IAwarenessHandler, ISubscriber<I
 		if (!TurnController.IsInTurnBasedCombat())
 		{
 			Pause((entity is TrapObjectData && (bool)SettingsRoot.Game.Autopause.PauseOnTrapDetected) || (bool)SettingsRoot.Game.Autopause.PauseOnHiddenObjectDetected, character);
-			return;
 		}
-		if (TurnController.IsInTurnBasedCombat() && character.IsInCombat)
+		else if (!character.IsDoingJumping)
 		{
-			character.Commands.InterruptAllInterruptible();
-		}
-		if (character.Commands.Empty)
-		{
-			character.View.StopMoving();
+			if (TurnController.IsInTurnBasedCombat() && character.IsInCombat)
+			{
+				character.Commands.InterruptAllInterruptible();
+			}
+			if (character.Commands.Empty)
+			{
+				character.View.StopMoving();
+			}
 		}
 	}
 

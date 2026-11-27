@@ -1,5 +1,6 @@
 using Kingmaker.Code.UI.MVVM.View.InfoWindow.Console;
 using Kingmaker.Code.UI.MVVM.View.Tooltip.Bricks;
+using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
 using Owlcat.Runtime.UI.ConsoleTools;
 using Owlcat.Runtime.UI.ConsoleTools.NavigationTool;
 using Owlcat.Runtime.UI.Controls.Button;
@@ -33,6 +34,10 @@ public class TooltipBrickIconPatternConsoleView : TooltipBrickIconPatternView, I
 	{
 		m_NavigationBehaviour.Clear();
 		m_NavigationBehaviour.AddEntities<SimpleConsoleNavigationEntity>(new SimpleConsoleNavigationEntity(m_FrameButton, base.ViewModel.Tooltip));
+		if (base.ViewModel.PsykerSchoolFeature != null)
+		{
+			m_NavigationBehaviour.AddEntities<SimpleConsoleNavigationEntity>(new SimpleConsoleNavigationEntity(m_PsykerBlockSelectableTooltipTarget, new TooltipTemplateFeature(base.ViewModel.PsykerSchoolFeature)));
+		}
 	}
 
 	public IConsoleEntity GetConsoleEntity()

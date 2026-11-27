@@ -3,6 +3,7 @@ using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Abilitie
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Alignment.AlignmentHistory;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Alignment.AlignmentWheel;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.FactionsReputation;
+using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Insanity;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.LevelClassScores;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.NameAndPortrait;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.PagesMenu;
@@ -61,6 +62,9 @@ public class CharacterInfoPCView : ViewBase<CharacterInfoVM>
 	[SerializeField]
 	private CharInfoSummaryPCView m_SummaryView;
 
+	[SerializeField]
+	private CharInfoInsanityView m_InsanityView;
+
 	protected readonly Dictionary<CharInfoComponentType, ICharInfoComponentView> ComponentViews = new Dictionary<CharInfoComponentType, ICharInfoComponentView>();
 
 	public virtual void Initialize()
@@ -87,6 +91,11 @@ public class CharacterInfoPCView : ViewBase<CharacterInfoVM>
 		ComponentViews[CharInfoComponentType.Progression] = m_ProgressionView;
 		m_SummaryView.Initialize();
 		ComponentViews[CharInfoComponentType.Summary] = m_SummaryView;
+		if ((bool)m_InsanityView)
+		{
+			m_InsanityView.Initialize();
+			ComponentViews[CharInfoComponentType.Insanity] = m_InsanityView;
+		}
 		base.gameObject.SetActive(value: false);
 	}
 

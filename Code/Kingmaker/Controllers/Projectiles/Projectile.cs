@@ -39,6 +39,8 @@ public class Projectile : IInterpolatable
 
 	private Vector3 m_TargetPosition;
 
+	private float? m_ObstacleStopDistance;
+
 	private float m_Progress;
 
 	private UnitViewHandSlotData m_ShieldToHit;
@@ -207,6 +209,11 @@ public class Projectile : IInterpolatable
 		}
 	}
 
+	[CanBeNull]
+	public MechanicEntity AimEntity { get; set; }
+
+	public Vector3 ImpactPoint => Target.Point + m_MisdirectionOffset;
+
 	public Projectile([NotNull] BlueprintProjectile blueprint, [NotNull] TargetWrapper launcher, [NotNull] TargetWrapper target)
 	{
 		Blueprint = blueprint;
@@ -244,7 +251,7 @@ public class Projectile : IInterpolatable
 		}
 	}
 
-	public Vector3 GetTargetPoint()
+	public Vector3 GetViewTargetPoint()
 	{
 		if (Target.Entity is StarshipEntity starshipTarget)
 		{
@@ -302,6 +309,7 @@ public class Projectile : IInterpolatable
 		{
 			LaunchHeight = hitInfo.distance - 5f;
 		}
+		m_TargetLocator = null;
 		m_HullHitPos = null;
 		VoidShieldHitPos = null;
 		m_CachedVoidShieldHitPos = false;
@@ -316,10 +324,10 @@ public class Projectile : IInterpolatable
 			m_Duration = Blueprint.MinTime;
 		}
 		m_MaxDuration = ((0f < MaxRangeMeters) ? new float?(MaxRangeMeters / Speed) : null);
-		if (Target.Entity is UnitEntity unitEntity)
+		if ((AimEntity ?? Target.Entity) is UnitEntity unitEntity)
 		{
 			BlueprintFxLocatorGroup group = Ability?.FXSettings?.VisualFXSettings?.ProjectileTarget ?? FxRoot.Instance.LocatorGroupTorso;
-			m_TargetLocator = ObjectExtensions.Or(unitEntity.View.ParticlesSnapMap, null)?.GetLocators(group).Random(PFStatefulRandom.Controllers.Projectiles)?.Transform;
+			m_TargetLocator = ObjectExtensions.Or(unitEntity.View.ParticlesSnapMap, null)?.GetLocatorRandom(group, PFStatefulRandom.Visuals.Fx)?.Transform;
 			if (m_TargetLocator != null)
 			{
 				m_TargetPosition = m_TargetLocator.position + m_MisdirectionOffset;
@@ -329,8 +337,19 @@ public class Projectile : IInterpolatable
 		{
 			m_TargetPosition = Target.Point + m_MisdirectionOffset;
 		}
+		m_ObstacleStopDistance = null;
+		if (Blueprint.FollowTerrain)
+		{
+			Vector3 from = Launcher.Point + LosCalculations.EyeShift;
+			Vector3 impactPoint = ImpactPoint;
+			if (LineOfSightGeometry.Instance.HasObstacle(from, impactPoint))
+			{
+				Vector3 b = LineOfSightGeometry.Instance.LineCast(from, impactPoint);
+				m_ObstacleStopDistance = this.Distance(Launcher.Point, b);
+			}
+		}
 		Vector3 launchPosition = LaunchPosition;
-		Vector3 direction = GetTargetPoint() - launchPosition;
+		Vector3 direction = GetViewTargetPoint() - launchPosition;
 		float maxDistance = direction.magnitude + 0.1f;
 		m_Hits = Physics.RaycastAll(launchPosition, direction, maxDistance, 134742273);
 	}
@@ -352,31 +371,35 @@ public class Projectile : IInterpolatable
 			return;
 		}
 		Vector3 corePosition = CorePosition;
-		Vector3 targetPoint = GetTargetPoint();
+		Vector3 viewTargetPoint = GetViewTargetPoint();
 		float num = deltaTime * Speed;
 		if (Blueprint.FollowTerrain)
 		{
-			targetPoint.y = corePosition.y;
+			viewTargetPoint.y = corePosition.y;
 		}
 		m_PrevCorePosition = CorePosition;
-		CorePosition = Vector3.MoveTowards(corePosition, targetPoint, num);
+		CorePosition = Vector3.MoveTowards(corePosition, viewTargetPoint, num);
 		if (Blueprint.FollowTerrain)
 		{
 			CustomGridNodeBase targetNode;
 			Vector3 corePosition2 = UnitMovementAgentBase.Move(corePosition, CorePosition - corePosition, 0.3f, out targetNode);
 			corePosition2.y += LaunchHeight;
 			CorePosition = corePosition2;
-			Vector3 from = corePosition + LosCalculations.EyeShift;
-			if (LineOfSightGeometry.Instance.HasObstacle(from, CorePosition))
-			{
-				IsHit = true;
-				IsHitWall = true;
-			}
 		}
 		m_PrevPassedTime = PassedTime;
 		m_PrevPassedDistance = PassedDistance;
 		PassedTime += deltaTime;
 		PassedDistance += num;
+		float? obstacleStopDistance = m_ObstacleStopDistance;
+		if (obstacleStopDistance.HasValue)
+		{
+			float valueOrDefault = obstacleStopDistance.GetValueOrDefault();
+			if (PassedDistance >= valueOrDefault)
+			{
+				IsHit = true;
+				IsHitWall = true;
+			}
+		}
 		if (m_Duration <= PassedTime || m_MaxDuration <= PassedTime)
 		{
 			if (MaxRangeMeters > 0f)
@@ -427,9 +450,9 @@ public class Projectile : IInterpolatable
 		float passedDistance = Mathf.LerpUnclamped(m_PrevPassedDistance, PassedDistance, interpolationProgress);
 		float time = Mathf.LerpUnclamped(m_PrevPassedTime, PassedTime, interpolationProgress);
 		float progress = Mathf.LerpUnclamped(m_PrevProgress, m_Progress, interpolationProgress);
-		Vector3 targetPoint = GetTargetPoint();
-		float fullDistance = this.Distance(targetPoint, LaunchPosition);
-		Vector3 vector2 = ((Blueprint.Trajectory != null) ? TrajectoryCalculator.CalculateShift(Blueprint.Trajectory, targetPoint - LaunchPosition, fullDistance, passedDistance, progress, time, InvertUpDirectionForTrajectories) : Vector3.zero);
+		Vector3 viewTargetPoint = GetViewTargetPoint();
+		float fullDistance = this.Distance(viewTargetPoint, LaunchPosition);
+		Vector3 vector2 = ((Blueprint.Trajectory != null) ? TrajectoryCalculator.CalculateShift(Blueprint.Trajectory, viewTargetPoint - LaunchPosition, fullDistance, passedDistance, progress, time, InvertUpDirectionForTrajectories) : Vector3.zero);
 		Vector3 vector3 = vector + vector2;
 		if (!IsHit)
 		{

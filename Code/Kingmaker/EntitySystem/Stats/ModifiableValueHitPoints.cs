@@ -1,5 +1,7 @@
 using System;
+using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes.Experience;
+using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.Designers.Mechanics.Starships;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats.Base;
@@ -26,7 +28,7 @@ public class ModifiableValueHitPoints : ModifiableValueDependent, IHashable
 				return 0;
 			}
 			int num = base.Container.Owner.GetOptional<PartUnitProgression>()?.CharacterLevel ?? 0;
-			bool num2 = base.Owner.GetOptional<PartFaction>()?.IsPlayer ?? false;
+			bool num2 = IsPlayer();
 			int num3 = ((num >= 35) ? (50 + 2 * (num - 35)) : (15 + num));
 			int num4 = base.BaseStat.ModifiedValue / 10;
 			UnitEntity obj = base.Owner as UnitEntity;
@@ -54,18 +56,40 @@ public class ModifiableValueHitPoints : ModifiableValueDependent, IHashable
 			m_DifficultyModifier = AddInternalModifier(value, ModifierDescriptor.Difficulty);
 			return;
 		}
+		if (!IsPlayer())
+		{
+			m_BaseStatBonus?.Remove();
+			m_BaseStatBonus = null;
+			return;
+		}
+		int num2 = base.Container.Owner.GetOptional<PartUnitProgression>()?.CharacterLevel ?? 0;
+		int num3 = ((num2 >= 35) ? (50 + 2 * (num2 - 35)) : (15 + num2));
+		Modifier baseStatBonus = m_BaseStatBonus;
+		if (baseStatBonus == null || baseStatBonus.ModValue != num3)
+		{
+			m_BaseStatBonus?.Remove();
+			m_BaseStatBonus = AddInternalModifier(num3, StatType.HitPoints, ModifierDescriptor.BaseValue);
+		}
+	}
+
+	private bool IsPlayer()
+	{
 		PartFaction optional = base.Owner.GetOptional<PartFaction>();
 		if ((object)optional != null && optional.IsPlayer)
 		{
-			int num2 = base.Container.Owner.GetOptional<PartUnitProgression>()?.CharacterLevel ?? 0;
-			int num3 = ((num2 >= 35) ? (50 + 2 * (num2 - 35)) : (15 + num2));
-			Modifier baseStatBonus = m_BaseStatBonus;
-			if (baseStatBonus == null || baseStatBonus.ModValue != num3)
-			{
-				m_BaseStatBonus?.Remove();
-				m_BaseStatBonus = AddInternalModifier(num3, StatType.HitPoints, ModifierDescriptor.BaseValue);
-			}
+			return true;
 		}
+		BaseUnitEntity baseUnitEntity = base.Owner as BaseUnitEntity;
+		BaseUnitEntity baseUnitEntity2 = baseUnitEntity?.Master ?? baseUnitEntity;
+		if (baseUnitEntity2 != null)
+		{
+			if (!baseUnitEntity2.IsMainCharacter && baseUnitEntity2.GetOptional<UnitPartCompanion>() == null)
+			{
+				return baseUnitEntity2.OriginalBlueprint.GetComponent<FakePlayerCompanion>() != null;
+			}
+			return true;
+		}
+		return false;
 	}
 
 	public override Hash128 GetHash128()

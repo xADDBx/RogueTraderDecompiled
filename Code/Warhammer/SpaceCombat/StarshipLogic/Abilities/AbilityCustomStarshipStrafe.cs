@@ -119,6 +119,10 @@ public class AbilityCustomStarshipStrafe : AbilityCustomLogic, ICustomShipPathPr
 			for (int i = 0; i < length; i++)
 			{
 				customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(lineDir);
+				if (customGridNodeBase == null)
+				{
+					break;
+				}
 				CustomPathNode value = new CustomPathNode
 				{
 					Node = customGridNodeBase,

@@ -258,6 +258,10 @@ public class AbilityCustomStarshipRam : AbilityCustomLogic, ICustomShipPathProvi
 					break;
 				}
 				customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(num2);
+				if (customGridNodeBase == null)
+				{
+					break;
+				}
 				BaseUnitEntity unit;
 				bool flag = customGridNodeBase.TryGetUnit(out unit) && unit != starship && !((unit as StarshipEntity)?.IsSoftUnit ?? false);
 				CustomPathNode customPathNode = new CustomPathNode

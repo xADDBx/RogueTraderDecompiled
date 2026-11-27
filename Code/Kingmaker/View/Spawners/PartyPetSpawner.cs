@@ -37,15 +37,12 @@ public class PartyPetSpawner : UnitSpawnerBase, IAddInspectorGUI, IEtudesUpdateH
 
 		protected override void OnDispose()
 		{
-			UnitPartPetOwner unitPartPetOwner = base.SpawnedUnit.Get<BaseUnitEntity>().Master?.GetOptional<UnitPartPetOwner>();
-			if (unitPartPetOwner != null)
+			UnitPartPetOwner unitPartPetOwner = base.SpawnedUnit.Get<BaseUnitEntity>()?.Master?.GetOptional<UnitPartPetOwner>();
+			if (unitPartPetOwner != null && IsControl)
 			{
-				if (IsControl)
-				{
-					unitPartPetOwner.StartFollowing();
-				}
-				base.OnDispose();
+				unitPartPetOwner.StartFollowing();
 			}
+			base.OnDispose();
 		}
 	}
 

@@ -13,6 +13,7 @@ using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using Newtonsoft.Json;
 using StateHasher.Core;
+using StateHasher.Core.Hashers;
 using UnityEngine;
 
 namespace Kingmaker.Controllers.TurnBased;
@@ -20,6 +21,9 @@ namespace Kingmaker.Controllers.TurnBased;
 public class TurnOrderQueue : IHashable
 {
 	private EntityRef<MechanicEntity> m_CurrentUnit;
+
+	[JsonProperty]
+	public readonly TurnOrderPosition CurrentPosition = new TurnOrderPosition();
 
 	[JsonProperty]
 	public CombatTurnType CurrentTurnType { get; private set; }
@@ -36,10 +40,12 @@ public class TurnOrderQueue : IHashable
 
 	public IEnumerable<MechanicEntity> UnitsOrderWithStandardTurn => UnitsOrder.Where((MechanicEntity u) => !u.HasMechanicFeature(MechanicsFeatureType.HasNoStandardTurn));
 
-	public IEnumerable<MechanicEntity> CurrentRoundUnitsOrder => InterruptingTurnOrder.Concat(from i in UnitsOrder
+	public IEnumerable<MechanicEntity> CurrentRoundUnitsOrder => InterruptingTurnOrder.Concat(RemainingRoundUnitsOrder);
+
+	private IEnumerable<MechanicEntity> RemainingRoundUnitsOrder => from i in UnitsOrder
 		where !i.Initiative.ActedThisRound
 		orderby i.Initiative.WasPreparedForRound descending
-		select i);
+		select i;
 
 	public IEnumerable<MechanicEntity> NextRoundUnitsOrder => UnitsOrder.Where((MechanicEntity i) => i.Initiative.ActedThisRound);
 
@@ -65,6 +71,10 @@ public class TurnOrderQueue : IHashable
 		private set
 		{
 			m_CurrentUnit = value;
+			if (value == null)
+			{
+				CurrentPosition.Reset();
+			}
 		}
 	}
 
@@ -163,24 +173,57 @@ public class TurnOrderQueue : IHashable
 
 	public void ProcessToNextUnit()
 	{
-		MechanicEntity mechanicEntity = CurrentRoundUnitsOrder.FirstOrDefault();
+		MechanicEntity mechanicEntity = InterruptingTurnOrder.FirstOrDefault();
+		int num;
+		object obj;
 		if (mechanicEntity != null)
 		{
-			if ((mechanicEntity as InitiativePlaceholderEntity)?.Delegate != null)
+			num = ((!CurrentPosition.Priority.HasValue) ? 1 : 0);
+			if (num == 0)
 			{
-				CurrentUnit = ((InitiativePlaceholderEntity)mechanicEntity).Delegate;
-				mechanicEntity.Initiative.LastTurn = Game.Instance.TurnController.GameRound;
-				mechanicEntity.Initiative.WasPreparedForRound = Game.Instance.TurnController.CombatRound;
+				obj = null;
+				goto IL_0038;
+			}
+		}
+		else
+		{
+			num = 1;
+		}
+		obj = RemainingRoundUnitsOrder.FirstOrDefault();
+		goto IL_0038;
+		IL_0038:
+		MechanicEntity mechanicEntity2 = (MechanicEntity)obj;
+		if (num != 0)
+		{
+			CurrentPosition.SetNewPositionOwner(mechanicEntity2);
+		}
+		if (mechanicEntity == null)
+		{
+			mechanicEntity = mechanicEntity2;
+		}
+		MechanicEntity mechanicEntity3 = mechanicEntity;
+		if (mechanicEntity3 != null)
+		{
+			if ((mechanicEntity3 as InitiativePlaceholderEntity)?.Delegate != null)
+			{
+				CurrentUnit = ((InitiativePlaceholderEntity)mechanicEntity3).Delegate;
+				mechanicEntity3.Initiative.LastTurn = Game.Instance.TurnController.GameRound;
+				mechanicEntity3.Initiative.WasPreparedForRound = Game.Instance.TurnController.CombatRound;
 			}
 			else
 			{
-				CurrentUnit = mechanicEntity;
+				CurrentUnit = mechanicEntity3;
 			}
 		}
 		else
 		{
 			CurrentUnit = null;
 		}
+	}
+
+	public void HandleUnitLeavingCombat()
+	{
+		CurrentPosition.UpdateLastActualPriority();
 	}
 
 	public void InterruptCurrentUnit(MechanicEntity interruptingUnit)
@@ -262,6 +305,8 @@ public class TurnOrderQueue : IHashable
 			TimeSpan val2 = RoamingUnitsTurnEndTime.Value;
 			result.Append(ref val2);
 		}
+		Hash128 val3 = ClassHasher<TurnOrderPosition>.GetHash128(CurrentPosition);
+		result.Append(ref val3);
 		return result;
 	}
 }

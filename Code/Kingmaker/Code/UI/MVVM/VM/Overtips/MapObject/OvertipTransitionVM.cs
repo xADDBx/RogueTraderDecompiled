@@ -145,7 +145,7 @@ public class OvertipTransitionVM : BaseOvertipMapObjectVM
 
 	private static void RunSpaceUnitTransitionCommand(BaseUnitEntity unit, Vector3 position)
 	{
-		PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, 2f, 1, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, 2f, 1, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{

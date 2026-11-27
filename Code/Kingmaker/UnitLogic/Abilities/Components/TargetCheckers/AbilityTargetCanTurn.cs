@@ -24,7 +24,10 @@ public class AbilityTargetCanTurn : BlueprintComponent, IAbilityTargetRestrictio
 
 	public bool IsTargetRestrictionPassed(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		StarshipEntity starshipEntity = target.Entity as StarshipEntity;
+		if (!(target.Entity is StarshipEntity starshipEntity))
+		{
+			return false;
+		}
 		int resultOrientation = GetResultOrientation(ability, starshipEntity, out var _);
 		resultOrientation = GetAlignedOrientation(resultOrientation);
 		return CheckPositionAfterRotation(starshipEntity, resultOrientation);
@@ -44,7 +47,7 @@ public class AbilityTargetCanTurn : BlueprintComponent, IAbilityTargetRestrictio
 	{
 		AbilityExecutionContext mechanicContext = ability.CreateExecutionContext(target);
 		PropertyContext context = new PropertyContext(ability.Caster, null, null, mechanicContext);
-		angle = (((int)target.Stats.GetStat(StatType.Inertia) > MaximalTargetInertiaToApplyLowInertiaAngle) ? Angle.GetValue(context) : LowInertiaAngle.GetValue(context));
+		angle = (((int)target.Stats.GetStatRaw(StatType.Inertia) > MaximalTargetInertiaToApplyLowInertiaAngle) ? Angle.GetValue(context) : LowInertiaAngle.GetValue(context));
 		return (int)target.Orientation + angle;
 	}
 

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.Designers.Mechanics.Facts.Restrictions;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
@@ -10,7 +12,9 @@ using Kingmaker.EntitySystem.Properties;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
+using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.Interfaces;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Mechanics.Facts;
 using Kingmaker.UnitLogic.Progression.Features;
@@ -26,7 +30,7 @@ namespace Kingmaker.Designers.Mechanics.Facts;
 [AllowedOn(typeof(BlueprintBuff))]
 [AllowMultipleComponents]
 [TypeId("735b0f7df0d179c4485cd3c8e30ca6db")]
-public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHandler<RuleRollChance>, IRulebookHandler<RuleRollChance>, ISubscriber, IGlobalRulebookSubscriber, IGlobalRulebookHandler<RulePerformAttackRoll>, IRulebookHandler<RulePerformAttackRoll>, IHashable
+public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHandler<RuleRollChance>, IRulebookHandler<RuleRollChance>, ISubscriber, IGlobalRulebookSubscriber, IGlobalRulebookHandler<RulePerformAttackRoll>, IRulebookHandler<RulePerformAttackRoll>, IGlobalRulebookHandler<RulePerformSavingThrow>, IRulebookHandler<RulePerformSavingThrow>, IHashable
 {
 	private class ComponentData : IEntityFactComponentTransientData
 	{
@@ -35,7 +39,12 @@ public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHa
 		public bool ShouldRemoveSelfAfterReroll;
 	}
 
+	private const int DefaultRerollCount = 1;
+
+	public RestrictionCalculator Restrictions = new RestrictionCalculator();
+
 	[SerializeField]
+	[KDB("Шанс, против которого сравнивается результат реролла. На тип ролла Save не влияет — спасброск перебрасывается против своего же DC; для Save также игнорируются CanBeGreaterThanBaseChance, ModifyBaseChance и ShouldStopAfterSuccessfulReroll")]
 	private PropertyCalculator m_Chance = new PropertyCalculator();
 
 	[SerializeField]
@@ -146,7 +155,7 @@ public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHa
 		{
 			RequestTransientData<ComponentData>().ShouldDoActionsOnReroll = true;
 		}
-		int num = m_Chance.GetValue(new PropertyContext(evt.ConcreteInitiator, base.Fact, evt.ConcreteInitiator, null, evt));
+		int num = m_Chance.GetValue(MakeContext(evt));
 		if (ModifyBaseChance)
 		{
 			num = evt.Chance + num;
@@ -159,16 +168,16 @@ public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHa
 		{
 			return;
 		}
-		int num2 = ((!m_AllowRerollMultipleTimes) ? 1 : m_RerollCount.GetValue(new PropertyContext(evt.ConcreteInitiator, base.Fact, evt.ConcreteInitiator, null, evt)));
-		if (num2 > 0)
+		int rerollCount = GetRerollCount(evt);
+		if (rerollCount > 0)
 		{
 			if ((m_RerollSuccess & evt.RollTypeValue) != 0)
 			{
-				evt.AddRerollSuccess(num, num2, base.Fact);
+				evt.AddRerollSuccess(num, rerollCount, base.Fact);
 			}
 			if ((m_RerollFail & evt.RollTypeValue) != 0)
 			{
-				evt.AddRerollFail(num, num2, base.Fact);
+				evt.AddRerollFail(num, rerollCount, base.Fact);
 			}
 			if (RemoveSelfAfterReroll)
 			{
@@ -225,7 +234,61 @@ public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHa
 		{
 			return false;
 		}
+		if (!Restrictions.IsPassed(base.Fact, evt, evt.Reason.Ability))
+		{
+			return false;
+		}
 		return true;
+	}
+
+	public void OnEventAboutToTrigger(RulePerformSavingThrow evt)
+	{
+		if (IsEventCorrect(evt))
+		{
+			int rerollCount = GetRerollCount(evt);
+			if ((m_RerollSuccess & RollType.Save) != 0)
+			{
+				evt.AddRerollOnSuccess(rerollCount, base.Fact);
+			}
+			if ((m_RerollFail & RollType.Save) != 0)
+			{
+				evt.AddRerollOnFail(rerollCount, base.Fact);
+			}
+		}
+	}
+
+	public void OnEventDidTrigger(RulePerformSavingThrow evt)
+	{
+		List<RerollData> rerolls = evt.D100.Rerolls;
+		if (rerolls != null && rerolls.Any((RerollData x) => x.Source == base.Fact))
+		{
+			ActionList actionsOnReroll = ActionsOnReroll;
+			if (actionsOnReroll != null && actionsOnReroll.HasActions)
+			{
+				base.Fact.RunActionInContext(ActionsOnReroll, base.Owner.ToITargetWrapper());
+			}
+			if (RemoveSelfAfterReroll)
+			{
+				base.Fact.Detach();
+			}
+		}
+	}
+
+	private bool IsEventCorrect(RulePerformSavingThrow evt)
+	{
+		if (((m_RerollSuccess | m_RerollFail) & RollType.Save) == 0)
+		{
+			return false;
+		}
+		if (evt.Initiator != base.Owner)
+		{
+			return false;
+		}
+		if (m_RerollOnlyAgainstSourceOwner && base.Fact.Sources.All((EntityFactSource x) => x.Fact?.Owner != evt.GetRuleTarget() as MechanicEntity))
+		{
+			return false;
+		}
+		return Restrictions.IsPassed(base.Fact, evt, evt.Reason.Ability);
 	}
 
 	public void OnEventAboutToTrigger(RulePerformAttackRoll evt)
@@ -235,6 +298,20 @@ public class RerollD100 : MechanicEntityFactComponentDelegate, IGlobalRulebookHa
 	public void OnEventDidTrigger(RulePerformAttackRoll evt)
 	{
 		RequestTransientData<ComponentData>().ShouldDoActionsOnReroll = true;
+	}
+
+	private int GetRerollCount(RulebookEvent evt)
+	{
+		if (!m_AllowRerollMultipleTimes)
+		{
+			return 1;
+		}
+		return m_RerollCount.GetValue(MakeContext(evt));
+	}
+
+	private PropertyContext MakeContext(RulebookEvent evt)
+	{
+		return new PropertyContext(evt.ConcreteInitiator, base.Fact, evt.ConcreteInitiator, null, evt);
 	}
 
 	public override Hash128 GetHash128()

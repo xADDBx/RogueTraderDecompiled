@@ -155,8 +155,19 @@ public class MainMenuSideBarVM : VMBase, ISavesUpdatedHandler, ISubscriber, ILoc
 
 	public void GetIntroductoryText(Action<string> callback)
 	{
-		string localFileName = "IntroductoryText.json";
-		MainThreadDispatcher.StartCoroutine(DownloadText("https://owlcat.games/raw/hmpEuY", callback, localFileName));
+		string url;
+		string localFileName;
+		if (StoreManager.Store == StoreType.Steam)
+		{
+			url = "https://owlcat.games/raw/R2zKT1";
+			localFileName = "SteamIntroductoryText.json";
+		}
+		else
+		{
+			url = "https://owlcat.games/raw/hmpEuY";
+			localFileName = "IntroductoryText.json";
+		}
+		MainThreadDispatcher.StartCoroutine(DownloadText(url, callback, localFileName));
 	}
 
 	private static IEnumerator DownloadText(string url, Action<string> callback, string localFileName)

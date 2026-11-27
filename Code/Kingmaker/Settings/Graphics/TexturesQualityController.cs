@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using Core.Cheats;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints.Root;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.Utility;
 using Kingmaker.Utility.BuildModeUtils;
 using Owlcat.Runtime.Core.Logging;
 using Owlcat.Runtime.Core.Utility;
+using Owlcat.Runtime.Core.Utility.Locator;
 using UnityEngine;
 
 namespace Kingmaker.Settings.Graphics;
@@ -36,21 +38,6 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 		public float MipLimitDecreaseTimeout = 1f;
 	}
 
-	private readonly struct MemoryUsageStatus
-	{
-		public readonly int TotalMemoryMb;
-
-		public readonly int MemoryUsedMb;
-
-		public int MemoryLeftMb => TotalMemoryMb - MemoryUsedMb;
-
-		public MemoryUsageStatus(long totalMemory, long memoryUsed)
-		{
-			TotalMemoryMb = (int)(totalMemory / 1048576);
-			MemoryUsedMb = (int)(memoryUsed / 1048576);
-		}
-	}
-
 	public class TexturesMipmapLevelController
 	{
 		private int m_CurrentMipmapLimit;
@@ -67,9 +54,21 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 		{
 			get
 			{
-				if (m_LastChangedGroup < MipmapLimitGroups.Count - 1 || m_CurrentMipmapLimit < MaxMipmapLimit)
+				if (!IsAtMaxMipLimit)
 				{
 					return !IsWaitingForTimeout(ControllerSettings.MipLimitIncreaseTimeout);
+				}
+				return false;
+			}
+		}
+
+		private bool IsAtMaxMipLimit
+		{
+			get
+			{
+				if (m_LastChangedGroup >= MipmapLimitGroups.Count - 1)
+				{
+					return m_CurrentMipmapLimit >= MaxMipmapLimit;
 				}
 				return false;
 			}
@@ -87,6 +86,8 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 			}
 		}
 
+		public bool HasMipLimit => m_CurrentMipmapLimit > 0;
+
 		private bool IsWaitingForTimeout(float timeout)
 		{
 			if (m_LastChangeTime >= 0f)
@@ -96,9 +97,25 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 			return false;
 		}
 
+		public void IncreaseMipLimitToMax()
+		{
+			while (!IsAtMaxMipLimit)
+			{
+				IncreaseMipLimit();
+			}
+		}
+
+		public void DecreaseMipLimitToZero()
+		{
+			while (HasMipLimit)
+			{
+				DecreaseMipLimit();
+			}
+		}
+
 		public void IncreaseMipLimit()
 		{
-			if (m_LastChangedGroup >= MipmapLimitGroups.Count - 1 && m_CurrentMipmapLimit >= MaxMipmapLimit)
+			if (IsAtMaxMipLimit)
 			{
 				Logger.Warning($"Can't increase mipmap limit, permitted maximum of {MaxMipmapLimit} reached");
 				return;
@@ -128,7 +145,7 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 			m_LastChangeTime = Time.realtimeSinceStartup;
 		}
 
-		[Cheat(Name = "set_mipmap_level", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+		[Cheat(Name = "set_mipmap_level", Description = "Sets the texture mipmap limit level, optionally for a named texture group.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Graphics")]
 		public static void CheatSetMipMapLevel(int level, [CanBeNull] string groupName = null)
 		{
 			if (groupName != null && TextureMipmapLimitGroups.HasGroup(groupName))
@@ -162,19 +179,26 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 
 	private static Settings ControllerSettings => BlueprintRoot.Instance.SettingsValues.TexturesQualityControllerSettings;
 
-	private static MemoryUsageStatus GetMemoryUsingStatus()
+	public static bool CanRestoreMipLimitAfterAreaLoad
 	{
-		return new MemoryUsageStatus(MemoryUsageHelper.Stats.SystemMemoryLimit, MemoryUsageHelper.Stats.SystemMemoryUsed);
+		get
+		{
+			if (BuildModeUtility.EnableTextureQualityLoweringToReduceMemoryUsage && BlueprintRoot.Instance != null && MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController.HasMipLimit)
+			{
+				return ShouldDecreaseMipLimit(MemoryUsageHelper.Stats.SystemMemoryLeftMb);
+			}
+			return false;
+		}
 	}
 
-	private static bool ShouldIncreaseMipLimit(MemoryUsageStatus memoryUsageStatus)
+	private static bool ShouldIncreaseMipLimit(int memoryLeftMb)
 	{
-		return memoryUsageStatus.MemoryLeftMb < ControllerSettings.MipLimitIncreaseThresholdMb;
+		return memoryLeftMb < ControllerSettings.MipLimitIncreaseThresholdMb;
 	}
 
-	private static bool ShouldDecreaseMipLimit(MemoryUsageStatus memoryUsageStatus)
+	private static bool ShouldDecreaseMipLimit(int memoryLeftMb)
 	{
-		return memoryUsageStatus.MemoryLeftMb > ControllerSettings.MipLimitDecreaseThresholdMb;
+		return memoryLeftMb > ControllerSettings.MipLimitDecreaseThresholdMb;
 	}
 
 	public static void CreateInstance()
@@ -182,38 +206,61 @@ public class TexturesQualityController : MonoSingleton<TexturesQualityController
 		_ = MonoSingleton<TexturesQualityController>.Instance;
 	}
 
-	public void Update()
+	public static void ApplyMipLimitBeforeAreaLoad()
 	{
 		if (BuildModeUtility.EnableTextureQualityLoweringToReduceMemoryUsage && BlueprintRoot.Instance != null)
 		{
-			MemoryUsageStatus memoryUsingStatus = GetMemoryUsingStatus();
-			if (ShouldIncreaseMipLimit(memoryUsingStatus) && m_TexturesMipmapLevelController.CanIncreaseMipLimit)
+			TexturesMipmapLevelController texturesMipmapLevelController = MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController;
+			if (Services.GetInstance<LowMemoryModeService>().IsActive)
 			{
-				Logger.Log($"Memory usage increased to {memoryUsingStatus.MemoryUsedMb} Mb/{memoryUsingStatus.TotalMemoryMb} Mb ({memoryUsingStatus.MemoryLeftMb} Mb left), increase mipmap limit");
+				Logger.Log($"Low memory before area load, raise mipmap limit to its maximum {ControllerSettings.MaxMipmapLimit}");
+				texturesMipmapLevelController.IncreaseMipLimitToMax();
+			}
+			else if (texturesMipmapLevelController.HasMipLimit)
+			{
+				Logger.Log("Enough memory before area load, reset mipmap limit to 0");
+				texturesMipmapLevelController.DecreaseMipLimitToZero();
+			}
+		}
+	}
+
+	public static void RestoreMipLimitStepAfterAreaLoad()
+	{
+		MemoryUsageHelper.MemoryStatsProvider stats = MemoryUsageHelper.Stats;
+		Logger.Log($"Memory after area load {stats.SystemMemoryUsedMb} Mb/{stats.SystemMemoryLimitMb} Mb " + $"({stats.SystemMemoryLeftMb} Mb left), decrease mipmap limit");
+		MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController.DecreaseMipLimit();
+	}
+
+	public void Update()
+	{
+		if (BuildModeUtility.EnableTextureQualityLoweringToReduceMemoryUsage && BlueprintRoot.Instance != null && !LoadingProcess.Instance.IsLoadingInProcess)
+		{
+			MemoryUsageHelper.MemoryStatsProvider stats = MemoryUsageHelper.Stats;
+			int systemMemoryLeftMb = stats.SystemMemoryLeftMb;
+			if (ShouldIncreaseMipLimit(systemMemoryLeftMb) && m_TexturesMipmapLevelController.CanIncreaseMipLimit)
+			{
+				Logger.Log($"Memory usage increased to {stats.SystemMemoryUsedMb} Mb/{stats.SystemMemoryLimitMb} Mb " + $"({systemMemoryLeftMb} Mb left), increase mipmap limit");
 				m_TexturesMipmapLevelController.IncreaseMipLimit();
 			}
-			else if (ShouldDecreaseMipLimit(memoryUsingStatus) && m_TexturesMipmapLevelController.CanDecreaseMipLimit)
+			else if (ShouldDecreaseMipLimit(systemMemoryLeftMb) && m_TexturesMipmapLevelController.CanDecreaseMipLimit)
 			{
-				Logger.Log($"Memory usage dropped to {memoryUsingStatus.MemoryUsedMb} Mb/{memoryUsingStatus.TotalMemoryMb} Mb ({memoryUsingStatus.MemoryLeftMb} Mb left), decrease mipmap limit");
+				Logger.Log($"Memory usage dropped to {stats.SystemMemoryUsedMb} Mb/{stats.SystemMemoryLimitMb} Mb " + $"({systemMemoryLeftMb} Mb left), decrease mipmap limit");
 				m_TexturesMipmapLevelController.DecreaseMipLimit();
 			}
 		}
 	}
 
-	[Cheat(Name = "enable_texture_quality_lowering_to_reduce_memory_usage")]
+	[Cheat(Name = "enable_texture_quality_lowering_to_reduce_memory_usage", Description = "Enables automatic texture-quality lowering to reduce memory usage.", Category = "Graphics")]
 	public static void EnableTextureQualityLoweringToReduceMemoryUsage()
 	{
 		CreateInstance();
 		BuildModeUtility.Data.EnableTextureQualityLoweringToReduceMemoryUsage = true;
 	}
 
-	[Cheat(Name = "disable_texture_quality_lowering_to_reduce_memory_usage")]
+	[Cheat(Name = "disable_texture_quality_lowering_to_reduce_memory_usage", Description = "Disables automatic texture-quality lowering (restores full mip levels).", Category = "Graphics")]
 	public static void DisableTextureQualityLoweringToReduceMemoryUsage()
 	{
 		BuildModeUtility.Data.EnableTextureQualityLoweringToReduceMemoryUsage = false;
-		while (MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController.CanDecreaseMipLimit)
-		{
-			MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController.DecreaseMipLimit();
-		}
+		MonoSingleton<TexturesQualityController>.Instance.m_TexturesMipmapLevelController.DecreaseMipLimitToZero();
 	}
 }

@@ -19,5 +19,6 @@ public enum WeaponClassification
 	Shield,
 	Webber,
 	ArcRifle,
-	Pistol
+	Pistol,
+	GrenadeLauncher
 }

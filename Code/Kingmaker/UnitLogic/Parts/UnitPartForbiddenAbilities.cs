@@ -54,9 +54,22 @@ public class UnitPartForbiddenAbilities : BaseUnitPart, IHashable
 		Limitations.Add(limitationEntry);
 	}
 
+	public void AddEntry(BlueprintAbility forbiddenAbility, UnitFact reason)
+	{
+		LimitationEntry limitationEntry = new LimitationEntry();
+		limitationEntry.ForbiddenAbility = forbiddenAbility;
+		limitationEntry.Reason = reason;
+		Limitations.Add(limitationEntry);
+	}
+
 	public void RemoveEntry(UnitFact reason)
 	{
 		Limitations.RemoveAll((LimitationEntry p) => p.Reason == reason);
+	}
+
+	public void RemoveEntry(UnitFact reason, BlueprintAbility forbiddenAbility)
+	{
+		Limitations.RemoveAll((LimitationEntry p) => p.Reason == reason && p.ForbiddenAbility == forbiddenAbility);
 	}
 
 	public bool AbilityAllowed(AbilityData ability, TargetWrapper target)

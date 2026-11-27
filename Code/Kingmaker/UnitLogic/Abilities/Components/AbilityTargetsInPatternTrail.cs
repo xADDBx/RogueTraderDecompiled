@@ -36,6 +36,9 @@ public class AbilityTargetsInPatternTrail : AbilitySelectTarget, IAbilityAoEPatt
 	private bool m_IncludeNonUnitTargets;
 
 	[SerializeField]
+	private bool m_OnlyNearestTarget;
+
+	[SerializeField]
 	private BlueprintProjectileReference m_Projectile;
 
 	[SerializeField]
@@ -61,6 +64,18 @@ public class AbilityTargetsInPatternTrail : AbilitySelectTarget, IAbilityAoEPatt
 	public bool ExcludeUnwalkable => false;
 
 	public TargetType Targets => m_PatternSettings.Targets;
+
+	public override bool IncludesNonUnitTargets
+	{
+		get
+		{
+			if (m_IncludeNonUnitTargets)
+			{
+				return Targets != TargetType.Ally;
+			}
+			return false;
+		}
+	}
 
 	public AoEPattern Pattern => m_PatternSettings.Pattern;
 
@@ -96,59 +111,108 @@ public class AbilityTargetsInPatternTrail : AbilitySelectTarget, IAbilityAoEPatt
 		OrientedPatternData pattern = GetOrientedPattern(context.Ability, casterNode, targetNode);
 		PropertyContext context2 = new PropertyContext(caster, null, null, context, null, context.Ability);
 		int numberOfTargets = (m_CheckNumberOfTargets ? m_NumberOfTargets.GetValue(context2) : int.MaxValue);
-		foreach (MechanicEntity mechanicEntity in Game.Instance.State.MechanicEntities)
+		if (m_OnlyNearestTarget)
 		{
-			if ((!m_IncludeNonUnitTargets && !(mechanicEntity is BaseUnitEntity)) || (!m_IncludeDead && mechanicEntity != null && mechanicEntity.IsDeadOrUnconscious) || (mechanicEntity == context.Caster && !m_IncludeCaster) || !AoEPatternHelper.WouldTargetEntity(pattern, mechanicEntity))
+			MechanicEntity mechanicEntity = null;
+			float num = float.MaxValue;
+			foreach (MechanicEntity mechanicEntity2 in Game.Instance.State.MechanicEntities)
 			{
-				continue;
+				if (WouldSelect(mechanicEntity2))
+				{
+					float sqrMagnitude = (mechanicEntity2.Position - caster.Position).sqrMagnitude;
+					if (sqrMagnitude < num)
+					{
+						num = sqrMagnitude;
+						mechanicEntity = mechanicEntity2;
+					}
+				}
+			}
+			if (mechanicEntity != null)
+			{
+				LaunchProjectile(mechanicEntity);
+				yield return new TargetWrapper(mechanicEntity);
+			}
+			yield break;
+		}
+		foreach (MechanicEntity mechanicEntity3 in Game.Instance.State.MechanicEntities)
+		{
+			if (WouldSelect(mechanicEntity3))
+			{
+				LaunchProjectile(mechanicEntity3);
+				yield return new TargetWrapper(mechanicEntity3);
+				numberOfTargets--;
+				if (numberOfTargets <= 0)
+				{
+					break;
+				}
+			}
+		}
+		void LaunchProjectile(MechanicEntity entity)
+		{
+			if (m_Projectile != null)
+			{
+				new ProjectileLauncher(m_Projectile.Get(), anchor, entity).Ability(context.Ability).Launch();
+			}
+		}
+		bool WouldSelect(MechanicEntity entity)
+		{
+			if (!(entity is BaseUnitEntity) && (!m_IncludeNonUnitTargets || !entity.IsIntactDestructible()))
+			{
+				return false;
+			}
+			if (!m_IncludeDead && entity != null && entity.IsDeadOrUnconscious)
+			{
+				return false;
+			}
+			if (entity == context.Caster && !m_IncludeCaster)
+			{
+				return false;
+			}
+			if ((entity != context.Caster || !m_IncludeCaster) && entity.IsUntargetableFor(caster))
+			{
+				return false;
+			}
+			if (!AoEPatternHelper.WouldTargetEntity(pattern, entity))
+			{
+				return false;
 			}
 			if (Targets != TargetType.Any)
 			{
-				PartCombatGroup combatGroupOptional = mechanicEntity.GetCombatGroupOptional();
-				switch (Targets)
+				PartCombatGroup combatGroupOptional = entity.GetCombatGroupOptional();
+				TargetType targets = Targets;
+				if (targets != 0)
 				{
-				case TargetType.Enemy:
-					if (combatGroupOptional != null && !combatGroupOptional.IsEnemy(caster))
+					if (targets == TargetType.Ally && (combatGroupOptional == null || !combatGroupOptional.IsAlly(caster)))
 					{
-						continue;
+						goto IL_00c1;
 					}
-					break;
-				case TargetType.Ally:
-					if (combatGroupOptional == null || !combatGroupOptional.IsAlly(caster))
-					{
-						continue;
-					}
-					break;
+				}
+				else if (combatGroupOptional != null && !combatGroupOptional.IsEnemy(caster))
+				{
+					goto IL_00c1;
 				}
 			}
 			if (m_Condition.HasConditions)
 			{
-				using (context.GetDataScope(mechanicEntity.ToITargetWrapper()))
+				using (context.GetDataScope(entity.ToITargetWrapper()))
 				{
 					if (!m_Condition.Check())
 					{
-						continue;
+						return false;
 					}
 				}
 			}
 			if (!IsIgnoreLos)
 			{
 				CustomGridNodeBase applicationNode = context.Pattern.ApplicationNode;
-				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : caster.Position, context.Caster.SizeRect, mechanicEntity).CoverType == LosCalculations.CoverType.Invisible)
+				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : caster.Position, context.Caster.SizeRect, entity).CoverType == LosCalculations.CoverType.Invisible)
 				{
-					continue;
+					return false;
 				}
 			}
-			if (m_Projectile != null)
-			{
-				new ProjectileLauncher(m_Projectile.Get(), anchor, mechanicEntity).Ability(context.Ability).Launch();
-			}
-			yield return new TargetWrapper(mechanicEntity);
-			numberOfTargets--;
-			if (numberOfTargets <= 0)
-			{
-				break;
-			}
+			return true;
+			IL_00c1:
+			return false;
 		}
 	}
 }

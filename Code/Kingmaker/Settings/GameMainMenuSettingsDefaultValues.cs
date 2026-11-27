@@ -5,5 +5,5 @@ namespace Kingmaker.Settings;
 [Serializable]
 public class GameMainMenuSettingsDefaultValues
 {
-	public MainMenuTheme MainMenuTheme = MainMenuTheme.Dlc3;
+	public MainMenuTheme MainMenuTheme = MainMenuTheme.Dlc4;
 }

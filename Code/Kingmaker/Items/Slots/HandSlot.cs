@@ -8,7 +8,6 @@ using Kingmaker.Blueprints.Root;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
-using Kingmaker.Enums;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.FactLogic;
@@ -34,7 +33,7 @@ public class HandSlot : WeaponSlot, IHashable
 	{
 		get
 		{
-			if (HasShield)
+			if (base.MaybeItem is ItemEntityShield)
 			{
 				return !base.Owner.HasMechanicFeature(MechanicsFeatureType.OverrideShieldWeaponSetsPlacement);
 			}
@@ -247,15 +246,30 @@ public class HandSlot : WeaponSlot, IHashable
 			}
 		}
 		IsDirty = true;
+		UpdateActiveAfterContentChanged();
 	}
 
 	public override bool RemoveItem(bool autoMerge = true, bool force = false)
 	{
 		if (base.RemoveItem(autoMerge, force))
 		{
+			UpdateActiveAfterContentChanged();
 			return IsDirty = true;
 		}
 		return false;
+	}
+
+	private void UpdateActiveAfterContentChanged()
+	{
+		PartUnitBody bodyOptional = base.Owner.GetBodyOptional();
+		if (bodyOptional != null && bodyOptional.IsCurrentHandsEquipmentSetReplaced && HandsEquipmentSet != bodyOptional.CurrentHandsEquipmentSet)
+		{
+			return;
+		}
+		using (SuppressNotifyEquipment())
+		{
+			UpdateActive();
+		}
 	}
 
 	protected override void OnBeforeItemRemoved()
@@ -329,7 +343,7 @@ public class HandSlot : WeaponSlot, IHashable
 		{
 			return true;
 		}
-		if (base.Owner.HasMechanicFeature(MechanicsFeatureType.CarryShotgunInOneHand) && itemEntityWeapon.Blueprint.Classification == WeaponClassification.Shotgun)
+		if (itemEntityWeapon.IsShotgunCarriedInOneHand(base.Owner))
 		{
 			return true;
 		}

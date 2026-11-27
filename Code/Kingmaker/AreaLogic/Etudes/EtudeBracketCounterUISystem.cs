@@ -2,6 +2,7 @@ using System;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.PubSubSystem.Core.Interfaces;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -9,7 +10,7 @@ namespace Kingmaker.AreaLogic.Etudes;
 
 [Serializable]
 [TypeId("eb4116fd26774f738240221a5c5d39a4")]
-public class EtudeBracketCounterUISystem : EtudeBracketTrigger, IHashable
+public class EtudeBracketCounterUISystem : EtudeBracketTrigger, IEtudeCounterResyncHandler, ISubscriber, IHashable
 {
 	public EtudeUICounterSystemTypes Type;
 
@@ -26,6 +27,14 @@ public class EtudeBracketCounterUISystem : EtudeBracketTrigger, IHashable
 	protected override void OnResume()
 	{
 		Show();
+	}
+
+	public void HandleEtudeCounterResync()
+	{
+		if (EtudeBracketTrigger.IsEntered)
+		{
+			Show();
+		}
 	}
 
 	private void Show()

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Kingmaker.Code.UI.MVVM.Utils;
 using Kingmaker.Code.UI.MVVM.VM.ActionBar.Surface;
 using Kingmaker.Code.UI.MVVM.VM.IngameMenu;
@@ -65,6 +64,27 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	private BaseUnitEntity SingleSelectedUnit => Game.Instance.SelectionCharacter.SingleSelectedUnit.Value;
 
+	private static bool IsCombatStartWindowSuppressed
+	{
+		get
+		{
+			if (!Game.Instance.IsModeActive(GameModeType.Cutscene))
+			{
+				return Game.Instance.IsModeActive(GameModeType.Dialog);
+			}
+			return true;
+		}
+	}
+
+	private static bool IsCombatStartWindowHidingMode(GameModeType gameMode)
+	{
+		if (!(gameMode == GameModeType.Cutscene))
+		{
+			return gameMode == GameModeType.Dialog;
+		}
+		return true;
+	}
+
 	public void EndTurn()
 	{
 		Game.Instance.TurnController.TryEndPlayerTurnManually();
@@ -107,11 +127,11 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 		CurrentUnit.Value?.Dispose();
 		CurrentUnit.Value = new SurfaceCombatUnitVM(mechanicEntity, isCurrent: true);
 		Unit.Value = mechanicEntity;
-		if (m_HuntThePreyMarkTargetMap.Keys.Contains(Unit.Value))
+		if (mechanicEntity != null && m_HuntThePreyMarkTargetMap.TryGetValue(mechanicEntity, out var marks))
 		{
 			EventBus.RaiseEvent(delegate(IOnUnitChangeSetMarkBuffMap h)
 			{
-				h.HandleUnitChange(m_HuntThePreyMarkTargetMap[Unit.Value]);
+				h.HandleUnitChange(marks);
 			});
 		}
 	}
@@ -167,12 +187,15 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	public void HandleBeginPreparationTurn(bool canDeploy)
 	{
-		CombatStartWindowVM.Value?.Dispose();
-		CombatStartWindowVM.Value = null;
-		CombatStartWindowVM.Value = new CombatStartWindowVM(Game.Instance.TurnController.RequestEndPreparationTurn, canDeploy);
-		OnUnitChanged();
-		DeploymentPhase.Value = true;
-		CanDeploy.Value = canDeploy;
+		if (!IsCombatStartWindowSuppressed)
+		{
+			CombatStartWindowVM.Value?.Dispose();
+			CombatStartWindowVM.Value = null;
+			CombatStartWindowVM.Value = new CombatStartWindowVM(Game.Instance.TurnController.RequestEndPreparationTurn, canDeploy);
+			OnUnitChanged();
+			DeploymentPhase.Value = true;
+			CanDeploy.Value = canDeploy;
+		}
 	}
 
 	public void HandleEndPreparationTurn()
@@ -202,7 +225,7 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene)
+		if (IsCombatStartWindowHidingMode(gameMode))
 		{
 			HandleEndPreparationTurn();
 		}
@@ -211,7 +234,7 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	public void OnGameModeStop(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene && Game.Instance.TurnController.IsPreparationTurn)
+		if (IsCombatStartWindowHidingMode(gameMode) && Game.Instance.TurnController.IsPreparationTurn)
 		{
 			HandleBeginPreparationTurn(Game.Instance.TurnController.IsDeploymentAllowed);
 		}
@@ -260,29 +283,29 @@ public class SurfaceHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	public void HandleBuffsAdded(MechanicEntity entity, BuffVM vm)
 	{
-		if (m_HuntThePreyMarkTargetMap.Keys.Contains(Unit.Value))
+		if (Unit.Value == null)
 		{
-			if (!m_HuntThePreyMarkTargetMap[Unit.Value].Keys.Contains(entity))
+			return;
+		}
+		if (m_HuntThePreyMarkTargetMap.TryGetValue(Unit.Value, out var value))
+		{
+			if (!value.ContainsKey(entity))
 			{
-				m_HuntThePreyMarkTargetMap[Unit.Value][entity] = vm;
+				value[entity] = vm;
 			}
 		}
 		else
 		{
-			m_HuntThePreyMarkTargetMap.Add(Unit.Value, new Dictionary<MechanicEntity, BuffVM>());
-			m_HuntThePreyMarkTargetMap[Unit.Value].Add(entity, vm);
+			m_HuntThePreyMarkTargetMap.Add(Unit.Value, new Dictionary<MechanicEntity, BuffVM> { { entity, vm } });
 		}
 	}
 
 	public void HandleBuffsRemoved(MechanicEntity entity)
 	{
-		if (m_HuntThePreyMarkTargetMap.Keys.Contains(Unit.Value))
+		if (Unit.Value != null && m_HuntThePreyMarkTargetMap.TryGetValue(Unit.Value, out var value))
 		{
-			if (m_HuntThePreyMarkTargetMap[Unit.Value].Keys.Contains(entity))
-			{
-				m_HuntThePreyMarkTargetMap[Unit.Value].Remove(entity);
-			}
-			if (m_HuntThePreyMarkTargetMap[Unit.Value].Count == 0)
+			value.Remove(entity);
+			if (value.Count == 0)
 			{
 				m_HuntThePreyMarkTargetMap.Remove(Unit.Value);
 			}

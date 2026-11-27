@@ -39,23 +39,23 @@ public class WarhammerStatReductionBuff : UnitBuffComponentDelegate, IHashable
 
 	protected override void OnActivateOrPostLoad()
 	{
-		ModifiableValue stat = base.Owner.Stats.GetStat(Stat);
+		ModifiableValue statRaw = base.Owner.Stats.GetStatRaw(Stat);
 		int num;
 		if (IsPercentReduction)
 		{
-			num = stat.BaseValue * ReductionPercent / 100;
+			num = statRaw.BaseValue * ReductionPercent / 100;
 		}
 		else
 		{
 			ContextValue reductionValue = ReductionValue;
 			num = ((reductionValue == null || reductionValue.IsZero) ? ((Value.MinValue(Bonus) + Value.MaxValue(Bonus)) / 2) : ReductionValue.Calculate(base.Context));
 		}
-		stat.AddModifier(-num, base.Runtime, Descriptor);
+		statRaw.AddModifier(-num, base.Runtime, Descriptor);
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat).RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat).RemoveModifiersFrom(base.Runtime);
 	}
 
 	public override Hash128 GetHash128()

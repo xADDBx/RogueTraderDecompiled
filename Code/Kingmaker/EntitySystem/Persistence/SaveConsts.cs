@@ -6,6 +6,8 @@ public static class SaveConsts
 
 	public const string PNGExt = ".png";
 
+	public const string FogExt = ".fog";
+
 	public const string HeaderName = "header";
 
 	public const string ScreenshotName = "header";

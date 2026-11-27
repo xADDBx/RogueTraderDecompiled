@@ -26,6 +26,15 @@ public class UsableSlot : ItemSlot, IHashable
 		return item is ItemEntityUsable;
 	}
 
+	protected override bool IsInsertAllowedInTurnBased()
+	{
+		if (HasItem)
+		{
+			return base.IsInsertAllowedInTurnBased();
+		}
+		return true;
+	}
+
 	public override Hash128 GetHash128()
 	{
 		Hash128 result = default(Hash128);

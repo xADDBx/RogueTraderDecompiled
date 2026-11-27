@@ -174,7 +174,7 @@ public class FirstLaunchSettingsVM : BaseDisposable, IViewModel, IBaseDisposable
 		BlockHints.Value = false;
 	}
 
-	[Cheat(Name = "clear_first_launch")]
+	[Cheat(Name = "clear_first_launch", Description = "Resets the first-launch flag so the first-launch settings screen shows again.", Category = "Settings")]
 	public static void ClearFirstLaunchPrefs()
 	{
 		PlayerPrefs.SetInt("first_open_first_launch_settings", 0);
@@ -183,7 +183,7 @@ public class FirstLaunchSettingsVM : BaseDisposable, IViewModel, IBaseDisposable
 		SettingsController.Instance.GeneralSettingsProvider.SaveAll();
 	}
 
-	[Cheat(Name = "set_first_launch")]
+	[Cheat(Name = "set_first_launch", Description = "Marks the first-launch settings as already completed.", Category = "Settings")]
 	public static void SetFirstLaunchPrefs()
 	{
 		SettingsController.Instance.GeneralSettingsProvider.SetValue("first_open_first_launch_settings", 1);

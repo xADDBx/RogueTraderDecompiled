@@ -26,7 +26,7 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.VM.SurfaceCombat;
 
-public class SurfaceCombatUnitVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IContinueTurnHandler, IInterruptTurnStartHandler, IRoundStartHandler, IAbilityTargetSelectionUIHandler, ICellAbilityHandler, IInterruptTurnContinueHandler, IUnitPortraitChangedHandler<EntitySubscriber>, IUnitPortraitChangedHandler, ISubscriber<IBaseUnitEntity>, IEventTag<IUnitPortraitChangedHandler, EntitySubscriber>, IChangeAppearanceCloseHandler
+public class SurfaceCombatUnitVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, ITurnStartHandler, ISubscriber<IMechanicEntity>, IContinueTurnHandler, IInterruptTurnStartHandler, IRoundStartHandler, IAbilityTargetSelectionUIHandler, ICellAbilityHandler, IInterruptTurnContinueHandler, IUnitPortraitChangedHandler<EntitySubscriber>, IUnitPortraitChangedHandler, ISubscriber<IBaseUnitEntity>, IEventTag<IUnitPortraitChangedHandler, EntitySubscriber>, IChangeAppearanceCloseHandler, IEntitySubscriber
 {
 	public readonly UnitState UnitState;
 
@@ -94,6 +94,11 @@ public class SurfaceCombatUnitVM : BaseDisposable, IViewModel, IBaseDisposable, 
 
 	public Sprite SmallPortrait => UnitUIWrapper.SmallPortrait;
 
+	public IEntity GetSubscribingEntity()
+	{
+		return UnitUIWrapper.MechanicEntity;
+	}
+
 	protected SurfaceCombatUnitVM()
 	{
 		AddDisposable(EventBus.Subscribe(this));
@@ -119,6 +124,8 @@ public class SurfaceCombatUnitVM : BaseDisposable, IViewModel, IBaseDisposable, 
 			mechanicEntity = initiativePlaceholderEntity.Delegate;
 		}
 		UnitUIWrapper = new MechanicEntityUIWrapper(mechanicEntity);
+		EventBus.Unsubscribe(this);
+		AddDisposable(EventBus.Subscribe(this));
 		UsedSubtypeIcon = UIUtilityUnit.UsedSubtypeIcon(mechanicEntity);
 		m_SquadOptional = UnitUIWrapper.MechanicEntity?.GetSquadOptional();
 		IsInSquad.Value = UnitUIWrapper.IsInSquad;

@@ -12,8 +12,8 @@ internal class CheatsRelease
 		CheatsJira.RegisterCommands(keyboard);
 		if (BuildModeUtility.CheatsEnabled)
 		{
-			SmartConsole.RegisterCommand("time_scale", TimeScale);
-			SmartConsole.RegisterCommand("unlock_flag", UnlockFlag);
+			SmartConsole.RegisterCommand("time_scale", "Sets the debug time scale (float multiplier).", TimeScale);
+			SmartConsole.RegisterCommand("unlock_flag", "Unlocks the named flag and sets its value (default 0).", UnlockFlag);
 		}
 	}
 

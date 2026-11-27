@@ -117,6 +117,12 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 
 	protected Vector2 m_PreviousPosition;
 
+	private const float PositionChangedSqrEpsilon = 1E-08f;
+
+	private const float FogOfWarSpeedMultiplier = 8f;
+
+	private const float RailSegmentEpsilon = 1E-05f;
+
 	protected const float InitialSlowDownTimeMin = 0.2f;
 
 	protected const float InitialSlowDownTimeMax = 0.3f;
@@ -169,7 +175,7 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 
 	private static readonly Vector3[] m_OffsetDirection = new Vector3[8];
 
-	[Cheat(Name = "movement_use_raycast")]
+	[Cheat(Name = "movement_use_raycast", Description = "Toggles falling back to raycast for unit movement.", Category = "Debug")]
 	public static bool FallbackToRayCast { get; set; }
 
 	public PathfindingService.Options RealTimeOptions => m_RealTimeOptions;
@@ -233,18 +239,6 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 	{
 		get
 		{
-			if (!m_AvoidanceDisabled && !m_AvoidanceDisabledCounter)
-			{
-				if (Unit != null)
-				{
-					if (Unit.EntityData.LifeState.IsConscious)
-					{
-						return Unit.EntityData.IsInCombat;
-					}
-					return true;
-				}
-				return false;
-			}
 			return true;
 		}
 		set
@@ -292,7 +286,21 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 
 	public float Corpulence { get; private set; }
 
+	public bool FollowPathExactly { get; private set; }
+
 	public float ApproachRadius { get; private set; }
+
+	private float CurrentMaxSpeed
+	{
+		get
+		{
+			if (!(Unit != null) || !Unit.Data.IsInFogOfWar || !Game.Instance.TurnController.TurnBasedModeActive)
+			{
+				return MaxSpeed;
+			}
+			return MaxSpeed * 8f;
+		}
+	}
 
 	protected bool CombatMode
 	{
@@ -528,12 +536,17 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 		Path = null;
 	}
 
-	public void ForcePath([NotNull] ForcedPath p, bool disableApproachRadius = false)
+	public void ForcePath([NotNull] ForcedPath p, bool disableApproachRadius = false, bool followPathExactly = false)
 	{
 		ApproachRadius = (disableApproachRadius ? 0.05f : 0.3f);
+		FollowPathExactly = followPathExactly;
 		List<Vector3> vectorPath = p.vectorPath;
 		m_Destination = vectorPath[vectorPath.Count - 1];
 		StartMovingWithPath(p, forcedPath: true, requestedNewPath: true);
+		if (Path != p)
+		{
+			FollowPathExactly = false;
+		}
 	}
 
 	public void FollowPath(ForcedPath p, Vector3 destination, float approachRadius)
@@ -542,6 +555,7 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 		bool flag = m_NoPathDestination.HasValue && destination == m_NoPathDestination.Value;
 		bool requestedNewPath = !num && !flag;
 		ApproachRadius = approachRadius;
+		FollowPathExactly = false;
 		m_Destination = destination;
 		InitMoveDirection();
 		if (ForceRoaming)
@@ -606,7 +620,12 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 					m_FirstTickCounter++;
 				}
 				m_FirstTick = false;
-				bool flag2 = Game.Instance.Player.UISettings.FastMovement && Game.Instance.CurrentMode != GameModeType.Cutscene && m_FirstTickCounter >= 2 && !CameraRig.Instance.IsScrollingByRoutineSynced && Game.Instance.Player.IsInCombat && Mathf.Abs(Game.Instance.TimeController.SlowMoTimeScale - 1f) < 0.01f;
+				if (FollowPathExactly && !m_HasTail)
+				{
+					TickMovementOnRail(deltaTime);
+					return;
+				}
+				bool flag2 = Game.Instance.Player.UISettings.FastMovement && (!(Unit != null) || !Unit.Data.Features.AnimatedMovementRequired) && Game.Instance.CurrentMode != GameModeType.Cutscene && m_FirstTickCounter >= 2 && !CameraRig.Instance.IsScrollingByRoutineSynced && Game.Instance.Player.IsInCombat && Mathf.Abs(Game.Instance.TimeController.SlowMoTimeScale - 1f) < 0.01f;
 				Vector2 vector = Position.To2D();
 				if (m_HasTail)
 				{
@@ -627,47 +646,18 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 					num += Vector2.Distance(m_NextWaypoint, nextWaypoint);
 					m_StuckTimeStop = 0f;
 				}
-				float num2 = ((Unit != null && Unit.Data.IsInFogOfWar && Game.Instance.TurnController.TurnBasedModeActive) ? (MaxSpeed * 8f) : MaxSpeed);
-				float num3 = Mathf.Min(m_MinSpeed, num2);
+				float currentMaxSpeed = CurrentMaxSpeed;
 				EstimatedTimeLeft = Mathf.Max(0f, (m_RemainingPathDistance + num) / MaxSpeed);
-				float num4 = num / Mathf.Max(num2, 0.01f);
+				float num2 = num / Mathf.Max(currentMaxSpeed, 0.01f);
 				Vector2 vector3 = (m_NextWaypoint - vector) / Mathf.Max(num, 0.0001f);
 				Vector2 desiredDir = vector3;
-				float desiredSpeed = num2;
-				if (m_UseAcceleration)
-				{
-					if (OnFirstSegment)
-					{
-						float magnitude = (m_NextWaypoint - Path.vectorPath[m_NextPointIndex - 1].To2D()).magnitude;
-						float num5 = Mathf.Clamp(num2 * num2 / (2f * m_Acceleration), 0f, magnitude);
-						desiredSpeed = Mathf.Lerp(num3, num2, (magnitude - num) / num5);
-					}
-					if (OnLastSegment)
-					{
-						float magnitude2 = (m_NextWaypoint - Path.vectorPath[m_NextPointIndex - 1].To2D()).magnitude;
-						float num6 = Mathf.Clamp(num2 * num2 / (2f * m_Acceleration), 0f, magnitude2);
-						desiredSpeed = Mathf.Min(desiredSpeed, Mathf.Lerp(num2, num3, (magnitude2 - num) / num6));
-					}
-				}
-				if (m_SlowDownTime > 0f)
-				{
-					float t = ((m_Acceleration * deltaTime < m_CurrentSlowDownCoefficient - m_SlowDownCoefficient) ? (m_Acceleration * deltaTime / (m_CurrentSlowDownCoefficient - m_SlowDownCoefficient)) : 1f);
-					m_CurrentSlowDownCoefficient = Mathf.Max(Mathf.Lerp(m_CurrentSlowDownCoefficient, m_SlowDownCoefficient, t), m_SlowDownCoefficient);
-					if (m_CurrentSlowDownCoefficient < m_SlowDownCoefficient + 0.01f)
-					{
-						m_SlowDownTime -= deltaTime;
-					}
-				}
-				else if (m_CurrentSlowDownCoefficient < 0.99f)
-				{
-					float t2 = ((m_Acceleration * deltaTime < 1f - m_CurrentSlowDownCoefficient) ? (m_Acceleration * deltaTime / (1f - m_CurrentSlowDownCoefficient)) : 1f);
-					m_CurrentSlowDownCoefficient = Mathf.Max(Mathf.Lerp(m_CurrentSlowDownCoefficient, 1f, t2), m_SlowDownCoefficient);
-				}
+				float desiredSpeed = GetDesiredSpeed(currentMaxSpeed, num);
+				UpdateSlowDownCoefficient(deltaTime);
 				UpdateAvoidance(ref desiredDir, ref desiredSpeed, out var intersectsObstacles, out var hasNavmeshObstacles);
 				float value = Vector2.SignedAngle(vector2, desiredDir);
-				float num7 = Math.Abs(value);
+				float num3 = Math.Abs(value);
 				bool flag4 = Unit != null && m_HasTail && Vector2.Angle(MoveDirection, desiredDir) > 5f;
-				if (num7 > deltaTime * m_AngularSpeed || flag4)
+				if (num3 > deltaTime * m_AngularSpeed || flag4)
 				{
 					SlowDown(ref desiredSpeed);
 				}
@@ -678,16 +668,16 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 				}
 				else
 				{
-					float num8 = (CombatMode ? m_CombatAngularSpeed : m_AngularSpeed);
+					float num4 = (CombatMode ? m_CombatAngularSpeed : m_AngularSpeed);
 					if (OnLastSegment)
 					{
-						float num9 = Vector3.Angle(vector2, desiredDir) / num8;
-						if (num9 * 2f > num4)
+						float num5 = Vector3.Angle(vector2, desiredDir) / num4;
+						if (num5 * 2f > num2)
 						{
-							num8 *= 2f * (num9 / num4);
+							num4 *= 2f * (num5 / num2);
 						}
 					}
-					vector2 = (Quaternion.AngleAxis(Mathf.Min(num8 * deltaTime, num7), Vector3.down * Math.Sign(value)) * vector2.To3D()).To2D();
+					vector2 = (Quaternion.AngleAxis(Mathf.Min(num4 * deltaTime, num3), Vector3.down * Math.Sign(value)) * vector2.To3D()).To2D();
 				}
 				m_Speed = desiredSpeed;
 				m_NextVelocity = vector2.To3D() * m_Speed;
@@ -735,11 +725,11 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 				{
 					float sqrMagnitude2 = (vector4 - m_NextWaypoint).sqrMagnitude;
 					float sqrMagnitude3 = (vector - m_NextWaypoint).sqrMagnitude;
-					float num10 = Mathf.Max(ApproachRadius, 0.05f);
-					bool num11 = sqrMagnitude2 < num10 * num10;
+					float num6 = Mathf.Max(ApproachRadius, 0.05f);
+					bool num7 = sqrMagnitude2 < num6 * num6;
 					bool flag6 = (vector4 - vector).sqrMagnitude < 1E-08f;
 					bool flag7 = sqrMagnitude3 < sqrMagnitude2;
-					if (num11 && (flag6 || flag7))
+					if (num7 && (flag6 || flag7))
 					{
 						CompleteMovement(interrupted: false);
 					}
@@ -784,6 +774,140 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 		}
 	}
 
+	private float GetDesiredSpeed(float maxSpeed, float distanceToWaypoint)
+	{
+		if (!m_UseAcceleration || (!OnFirstSegment && !OnLastSegment))
+		{
+			return maxSpeed;
+		}
+		float num = Mathf.Min(m_MinSpeed, maxSpeed);
+		float magnitude = (m_NextWaypoint - Path.vectorPath[m_NextPointIndex - 1].To2D()).magnitude;
+		float num2 = Mathf.Clamp(maxSpeed * maxSpeed / (2f * m_Acceleration), 0f, magnitude);
+		float t = (magnitude - distanceToWaypoint) / num2;
+		float num3 = (OnFirstSegment ? Mathf.Lerp(num, maxSpeed, t) : maxSpeed);
+		if (!OnLastSegment)
+		{
+			return num3;
+		}
+		return Mathf.Min(num3, Mathf.Lerp(maxSpeed, num, t));
+	}
+
+	private void UpdateSlowDownCoefficient(float deltaTime)
+	{
+		if (m_SlowDownTime > 0f)
+		{
+			float t = ((m_Acceleration * deltaTime < m_CurrentSlowDownCoefficient - m_SlowDownCoefficient) ? (m_Acceleration * deltaTime / (m_CurrentSlowDownCoefficient - m_SlowDownCoefficient)) : 1f);
+			m_CurrentSlowDownCoefficient = Mathf.Max(Mathf.Lerp(m_CurrentSlowDownCoefficient, m_SlowDownCoefficient, t), m_SlowDownCoefficient);
+			if (m_CurrentSlowDownCoefficient < m_SlowDownCoefficient + 0.01f)
+			{
+				m_SlowDownTime -= deltaTime;
+			}
+		}
+		else if (m_CurrentSlowDownCoefficient < 0.99f)
+		{
+			float t2 = ((m_Acceleration * deltaTime < 1f - m_CurrentSlowDownCoefficient) ? (m_Acceleration * deltaTime / (1f - m_CurrentSlowDownCoefficient)) : 1f);
+			m_CurrentSlowDownCoefficient = Mathf.Max(Mathf.Lerp(m_CurrentSlowDownCoefficient, 1f, t2), m_SlowDownCoefficient);
+		}
+	}
+
+	private void TickMovementOnRail(float deltaTime)
+	{
+		Vector2 vector = Position.To2D();
+		IsPositionChanged = (vector - m_PreviousPosition).sqrMagnitude > 1E-08f;
+		m_PreviousPosition = vector;
+		Vector2 vector2 = m_NextWaypoint - vector;
+		float magnitude = vector2.magnitude;
+		float currentMaxSpeed = CurrentMaxSpeed;
+		EstimatedTimeLeft = Mathf.Max(0f, (m_RemainingPathDistance + magnitude) / MaxSpeed);
+		float desiredSpeed = GetDesiredSpeed(currentMaxSpeed, magnitude);
+		UpdateSlowDownCoefficient(deltaTime);
+		m_Speed = desiredSpeed * m_CurrentSlowDownCoefficient;
+		float num = m_Speed * deltaTime;
+		Vector2 vector3 = vector;
+		Vector2 vector4 = ((magnitude > 1E-05f) ? (vector2 / magnitude) : MoveDirection);
+		if (IsPositionChanged || magnitude < m_MinWaypointDistance)
+		{
+			m_MinWaypointDistance = magnitude;
+			m_StuckTimeStop = 0f;
+		}
+		else
+		{
+			m_StuckTimeStop += deltaTime / Game.Instance.TimeController.GameTimeScale;
+			if (m_StuckTimeStop > 1f)
+			{
+				m_StuckTimeStop = 0f;
+				MoveDirection = vector4;
+				m_NextVelocity = vector4.To3D() * m_Speed;
+				if (Unit != null)
+				{
+					Unit.Data.Translocate(m_NextWaypoint.To3D(), null);
+				}
+				else
+				{
+					Position = m_NextWaypoint.To3D();
+				}
+				if (OnLastSegment)
+				{
+					CompleteMovement(interrupted: false);
+				}
+				else
+				{
+					SetWaypoint(m_NextPointIndex + 1);
+				}
+				return;
+			}
+		}
+		while (magnitude <= num)
+		{
+			vector3 = m_NextWaypoint;
+			num -= magnitude;
+			if (OnLastSegment)
+			{
+				ApplyRailPosition(vector3, vector4);
+				CompleteMovement(interrupted: false);
+				return;
+			}
+			SetWaypoint(m_NextPointIndex + 1);
+			if (!IsReallyMoving)
+			{
+				return;
+			}
+			vector2 = m_NextWaypoint - vector3;
+			magnitude = vector2.magnitude;
+			if (magnitude > 1E-05f)
+			{
+				vector4 = vector2 / magnitude;
+			}
+			if (HasLinkToTraverse(vector3, m_NextWaypoint))
+			{
+				ApplyRailPosition(vector3, vector4);
+				return;
+			}
+		}
+		ApplyRailPosition(vector3 + vector4 * num, vector4);
+	}
+
+	private void ApplyRailPosition(Vector2 railPosition, Vector2 direction)
+	{
+		float t = Mathf.Clamp01(VectorMath.ClosestPointOnLineFactor(GetNextWaypoint2D(m_NextPointIndex - 1).To3D(), m_NextWaypoint.To3D(), railPosition.To3D()));
+		float y = Mathf.Lerp(GetNextWaypoint3D(m_NextPointIndex - 1).y, GetNextWaypoint3D(m_NextPointIndex).y, t);
+		Position = railPosition.To3D(y);
+		MoveDirection = direction;
+		m_NextVelocity = direction.To3D() * m_Speed;
+	}
+
+	private bool HasLinkToTraverse(Vector2 from, Vector2 to)
+	{
+		if (AstarPath.active == null)
+		{
+			return false;
+		}
+		GraphNode fromNode;
+		GraphNode toNode;
+		INodeLink link;
+		return NodeLinksExtensions.AreConnectedOnlyByLink(from.To3D(GetNextWaypoint3D(m_NextPointIndex - 1).y), to, out fromNode, out toNode, out link);
+	}
+
 	private Vector3 MoveTail(float deltaTime)
 	{
 		Vector3 vector = Path.vectorPath[m_NextPointIndex - 1];
@@ -804,25 +928,55 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 	protected virtual Vector3 MoveInternal(Vector3 currentPos, Vector3 shift, float movementCorpulence)
 	{
 		CustomGridNodeBase targetNode;
-		return Move(currentPos, shift, movementCorpulence, out targetNode);
+		return Move(currentPos, shift, movementCorpulence, Unit.Or(null)?.Data, out targetNode);
 	}
 
 	public static Vector3 Move(Vector3 currentPos, Vector3 shift, float movementCorpulence, out CustomGridNodeBase targetNode)
 	{
-		using (ProfileScope.NewScope("Move"))
+		return Move(currentPos, shift, movementCorpulence, ref Linecast.HasConnectionTransition.Instance, out targetNode);
+	}
+
+	protected static Vector3 MoveCuttingCorners(Vector3 currentPos, Vector3 shift, float movementCorpulence)
+	{
+		CustomGridNodeBase targetNode;
+		return Move(currentPos, shift, movementCorpulence, ref Linecast.HasConnectionOrDiagonalWalkableTransition.Instance, out targetNode);
+	}
+
+	private static Vector3 Move<T>(Vector3 currentPos, Vector3 shift, float movementCorpulence, ref T transition, out CustomGridNodeBase targetNode) where T : Linecast.ICanTransitionBetweenCells
+	{
+		NNInfo nearestNode = ObstacleAnalyzer.GetNearestNode(currentPos);
+		return MoveAlong(nearestNode.position, (CustomGridNodeBase)nearestNode.node, shift, movementCorpulence, ObstacleAnalyzer.DefaultXZConstraint, ref transition, null, out targetNode);
+	}
+
+	public static Vector3 Move(Vector3 currentPos, Vector3 shift, float movementCorpulence, [CanBeNull] MechanicEntity requesterEntity, out CustomGridNodeBase targetNode)
+	{
+		if (!requesterEntity.CanPassCovers())
+		{
+			return Move(currentPos, shift, movementCorpulence, out targetNode);
+		}
+		if (!DestructibleCoverPassabilityUtils.TryGetWalkableCoverNodeFor(requesterEntity, currentPos, out var coverNode))
 		{
 			NNInfo nearestNode = ObstacleAnalyzer.GetNearestNode(currentPos);
-			GraphNode node = nearestNode.node;
+			coverNode = (CustomGridNodeBase)nearestNode.node;
 			currentPos = nearestNode.position;
+		}
+		DestructibleCoverPassabilityUtils.DestructibleCoverTransition transition = new DestructibleCoverPassabilityUtils.DestructibleCoverTransition(requesterEntity);
+		return MoveAlong(currentPos, coverNode, shift, movementCorpulence, ObstacleAnalyzer.UnwalkableXZConstraint, ref transition, requesterEntity, out targetNode);
+	}
+
+	private static Vector3 MoveAlong<T>(Vector3 currentPos, CustomGridNodeBase currentNode, Vector3 shift, float movementCorpulence, NNConstraint constraint, ref T transition, [CanBeNull] MechanicEntity requesterEntity, out CustomGridNodeBase targetNode) where T : Linecast.ICanTransitionBetweenCells
+	{
+		using (ProfileScope.NewScope("MoveAlong"))
+		{
 			Vector3 end = currentPos + shift;
-			Linecast.LinecastGrid(node.Graph, currentPos, end, node, out var hit, ObstacleAnalyzer.DefaultXZConstraint, ref Linecast.HasConnectionTransition.Instance);
+			Linecast.LinecastGrid(currentNode.Graph, currentPos, end, currentNode, out var hit, constraint, ref transition);
 			end = hit.point;
 			targetNode = (CustomGridNodeBase)hit.node;
 			if (Game.Instance.CurrentMode == GameModeType.Default && !Game.Instance.TurnController.TurnBasedModeActive)
 			{
 				for (int i = 0; i < 8; i++)
 				{
-					if (targetNode.HasConnectionInDirection(i))
+					if (GridAreaHelper.HasConnectionInDirection(targetNode, i, requesterEntity))
 					{
 						continue;
 					}
@@ -908,7 +1062,7 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 			}
 			else
 			{
-				foreach (BaseUnitEntity item2 in EntityBoundsHelper.FindUnitsInRange(Position, num + Corpulence))
+				foreach (BaseUnitEntity item2 in EntityBoundsHelper.FindUnitsInRange(Position, num + Corpulence, unordered: true))
 				{
 					if (!flag || !item2.IsInPlayerParty)
 					{
@@ -1041,7 +1195,7 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 			}
 			else
 			{
-				value = ObstacleAnalyzer.FindClosestPointToStandOn(pos, Corpulence);
+				value = ObstacleAnalyzer.FindClosestPointToStandOn(pos, Corpulence, Unit.Or(null)?.Data);
 			}
 			vectorPath4[index] = value;
 		}
@@ -1161,6 +1315,7 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 	public void Stop()
 	{
 		IsStopping = false;
+		FollowPathExactly = false;
 		Path = null;
 		m_Speed = 0f;
 		m_Destination = null;

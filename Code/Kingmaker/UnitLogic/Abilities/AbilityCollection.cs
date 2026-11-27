@@ -80,6 +80,7 @@ public class AbilityCollection : MechanicEntityFactsCollection<Ability>
 
 	protected override void OnFactDidDetached(Ability fact)
 	{
+		base.OnFactDidDetached(fact);
 		if (Owner.Faction.IsPlayer)
 		{
 			EventBus.RaiseEvent(delegate(IPlayerAbilitiesHandler h)

@@ -307,7 +307,7 @@ public class UnitAnimationActionCover : UnitAnimationAction
 			break;
 		case AnimationState.SideStepIn:
 			handle.Manager.BlockAttackAnimation = true;
-			if (data.CoverType == LosCalculations.CoverType.Full && handle.Manager.NeedStepOut && data.CurrentAnimationState == AnimationState.SideStepIn && Math.Abs(handle.Manager.Orientation - handle.Manager.UseAbilityDirection) > 10f)
+			if (data.CoverType == LosCalculations.CoverType.Full && handle.Manager.NeedStepOut && data.CurrentAnimationState == AnimationState.SideStepIn && Mathf.Abs(Mathf.DeltaAngle(handle.Manager.Orientation, handle.Manager.UseAbilityDirection)) > 10f)
 			{
 				return;
 			}

@@ -6,5 +6,6 @@ public enum PatternType
 	Cone,
 	Ray,
 	Sector,
-	Custom
+	Custom,
+	WideRay
 }

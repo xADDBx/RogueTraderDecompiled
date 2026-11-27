@@ -110,33 +110,29 @@ public static class EditorGridHelper
 			{
 				return null;
 			}
-			Vector3 vector = Vector3.zero;
-			Vector2 vector2 = Vector2.zero;
 			if ((bool)destructibleEntityView)
 			{
-				vector = GetStarterNode(destructibleEntityView.Bounds.min, destructibleEntityView.ViewTransform.position.y, graph);
-				vector2 = destructibleEntityView.Bounds.size;
+				return GetCellsCoveredByDestructible(destructibleEntityView, graph);
 			}
-			else if ((bool)areaEffectView)
-			{
-				Vector3 vector3 = areaEffectView.Shape.Center();
-				vector = GetStarterNode(new Vector3(vector3.x, vector3.z), areaEffectView.ViewTransform.position.y, graph);
-				vector2 = Vector3.one;
-			}
-			int num = Math.Max(0, Mathf.RoundToInt(vector2.x / GraphParamsMechanicsCache.GridCellSize) - 1);
-			int num2 = Math.Max(0, Mathf.RoundToInt(vector2.y / GraphParamsMechanicsCache.GridCellSize) - 1);
-			List<Vector3> list = new List<Vector3>();
-			for (int j = 0; j < num + 1; j++)
-			{
-				for (int k = 0; k < num2 + 1; k++)
-				{
-					list.Add(new Vector3((float)j * 1.Cells().Meters + vector.x, vector.y, (float)k * 1.Cells().Meters + vector.z));
-				}
-			}
-			return list;
+			Vector3 vector = areaEffectView.Shape.Center();
+			return new Vector3[1] { GetStarterNode(new Vector3(vector.x, vector.z), areaEffectView.ViewTransform.position.y, graph) };
 		}
 		return from i in data.GetOccupiedNodes()
 			select i.Vector3Position;
+	}
+
+	private static IEnumerable<Vector3> GetCellsCoveredByDestructible(DestructibleEntityView destructible, CustomGridGraph graph)
+	{
+		IntRect cells = GridAreaHelper.GetCellsUnderBounds(graph, destructible.Bounds);
+		float y = destructible.ViewTransform.position.y;
+		for (int x = cells.xmin; x <= cells.xmax; x++)
+		{
+			for (int z = cells.ymin; z <= cells.ymax; z++)
+			{
+				Vector3 vector = graph.transform.Transform(new Vector3((float)x + 0.5f, 0f, (float)z + 0.5f));
+				yield return new Vector3(vector.x, y, vector.z);
+			}
+		}
 	}
 
 	private static Vector3 GetStarterNode(Vector3 center, float yPos, CustomGridGraph graph)

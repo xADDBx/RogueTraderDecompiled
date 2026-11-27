@@ -6,6 +6,7 @@ using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Mechanics.Facts;
@@ -37,6 +38,9 @@ public abstract class WarhammerDefenseTriggerBase : MechanicEntityFactComponentD
 
 	public bool TriggerOnBlock;
 
+	[KDB("Срабатывать на броске перенаправления выстрела. Списки ...Miss отрабатывают, когда перенаправление СРАБОТАЛО, а ...Hit — когда не сработало: удачная защита с точки зрения компонента — это промах атаки. Перенаправление в пол тоже считается сработавшим. Бросок делается почти на каждую дальнюю неплощадную атаку, поэтому заполненные списки ...Hit будут срабатывать очень часто.")]
+	public bool TriggerOnRedirect;
+
 	protected void TryTriggerDodgeActions(RulePerformDodge evt)
 	{
 		if (TriggerOnDodge && CheckRestrictions(evt, evt.Ability))
@@ -58,6 +62,15 @@ public abstract class WarhammerDefenseTriggerBase : MechanicEntityFactComponentD
 	protected void TryTriggerBlockActions(RuleRollBlock evt)
 	{
 		if (TriggerOnBlock && CheckRestrictions(evt, evt.ChancesRule.Ability))
+		{
+			RunActions(!evt.Result, evt.Attacker, evt.Defender);
+			base.ExecutesCount++;
+		}
+	}
+
+	protected void TryTriggerRedirectActions(RuleRollAttackRedirection evt)
+	{
+		if (TriggerOnRedirect && CheckRestrictions(evt, evt.ChancesRule.Ability))
 		{
 			RunActions(!evt.Result, evt.Attacker, evt.Defender);
 			base.ExecutesCount++;

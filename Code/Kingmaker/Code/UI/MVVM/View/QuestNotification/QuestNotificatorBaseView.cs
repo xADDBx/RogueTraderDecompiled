@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Code.UI.MVVM.VM.QuestNotification;
@@ -42,12 +41,39 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 
 	private QuestNotificationEntityVM m_CurrentObjective;
 
+	private IDisposable m_HideTimer;
+
+	private bool m_IsTickPosted;
+
 	[SerializeField]
 	private WindowAnimator m_Animator;
+
+	private static float NotificationTime => UIConsts.QuestNotificationTime / (float)((!Game.Instance.TurnController.TurnBasedModeActive) ? 1 : 2);
 
 	private bool HasQuestNotifications => m_QuestNotificationsQueue.Any();
 
 	private bool HasObjectiveNotifications => m_ObjectiveNotificationsQueue.Any();
+
+	private bool IsShowingNotification
+	{
+		get
+		{
+			if (base.ViewModel.IsShowUp.Value && base.gameObject.activeInHierarchy)
+			{
+				if (m_CurrentObjective == null)
+				{
+					QuestNotificationQuestVM currentQuest = m_CurrentQuest;
+					if (currentQuest == null)
+					{
+						return false;
+					}
+					return currentQuest.State == QuestNotificationState.New;
+				}
+				return true;
+			}
+			return false;
+		}
+	}
 
 	public void Initialize()
 	{
@@ -150,11 +176,18 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 	private void QuestNotificationsAction(QuestNotificationQuestVM quest)
 	{
 		quest.SetCurrentQuest();
+		QuestNotificationQuestVM currentQuest = m_CurrentQuest;
 		m_CurrentQuest = quest;
 		base.gameObject.SetActive(quest.Quest != null);
 		m_Title.gameObject.SetActive(value: true);
 		m_Title.text = quest.Title;
+		m_ObjectiveView.Bind(null);
+		m_AddendumView.Bind(null);
 		m_QuestView.Bind(quest);
+		if (currentQuest != null && currentQuest != quest)
+		{
+			base.ViewModel.HandleQuestShowed(currentQuest);
+		}
 		UISounds.Instance.Sounds.Journal.NewQuest.Play();
 	}
 
@@ -165,44 +198,52 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 			QuestType type = objective.Quest.Blueprint.Type;
 			if (type != QuestType.Rumour && type != QuestType.RumourAboutUs)
 			{
-				MainThreadDispatcher.StartCoroutine(WaitForNotificationClose(objective));
+				m_ObjectiveNotificationsQueue.Enqueue(delegate
+				{
+					ObjectiveNotificationsAction(objective);
+				});
+				PostTick();
+				return;
 			}
 		}
-	}
-
-	private IEnumerator WaitForNotificationClose(QuestNotificationEntityVM objective)
-	{
-		while (base.ViewModel.IsShowUp.Value && (m_CurrentObjective != null || m_CurrentQuest.State == QuestNotificationState.New))
-		{
-			yield return null;
-		}
-		m_ObjectiveNotificationsQueue.Enqueue(delegate
-		{
-			ObjectiveNotificationsAction(objective);
-		});
-		Tick();
+		base.ViewModel.HandleObjectiveShowed(objective);
 	}
 
 	private void ObjectiveNotificationsAction(QuestNotificationEntityVM objective)
 	{
 		objective.SetCurrentQuest();
+		QuestNotificationEntityVM currentObjective = m_CurrentObjective;
 		m_CurrentObjective = objective;
 		m_Title.gameObject.SetActive(value: true);
 		m_Title.text = objective.QuestName;
 		m_AddendumView.Bind(objective.IsAddendum ? objective : null);
 		m_ObjectiveView.Bind(objective.IsAddendum ? null : objective);
+		if (currentObjective != null && currentObjective != objective)
+		{
+			base.ViewModel.HandleObjectiveShowed(currentObjective);
+		}
 	}
 
 	public void Tick()
 	{
-		if (!base.ViewModel.ForbiddenQuestNotification && (HasQuestNotifications || HasObjectiveNotifications))
+		if (!base.ViewModel.ForbiddenQuestNotification && !IsShowingNotification && (HasQuestNotifications || HasObjectiveNotifications))
 		{
 			ShowNextNotification();
 		}
 		if (HasQuestNotifications || HasObjectiveNotifications)
 		{
+			PostTick();
+		}
+	}
+
+	private void PostTick()
+	{
+		if (!m_IsTickPosted)
+		{
+			m_IsTickPosted = true;
 			MainThreadDispatcher.Post(delegate
 			{
+				m_IsTickPosted = false;
 				Tick();
 			}, null);
 		}
@@ -212,9 +253,10 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 	{
 		CheckJournalButtons();
 		base.ViewModel.IsShowUp.Value = true;
+		m_HideTimer?.Dispose();
 		m_Animator.AppearAnimation(delegate
 		{
-			StartCoroutine(HideCurrentNotification());
+			m_HideTimer = DelayedInvoker.InvokeInTime(Hide, NotificationTime);
 		});
 		if (HasQuestNotifications)
 		{
@@ -226,17 +268,23 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 		}
 	}
 
-	private IEnumerator HideCurrentNotification()
-	{
-		yield return new WaitForSecondsRealtime(UIConsts.QuestNotificationTime / (float)((!Game.Instance.TurnController.TurnBasedModeActive) ? 1 : 2));
-		Hide();
-	}
-
 	protected virtual void Hide()
 	{
-		m_Animator.DisappearAnimation(delegate
+		m_HideTimer?.Dispose();
+		m_HideTimer = null;
+		bool activeInHierarchy = m_Animator.gameObject.activeInHierarchy;
+		m_Animator.DisappearAnimation(OnHidden);
+		if (!activeInHierarchy)
 		{
-			m_Title.gameObject.SetActive(value: false);
+			OnHidden();
+		}
+	}
+
+	private void OnHidden()
+	{
+		m_Title.gameObject.SetActive(value: false);
+		if (base.ViewModel != null)
+		{
 			if (m_CurrentQuest != null)
 			{
 				base.ViewModel.HandleQuestShowed(m_CurrentQuest);
@@ -251,6 +299,6 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 			{
 				base.ViewModel.IsShowUp.Value = false;
 			}
-		});
+		}
 	}
 }

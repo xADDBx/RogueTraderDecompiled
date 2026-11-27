@@ -8,6 +8,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
@@ -31,14 +32,14 @@ public class ContextActionRunActionOnNearestUnit : ContextAction
 
 	protected override void RunAction()
 	{
-		MechanicsContext mechanicsContext = ContextData<MechanicsContext.Data>.Current?.Context;
-		if (mechanicsContext == null)
+		MechanicsContext context = ContextData<MechanicsContext.Data>.Current?.Context;
+		if (context == null)
 		{
 			return;
 		}
-		Vector3 target = mechanicsContext.MainTarget.Point;
-		MechanicEntity targetEntity = mechanicsContext.MainTarget.Entity;
-		List<MechanicEntity> targets = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && IsConditionPassed(base.Context, p)).Cast<MechanicEntity>().ToList();
+		Vector3 target = context.MainTarget.Point;
+		MechanicEntity targetEntity = context.MainTarget.Entity;
+		List<MechanicEntity> targets = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.IsUntargetableFor(context.MaybeCaster) && !p.LifeState.IsDead && p.Health.HitPointsLeft > 0 && p.IsInCombat && IsConditionPassed(base.Context, p)).Cast<MechanicEntity>().ToList();
 		IEnumerable<MechanicEntity> enumerable = targets.Where((MechanicEntity p) => p.DistanceToInCells(target) == targets.Min((MechanicEntity p1) => p1.DistanceToInCells(target)) && p != targetEntity);
 		if (!RunOnAllTargets)
 		{

@@ -46,16 +46,10 @@ public abstract class BaseUnitMark : RegisteredBehaviour, IUnitCombatHandler<Ent
 		{
 			PFLog.UI.Log("Non initialized unit: " + unit, unit.View);
 		}
-		HandleStateChanged();
-		UpdateUnitCurrentTurnState();
-		HandleUnitSizeChanged();
-		if (Unit != null)
+		if (base.isActiveAndEnabled)
 		{
-			if (base.isActiveAndEnabled)
-			{
-				EventBus.Subscribe(this);
-			}
-			UpdateCombatState();
+			EventBus.Subscribe(this);
+			UpdateUnitState();
 		}
 	}
 
@@ -65,8 +59,23 @@ public abstract class BaseUnitMark : RegisteredBehaviour, IUnitCombatHandler<Ent
 		if (Unit != null)
 		{
 			EventBus.Subscribe(this);
-			HandleUnitSizeChanged();
+			UpdateUnitState();
 		}
+	}
+
+	private void UpdateUnitState()
+	{
+		HandleUnitSizeChanged();
+		if (TurnController.IsInTurnBasedCombat())
+		{
+			UpdateUnitCurrentTurnState();
+		}
+		else
+		{
+			SetState(UnitMarkState.CurrentTurn, active: false);
+			SetState(UnitMarkState.Selected, Unit is BaseUnitEntity unit && Game.Instance.SelectionCharacter.IsSelected(unit));
+		}
+		UpdateCombatState();
 		HandleStateChanged();
 	}
 

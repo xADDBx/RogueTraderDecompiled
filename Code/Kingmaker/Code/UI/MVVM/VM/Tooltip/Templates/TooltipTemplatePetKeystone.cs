@@ -58,6 +58,25 @@ public class TooltipTemplatePetKeystone : TooltipBaseTemplate
 		m_CalculatedPrerequisite = CalculatedPrerequisite.Calculate(m_PrerequisitesList, m_MasterUnit);
 	}
 
+	public void DisposePet()
+	{
+		if (m_PetEntityInternal == null)
+		{
+			return;
+		}
+		using (ContextData<DisableStatefulRandomContext>.Request())
+		{
+			using (ContextData<UnitHelper.DoNotCreateItems>.Request())
+			{
+				using (ContextData<UnitHelper.PreviewUnit>.Request())
+				{
+					m_PetEntityInternal.Dispose();
+					m_PetEntityInternal = null;
+				}
+			}
+		}
+	}
+
 	public override IEnumerable<ITooltipBrick> GetHeader(TooltipTemplateType type)
 	{
 		string title = m_FeatureItemVM.Feature.Name;
@@ -75,7 +94,10 @@ public class TooltipTemplatePetKeystone : TooltipBaseTemplate
 	{
 		List<ITooltipBrick> list = new List<ITooltipBrick>();
 		CheckPrerequisites(list);
-		list.Add(new TooltipBrickPetInfo(m_PetKeystoneInfoComponent, m_PetEntityInternal));
+		if (m_PetEntityInternal != null)
+		{
+			list.Add(new TooltipBrickPetInfo(m_PetKeystoneInfoComponent, m_PetEntityInternal));
+		}
 		CheckRecommendations(list);
 		return list;
 	}

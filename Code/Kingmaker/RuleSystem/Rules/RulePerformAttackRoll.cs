@@ -13,6 +13,7 @@ using Kingmaker.Items.Slots;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.RuleSystem.Rules.Modifiers;
 using Kingmaker.UnitLogic;
@@ -50,6 +51,13 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 
 	public bool IsBlockPreviewScatterHit { get; set; }
 
+	public bool IsRedirectPreviewScatterHit { get; set; }
+
+	public bool IgnoreCover { get; set; }
+
+	[CanBeNull]
+	public HashSet<MechanicEntity> RedirectionExcludedTargets { get; set; }
+
 	public bool OverrideAttackHitPolicy { get; set; }
 
 	public AttackHitPolicyType AttackHitPolicyType { get; set; }
@@ -62,6 +70,9 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 
 	[CanBeNull]
 	public RuleRollBlock ResultBlockRule { get; private set; }
+
+	[CanBeNull]
+	public RuleRollAttackRedirection ResultAttackRedirectionRule { get; private set; }
 
 	public MechanicEntity ActualParryUnit { get; private set; }
 
@@ -131,7 +142,7 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 			flag2 = (ResultDamageIsHalvedBecauseOfAoEMiss = true);
 		}
 		ResultIsHit = flag2;
-		if (HitChanceRule.ResultCoverHitChanceRule != null)
+		if (!IgnoreCover && HitChanceRule.ResultCoverHitChanceRule != null)
 		{
 			RuleRollCoverHit ruleRollCoverHit2 = (ResultRollCoverHitRule = Rulebook.Trigger(new RuleRollCoverHit(HitChanceRule.ResultCoverHitChanceRule, this, HitChanceRule.IsAutoHit)));
 			RuleRollCoverHit ruleRollCoverHit3 = ruleRollCoverHit2;
@@ -157,9 +168,13 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 		}
 		if (flag && Target is UnitEntity unitEntity)
 		{
-			TryDodge(unitEntity);
-			TryParry(unitEntity, context);
-			TryBlock(unitEntity);
+			TryRedirect(unitEntity);
+			if (ResultIsHit)
+			{
+				TryDodge(unitEntity);
+				TryParry(unitEntity, context);
+				TryBlock(unitEntity);
+			}
 			if (!ResultIsHit)
 			{
 				return;
@@ -178,6 +193,20 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 		}
 		CalculateCriticalRoll();
 		Result = ((!IsCritical() || ShouldHaveBeenRighteousFury) ? AttackResult.Hit : AttackResult.RighteousFury);
+	}
+
+	private void TryRedirect(UnitEntity defender)
+	{
+		if (AttackRedirectionHelper.IsRedirectableAttack(Ability))
+		{
+			ResultAttackRedirectionRule = Rulebook.Trigger(new RuleRollAttackRedirection(defender, base.ConcreteInitiator, Ability, IsRedirectPreviewScatterHit, RedirectionExcludedTargets));
+			RuleRollAttackRedirection resultAttackRedirectionRule = ResultAttackRedirectionRule;
+			if (resultAttackRedirectionRule != null && resultAttackRedirectionRule.Result)
+			{
+				Result = AttackResult.Redirected;
+				ResultIsHit = false;
+			}
+		}
 	}
 
 	private void TryBlock(UnitEntity defender)
@@ -332,6 +361,10 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 					ActualParryUnit = baseUnitEntity;
 					break;
 				}
+				if (ResultParryRule == null)
+				{
+					resultParryRule = (ResultParryRule = ruleRollParry);
+				}
 			}
 			if (IsMelee || !warhammerAllyParry.ParryRanged || !CanParryRanged(baseUnitEntity))
 			{
@@ -351,14 +384,18 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 				}
 				hitChance2 = HitChanceRule.ResultHitChanceNoUpperLimit;
 			}
-			RuleRollParry ruleRollParry2 = Rulebook.Trigger(new RuleRollParry(baseUnitEntity as UnitEntity, base.ConcreteInitiator, Ability, HitChanceRule.ResultSuperiorityNumber, rangedParry: true, hitChance2));
-			if (ruleRollParry2 != null && ruleRollParry2.Result)
+			RuleRollParry ruleRollParry3 = Rulebook.Trigger(new RuleRollParry(baseUnitEntity as UnitEntity, base.ConcreteInitiator, Ability, HitChanceRule.ResultSuperiorityNumber, rangedParry: true, hitChance2));
+			if (ruleRollParry3 != null && ruleRollParry3.Result)
 			{
-				ResultParryRule = ruleRollParry2;
+				ResultParryRule = ruleRollParry3;
 				Result = AttackResult.Parried;
 				ResultIsHit = false;
 				ActualParryUnit = baseUnitEntity;
 				break;
+			}
+			if (ResultParryRule == null)
+			{
+				resultParryRule = (ResultParryRule = ruleRollParry3);
 			}
 		}
 	}
@@ -384,15 +421,34 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 	{
 		if (unit.CanAct && unit.HasMechanicFeature(MechanicsFeatureType.RangedParry))
 		{
-			return base.ConcreteInitiator.Facts.GetComponents((WarhammerDeflectionTarget c) => c.Caster == unit).Any();
+			return base.ConcreteInitiator.Facts.HasComponent<WarhammerDeflectionTarget>((EntityFact f) => f.MaybeContext?.MaybeCaster == unit);
 		}
 		return false;
+	}
+
+	public static bool CanTryDodge(RulePerformDodge dodge, bool disableDodgeForAlly)
+	{
+		UnitEntity defender = dodge.Defender;
+		bool flag = defender.IsAlly(dodge.Attacker);
+		if (!defender.Features.AutoDodge && !((bool)defender.Features.AutoDodgeFriendlyFire && flag))
+		{
+			if (defender.State.CanDodge && !(disableDodgeForAlly && flag))
+			{
+				if (UnitPartJumpAsideDodge.NeedStepAsideDodge(defender, dodge))
+				{
+					return defender.CanMove;
+				}
+				return true;
+			}
+			return false;
+		}
+		return true;
 	}
 
 	private void TryDodge(UnitEntity targetUnit)
 	{
 		RulePerformDodge dodge = new RulePerformDodge(targetUnit, base.ConcreteInitiator, Ability, HitChanceRule.ResultLos, DangerArea, BurstIndex);
-		if (!targetUnit.Features.AutoDodge && (!targetUnit.Features.AutoDodgeFriendlyFire || !targetUnit.IsAlly(base.Initiator)) && (!targetUnit.State.CanDodge || (m_DisableDodgeForAlly && base.ConcreteTarget.IsAlly(base.Initiator)) || (UnitPartJumpAsideDodge.NeedStepAsideDodge(targetUnit, dodge) && !targetUnit.CanMove)))
+		if (!CanTryDodge(dodge, m_DisableDodgeForAlly))
 		{
 			return;
 		}

@@ -28,7 +28,7 @@ public class SteamSavesReplicator
 	[NotNull]
 	private SteamSavesRegistry m_Registry = new SteamSavesRegistry();
 
-	[Cheat(Name = "steam_force_full_download")]
+	[Cheat(Name = "steam_force_full_download", Description = "Toggles forcing a full re-download of Steam cloud saves.", Category = "Saves")]
 	public static bool ForceFullDownload { get; set; }
 
 	public void RegisterSave(SaveInfo saveInfo)

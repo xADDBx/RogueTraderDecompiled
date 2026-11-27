@@ -48,6 +48,7 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 		}
 		context.CastTime = Game.Instance.TimeController.GameTime;
 		m_Abilities.Add(abilityExecutionProcess);
+		context.ParentCast?.RegisterSubCast(abilityExecutionProcess);
 		m_LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
 		if (caster.IsInCombat)
 		{
@@ -147,8 +148,9 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 		});
 		if (Abilities.Count > 0 && Game.Instance.TimeController.RealTime - m_LastExecutionProcessListChangeTime > TimeSpan.FromSeconds(AiBrainController.SecondsAiTimeout))
 		{
-			PFLog.Ability.Error("Ability process got stuck, forcing it to end. Ability : " + Abilities.First().Context.AbilityBlueprint.NameSafe() + " by " + Abilities.First().Context.Caster.Name);
-			Abilities.First().Detach();
+			AbilityExecutionProcess abilityExecutionProcess = m_Abilities.FirstItem((AbilityExecutionProcess p) => !p.Context.HasLiveSubCasts) ?? m_Abilities.First();
+			PFLog.Ability.Error("Ability process got stuck, forcing it to end. Ability : " + abilityExecutionProcess.Context.AbilityBlueprint.NameSafe() + " by " + abilityExecutionProcess.Context.Caster.Name);
+			abilityExecutionProcess.Detach();
 		}
 	}
 

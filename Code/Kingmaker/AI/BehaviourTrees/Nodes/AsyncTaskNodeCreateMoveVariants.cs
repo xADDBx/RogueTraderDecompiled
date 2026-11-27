@@ -1,11 +1,7 @@
-using System;
 using System.Threading.Tasks;
 using Kingmaker.AI.AreaScanning;
 using Kingmaker.AI.DebugUtilities;
-using Kingmaker.Blueprints.Classes.Experience;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.UnitLogic;
-using Kingmaker.UnitLogic.Abilities.Blueprints;
 
 namespace Kingmaker.AI.BehaviourTrees.Nodes;
 
@@ -17,23 +13,22 @@ public class AsyncTaskNodeCreateMoveVariants : AsyncTaskNode
 
 		private readonly int availableMP;
 
-		public LogMessage(int maxMove, int availableMP)
+		private readonly int cellsCount;
+
+		public LogMessage(int maxMove, int availableMP, int cellsCount)
 		{
 			this.maxMove = maxMove;
 			this.availableMP = availableMP;
+			this.cellsCount = cellsCount;
 		}
 
 		public override string GetLogString()
 		{
-			return $"Move variants created for move range {maxMove} (available MP: {availableMP})";
+			return $"Move variants created for move range {maxMove} (available MP: {availableMP}), reachable cells: {cellsCount}";
 		}
 	}
 
 	private readonly int? maxMove;
-
-	private const int SwarmMaxMove = 3;
-
-	private const int CommonMaxMove = 4;
 
 	public AsyncTaskNodeCreateMoveVariants()
 	{
@@ -57,39 +52,17 @@ public class AsyncTaskNodeCreateMoveVariants : AsyncTaskNode
 
 	protected override async Task<Status> Process(Blackboard blackboard)
 	{
-		DecisionContext decisionContext = blackboard.DecisionContext;
-		BaseUnitEntity unit = decisionContext.Unit;
-		int maxMove = GetMaxMove(decisionContext);
-		DecisionContext decisionContext2 = decisionContext;
-		decisionContext2.UnitMoveVariants = await AiAreaScanner.FindAllReachableNodesAsync(unit, unit.Position, maxMove);
-		AILogger.Instance.Log(new LogMessage(maxMove, (int)unit.CombatState.ActionPointsBlue));
+		DecisionContext context = blackboard.DecisionContext;
+		BaseUnitEntity unit = context.Unit;
+		int maxMove = GetMaxMove(context);
+		DecisionContext decisionContext = context;
+		decisionContext.UnitMoveVariants = await AiAreaScanner.FindAllReachableNodesAsync(unit, unit.Position, maxMove);
+		AILogger.Instance.Log(new LogMessage(maxMove, (int)unit.CombatState.ActionPointsBlue, (!context.UnitMoveVariants.IsZero) ? context.UnitMoveVariants.cells.Count : 0));
 		return Status.Success;
 	}
 
 	public int GetMaxMove(DecisionContext context)
 	{
-		if (maxMove.HasValue)
-		{
-			return maxMove.Value;
-		}
-		int val = (int)context.Unit.CombatState.ActionPointsBlue;
-		val = Math.Min(GetMaxMoveLimitByDifficultyType(context.Unit.Blueprint.DifficultyType), val);
-		BlueprintAbility ability = (context.ConsideringAbility ?? context.Ability)?.Blueprint;
-		AbilitySettings abilitySettings = context.Unit.GetBrainOptional()?.Blueprint?.GetCustomAbilitySettings(ability);
-		if (abilitySettings != null && abilitySettings.HasMovePointsLimit)
-		{
-			val = Math.Min(abilitySettings.MovePointsLimit, val);
-		}
-		return val;
-	}
-
-	private static int GetMaxMoveLimitByDifficultyType(UnitDifficultyType difficultyType)
-	{
-		return difficultyType switch
-		{
-			UnitDifficultyType.Swarm => 3, 
-			UnitDifficultyType.Common => 4, 
-			_ => 1000, 
-		};
+		return maxMove ?? AiMovePointsHelper.GetMaxMovePoints(context);
 	}
 }

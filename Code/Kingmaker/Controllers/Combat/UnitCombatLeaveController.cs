@@ -55,6 +55,7 @@ public class UnitCombatLeaveController : IControllerTick, IController
 			}
 		}
 		s_SpawnPsychicPhenomenaCache.Clear();
+		LeaveCombatHiddenPartyUnits(ignoreTimer);
 		if (!isInCombat || Game.Instance.Player.IsInCombat)
 		{
 			return;
@@ -71,6 +72,22 @@ public class UnitCombatLeaveController : IControllerTick, IController
 		{
 			h.HandlePartyCombatStateChanged(inCombat: false);
 		});
+	}
+
+	private static void LeaveCombatHiddenPartyUnits(bool ignoreLeaveTimer)
+	{
+		if (!Game.Instance.Player.IsInCombat)
+		{
+			return;
+		}
+		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
+		{
+			if (!partyAndPet.IsInGame && partyAndPet.IsInCombat)
+			{
+				partyAndPet.CombatState.LeaveCombat(ignoreLeaveTimer);
+			}
+		}
+		Game.Instance.Player.UpdateIsInCombat();
 	}
 
 	private static void TickGroup(UnitGroup group, bool ignoreLeaveTimer)

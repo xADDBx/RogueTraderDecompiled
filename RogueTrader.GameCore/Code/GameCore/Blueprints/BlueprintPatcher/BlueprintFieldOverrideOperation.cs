@@ -21,6 +21,10 @@ public class BlueprintFieldOverrideOperation : BlueprintPatchOperation
 	public override void Apply(SimpleBlueprint bp)
 	{
 		base.Apply(bp);
+		if (fieldType == null)
+		{
+			return;
+		}
 		PFLog.Mods.Log($"Patching {TargetGuid} with override field {FieldName} value {FieldValue}");
 		if (typeof(int).IsAssignableFrom(fieldType))
 		{

@@ -16,6 +16,7 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UI.Common;
 using Kingmaker.Utility.BuildModeUtils;
+using Kingmaker.View;
 using Kingmaker.View.MapObjects;
 using Kingmaker.View.MapObjects.InteractionComponentBase;
 using Kingmaker.View.MapObjects.Traps;
@@ -35,13 +36,10 @@ public class PartyAwarenessController : IControllerTick, IController, IEntityPos
 	{
 		foreach (BaseUnitEntity partyAndPet in Game.Instance.Player.PartyAndPets)
 		{
-			if (!partyAndPet.Movable.HasMotionThisSimulationTick && !m_ForceUpdateCharacterMap.Contains(partyAndPet))
+			bool flag = m_ForceUpdateCharacterMap.Remove(partyAndPet);
+			if (!partyAndPet.Movable.HasMotionThisSimulationTick && !partyAndPet.IsDoingJumping && !flag)
 			{
 				continue;
-			}
-			if (m_ForceUpdateCharacterMap.Contains(partyAndPet))
-			{
-				m_ForceUpdateCharacterMap.Remove(partyAndPet);
 			}
 			foreach (MapObjectEntity mapObject in Game.Instance.State.MapObjects)
 			{
@@ -93,20 +91,20 @@ public class PartyAwarenessController : IControllerTick, IController, IEntityPos
 
 	private static void RollAwareness(BaseUnitEntity character, MapObjectEntity data)
 	{
-		int dC = data.View.AwarenessCheckComponent.GetDC();
-		RulePerformSkillCheck rulePerformSkillCheck = GameHelper.TriggerSkillCheck(new RulePerformSkillCheck(character, StatType.SkillAwareness, dC)
+		AwarenessCheckComponent awarenessCheckComponent = data.View.AwarenessCheckComponent;
+		RulePerformSkillCheck rulePerformSkillCheck = GameHelper.TriggerSkillCheck(new RulePerformSkillCheck(character, StatType.SkillAwareness, awarenessCheckComponent.GetDC())
 		{
-			Reason = data
+			Reason = data,
+			EnsureSuccess = (awarenessCheckComponent.FakeSuccess ? new bool?(true) : null)
 		});
 		data.LastAwarenessRollRank[character.FromBaseUnitEntity()] = character.Skills.SkillAwareness.BaseValue;
-		data.IsAwarenessCheckPassed = rulePerformSkillCheck.ResultIsSuccess;
-		if (rulePerformSkillCheck.ResultIsSuccess)
+		if (data.IsAwarenessCheckPassed = rulePerformSkillCheck.ResultIsSuccess || awarenessCheckComponent.FakeSuccess)
 		{
 			EventBus.RaiseEvent((IMapObjectEntity)data, (Action<IAwarenessHandler>)delegate(IAwarenessHandler h)
 			{
 				h.OnEntityNoticed(character);
 			}, isCheckRuntime: true);
-			GameHelper.GainExperienceForSkillCheck(ExperienceHelper.GetCheckExpByDifficulty(data.View.AwarenessCheckComponent.Difficulty, Game.Instance.CurrentlyLoadedArea?.GetCR() ?? 0));
+			GameHelper.GainExperienceForSkillCheck(ExperienceHelper.GetCheckExpByDifficulty(awarenessCheckComponent.Difficulty, Game.Instance.CurrentlyLoadedArea?.GetCR() ?? 0));
 		}
 		else if (BuildModeUtility.IsDevelopment)
 		{

@@ -188,22 +188,19 @@ public class TooltipTemplateBuff : TooltipBaseTemplate
 	{
 		if (Buff != null)
 		{
-			using (ContextData<PropertyContextPreviewCasterData>.Request().Setup(Buff.Context?.MaybeCaster))
-			{
-				bricks.Add(new TooltipBrickText(UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Desc, Buff.Owner, selectedUnitIsPreview: true), TooltipTextType.Paragraph));
-				return;
-			}
+			bricks.Add(new TooltipBrickText(UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Desc, Buff.Owner, selectedUnitIsPreview: true, ((IBuff)Buff).Caster), TooltipTextType.Paragraph, isHeader: false, TooltipTextAlignment.Midl, needChangeSize: false, 18, Buff.Owner));
+			return;
 		}
 		if (BlueprintBuff != null)
 		{
 			MechanicEntity mechanicEntity = m_OverrideCaster.Entity as MechanicEntity;
 			using (ContextData<PropertyContextPreviewCasterData>.Request().Setup(mechanicEntity))
 			{
-				bricks.Add(new TooltipBrickText(UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Desc, mechanicEntity, selectedUnitIsPreview: true), TooltipTextType.Paragraph));
+				bricks.Add(new TooltipBrickText(UIUtilityTexts.UpdateDescriptionWithUIProperties(m_Desc, mechanicEntity, selectedUnitIsPreview: true), TooltipTextType.Paragraph, isHeader: false, TooltipTextAlignment.Midl, needChangeSize: false, 18, mechanicEntity));
 				return;
 			}
 		}
-		bricks.Add(new TooltipBrickText(m_Desc, TooltipTextType.Paragraph));
+		bricks.Add(new TooltipBrickText(m_Desc, TooltipTextType.Paragraph, isHeader: false, TooltipTextAlignment.Midl, needChangeSize: false, 18, m_OverrideCaster.Entity as MechanicEntity));
 	}
 
 	private void AddNonStackBonus(List<ITooltipBrick> bricks)
@@ -255,7 +252,7 @@ public class TooltipTemplateBuff : TooltipBaseTemplate
 			{
 				tooltipBrick = new TooltipBrickIconPattern(buff.SourceAbilityBlueprint.Icon, null, UIStrings.Instance.Tooltips.Source, buff.SourceAbilityBlueprint.Name);
 			}
-			if (buff?.SourceFact != null && !(buff.SourceFact.Blueprint is BlueprintBuff { IsHiddenInUI: not false }))
+			if (buff?.SourceFact != null && !(buff.SourceFact is Buff { IsHiddenInUI: not false }))
 			{
 				tooltipBrick = new TooltipBrickIconPattern(buff.SourceFact.Icon, null, UIStrings.Instance.Tooltips.Source, buff.SourceFact.Name);
 			}
@@ -290,27 +287,27 @@ public class TooltipTemplateBuff : TooltipBaseTemplate
 		}
 		ITooltipBrick tooltipBrick = null;
 		string text = string.Empty;
-		foreach (Buff buff in buffs)
+		foreach (Buff buff2 in buffs)
 		{
-			if (buff != null)
+			if (buff2 != null)
 			{
-				if (buff?.SourceAbilityBlueprint != null)
+				if (buff2?.SourceAbilityBlueprint != null)
 				{
-					text = text + " " + buff.SourceAbilityBlueprint.Name + ",";
+					text = text + " " + buff2.SourceAbilityBlueprint.Name + ",";
 				}
-				if (buff?.SourceFact != null && !(buff.SourceFact.Blueprint is BlueprintBuff { IsHiddenInUI: not false }))
+				if (buff2?.SourceFact != null && !(buff2.SourceFact is Buff { IsHiddenInUI: not false }))
 				{
-					text = text + " " + buff.SourceFact.Name + ",";
+					text = text + " " + buff2.SourceFact.Name + ",";
 				}
-				if (buff?.SourceItem != null)
+				if (buff2?.SourceItem != null)
 				{
-					text = text + " " + buff.SourceItem.ToItemEntity().Name + ",";
+					text = text + " " + buff2.SourceItem.ToItemEntity().Name + ",";
 				}
 				if (m_OverrideCaster.Entity is BaseUnitEntity baseUnitEntity)
 				{
 					text = text + " " + baseUnitEntity.CharacterName + ",";
 				}
-				if (buff?.Context?.MaybeCaster is BaseUnitEntity baseUnitEntity2)
+				if (buff2?.Context?.MaybeCaster is BaseUnitEntity baseUnitEntity2)
 				{
 					text = text + " " + baseUnitEntity2.CharacterName + ",";
 				}

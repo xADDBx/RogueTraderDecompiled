@@ -101,11 +101,9 @@ public class RuleCalculateAbilityActionPointCost : RulebookEvent
 
 	private bool HasPenaltyCost()
 	{
-		PartTwoWeaponFighting twoWeaponFightingOptional = m_AbilityData.Caster.GetTwoWeaponFightingOptional();
-		ItemEntityWeapon weapon = m_AbilityData.Weapon;
-		if (twoWeaponFightingOptional != null && twoWeaponFightingOptional.EnableAttackWithPairedWeapon && twoWeaponFightingOptional.IsOtherAbilityGroupOnCooldown(m_AbilityData) && !NoTwoWeaponFightingPenalty && weapon != null && !weapon.HoldInTwoHands && !m_AbilityData.IsFreeAction && m_AbilityData.Blueprint.Type == AbilityType.Weapon && !m_AbilityData.IsBonusUsage && !m_AbilityData.IsHeroicAct)
+		if (!NoTwoWeaponFightingPenalty)
 		{
-			return !m_AbilityData.IsDesperateMeasure;
+			return m_AbilityData.Caster.GetTwoWeaponFightingOptional()?.IsPairedWeaponAttack(m_AbilityData) ?? false;
 		}
 		return false;
 	}

@@ -11,4 +11,6 @@ public static class RTPCValues
 	public const string WeatherIntensity = "WeatherIntensity";
 
 	public const string MuteEntity = "MuteEntity";
+
+	public const string TurnTimerSeconds = "RTPC_ChronomancerTimeLeft";
 }

@@ -79,6 +79,19 @@ public class TargetWrapper : ITargetWrapper, IMemoryPackable<TargetWrapper>, IMe
 	public bool HasEntity => !EntityRef.IsNull;
 
 	[MemoryPackIgnore]
+	public bool IsEntityUnresolved
+	{
+		get
+		{
+			if (HasEntity)
+			{
+				return Entity == null;
+			}
+			return false;
+		}
+	}
+
+	[MemoryPackIgnore]
 	public bool IsPoint => m_Point.HasValue;
 
 	[MemoryPackIgnore]

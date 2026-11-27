@@ -10,6 +10,7 @@ using Kingmaker.DLC;
 using Kingmaker.Networking;
 using Kingmaker.Networking.NetGameFsm;
 using Kingmaker.Stores.DlcInterfaces;
+using Kingmaker.UI.Common;
 using Kingmaker.UI.MVVM.VM.NetLobby;
 using Kingmaker.UI.TMPExtention.ScrambledTextMeshPro;
 using Owlcat.Runtime.Core.Utility;
@@ -246,7 +247,7 @@ public class NetLobbyLobbyPartBaseView : ViewBase<NetLobbyVM>
 			m_EmptyListHintBecauseDlcs.transform.parent.gameObject.SetActive(value: false);
 			if (base.ViewModel.ProblemsToShowInSaveList.Any() && value)
 			{
-				IEnumerable<string> values = (from dlc in base.ViewModel.ProblemsToShowInSaveList.Values.SelectMany((List<IBlueprintDlc> dlcs) => dlcs)
+				string arg = UIUtilityTexts.JoinLocalized((from dlc in base.ViewModel.ProblemsToShowInSaveList.Values.SelectMany((List<IBlueprintDlc> dlcs) => dlcs)
 					orderby dlc.DlcType
 					select dlc).Select(delegate(IBlueprintDlc playerDLC)
 				{
@@ -255,9 +256,8 @@ public class NetLobbyLobbyPartBaseView : ViewBase<NetLobbyVM>
 						return (string)null;
 					}
 					return string.IsNullOrEmpty(blueprintDlc.GetDlcName()) ? blueprintDlc.name : blueprintDlc.GetDlcName();
-				});
-				string arg = string.Join(", ", values);
-				string arg2 = string.Join(", ", base.ViewModel.ProblemsToShowInSaveList.Keys.ToList());
+				}));
+				string arg2 = UIUtilityTexts.JoinLocalized(base.ViewModel.ProblemsToShowInSaveList.Keys.ToList());
 				m_EmptyListHintBecauseDlcs.text = string.Format(UIStrings.Instance.NetLobbyTexts.CantChooseAnySavesBecauseOfDlc, arg, arg2);
 				m_EmptyListHintBecauseDlcs.transform.parent.gameObject.SetActive(value: true);
 			}

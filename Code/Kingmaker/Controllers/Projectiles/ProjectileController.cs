@@ -168,8 +168,8 @@ public class ProjectileController : IControllerTick, IController, IControllerSto
 				projectile.BeforeLaunch();
 			}
 			Vector3 vector2 = projectile.Launcher.Point + (projectile.Blueprint.IgnoreGrid ? Vector3.zero : new Vector3(0f, vector.y, 0f));
-			bool num = projectile.Ability?.FXSettings?.SoundFXSettings?.DopplerStart != null;
-			GameObject gameObject = GameObjectsPool.Claim(projectileView.gameObject, vector, Quaternion.LookRotation(projectile.GetTargetPoint() - vector2));
+			bool num = projectile.Ability?.SoundFXSettings?.DopplerStart != null;
+			GameObject gameObject = GameObjectsPool.Claim(projectileView.gameObject, vector, Quaternion.LookRotation(projectile.GetViewTargetPoint() - vector2));
 			if (num && gameObject != null && gameObject.TryGetComponent<SoundFx>(out var component))
 			{
 				component.BlockSoundFXPlaying = true;

@@ -13,7 +13,7 @@ public static class BugReportControls
 
 	private static bool s_RightStickBtnPressed;
 
-	[Cheat(Name = "bug_report_force_disable")]
+	[Cheat(Name = "bug_report_force_disable", Description = "Toggles force-disabling the bug reporter.", Category = "Debug")]
 	public static bool ForceDisableBugReporter { get; set; }
 
 	public static bool AllowBugReporter => true;
@@ -58,7 +58,7 @@ public static class BugReportControls
 		};
 	}
 
-	[Cheat(Name = "bug_report_open")]
+	[Cheat(Name = "bug_report_open", Description = "Opens the bug report window.", Category = "Debug")]
 	public static void OpenBugReport()
 	{
 		EventBus.RaiseEvent(delegate(IBugReportUIHandler h)

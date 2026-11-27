@@ -38,8 +38,6 @@ public class TutorialHintWindowPCView : TutorialWindowPCView<TutorialHintWindowV
 	protected override void BindViewImplementation()
 	{
 		base.BindViewImplementation();
-		bool flag = ApplicationHelper.IsRunningOnSwitch2 && (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse && base.ViewModel.Data.Blueprint.HideArtAndVideoInMouseModeOnSwitch2;
-		m_ImageContainer.SetActive(!flag);
 		m_ConfirmButtonText.text = UIStrings.Instance.Tutorial.GotIt.Text;
 		AddDisposable(m_ConfirmButton.OnLeftClickAsObservable().Subscribe(delegate
 		{
@@ -54,6 +52,10 @@ public class TutorialHintWindowPCView : TutorialWindowPCView<TutorialHintWindowV
 			AddDisposable(m_EncyclopediaButton.SetHint(UIStrings.Instance.Tutorial.Encyclopedia.Text));
 		}
 		SetContent();
+		if (ApplicationHelper.IsRunningOnSwitch2 && (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse && base.ViewModel.Data.Blueprint.HideArtAndVideoInMouseModeOnSwitch2)
+		{
+			m_ImageContainer.SetActive(value: false);
+		}
 		m_ScrollRect.ScrollToTop();
 	}
 

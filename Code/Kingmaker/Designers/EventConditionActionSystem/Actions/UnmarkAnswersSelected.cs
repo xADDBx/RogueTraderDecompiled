@@ -36,7 +36,7 @@ public class UnmarkAnswersSelected : GameAction
 			{
 				text += ", ";
 			}
-			text += Answers[i].ToString();
+			text += Answers[i];
 		}
 		return "Unmark Answers Selected (" + text + ")";
 	}

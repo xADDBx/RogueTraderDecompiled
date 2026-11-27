@@ -32,7 +32,7 @@ public class ListBarkBanterEvaluator : BarkBanterEvaluator
 		return GetValueImpl(m_BarkBanterLists.Dereference());
 	}
 
-	[Cheat]
+	[Cheat(Description = "Plays the given bark banter list (debug).", Category = "Debug")]
 	public static void Debug_Show_Banter_List(BlueprintBarkBanterList list)
 	{
 		BlueprintBarkBanter barkBanter = GetValueImpl(Enumerable.Repeat(list, 1));

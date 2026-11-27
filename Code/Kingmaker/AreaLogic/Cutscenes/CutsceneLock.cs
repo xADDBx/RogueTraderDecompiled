@@ -24,9 +24,9 @@ public static class CutsceneLock
 	{
 		get
 		{
-			if (!(Game.Instance.CurrentMode == GameModeType.Cutscene))
+			if (!(Game.Instance.CurrentMode == GameModeType.Cutscene) && !(Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap))
 			{
-				return Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap;
+				return Game.Instance.CurrentMode == GameModeType.CutsceneProcessionalMap;
 			}
 			return true;
 		}

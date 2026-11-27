@@ -23,11 +23,11 @@ public abstract class SurfaceActionBarPartAbilitiesBaseView : ViewBase<SurfaceAc
 	protected List<ActionBarSlotVM> GetGridSlots(out MechanicActionBarSlot overdriveAbility)
 	{
 		overdriveAbility = ((base.ViewModel.Unit.Entity != null) ? base.ViewModel.Unit.Entity.UISettings.GetAugmentsOverdriveSlotSlot() : new MechanicActionBarSlotEmpty());
-		bool flag = !(overdriveAbility is MechanicActionBarSlotEmpty);
+		string text = ((!(overdriveAbility is MechanicActionBarSlotEmpty)) ? overdriveAbility.KeyName : null);
 		List<ActionBarSlotVM> list = new List<ActionBarSlotVM>(base.ViewModel.Slots.Count);
 		foreach (ActionBarSlotVM slot in base.ViewModel.Slots)
 		{
-			if (!flag || !(slot.MechanicActionBarSlot.KeyName == overdriveAbility.KeyName))
+			if (text == null || !(slot.MechanicActionBarSlot.KeyName == text))
 			{
 				list.Add(slot);
 			}

@@ -29,6 +29,7 @@ public class SingleTargetSelector : AbilityTargetSelector
 
 	public override TargetWrapper SelectTarget(DecisionContext context, CustomGridNodeBase casterNode)
 	{
+		base.AffectedTargets.Clear();
 		ScoreSet s = default(ScoreSet);
 		MechanicEntity mechanicEntity = null;
 		foreach (TargetInfo availableTarget in context.GetAvailableTargets(AbilityInfo.ability))
@@ -41,7 +42,7 @@ public class SingleTargetSelector : AbilityTargetSelector
 					s = scoreSet;
 					mechanicEntity = availableTarget.Entity;
 					base.AffectedTargets.Clear();
-					base.AffectedTargets.Add(mechanicEntity);
+					base.AffectedTargets.Add(new AffectedTarget(mechanicEntity));
 				}
 			}
 		}

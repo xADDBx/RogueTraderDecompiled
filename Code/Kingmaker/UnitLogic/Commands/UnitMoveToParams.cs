@@ -3,6 +3,7 @@ using JetBrains.Annotations;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
+using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility;
@@ -49,6 +50,12 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 
 	[JsonProperty(PropertyName = "lf")]
 	public bool LeaveFollowers { get; set; }
+
+	[JsonProperty(PropertyName = "cht", DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public EntityRef<AbstractUnitEntity> ChaseTarget { get; set; }
+
+	[JsonProperty(PropertyName = "chr", DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public int ChaseRangeCells { get; set; }
 
 	[MemoryPackIgnore]
 	public float MaxApproachForAgentASP => Mathf.Max(Mathf.Sqrt(2.Cells().Meters), ApproachRadiusForAgentASP);
@@ -120,7 +127,7 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 			writer.WriteNullObjectHeader();
 			return;
 		}
-		writer.WriteUnmanagedWithObjectHeader(19, in value.Type);
+		writer.WriteUnmanagedWithObjectHeader(21, in value.Type);
 		writer.WritePackable(in value.OwnerRef);
 		TargetWrapper value2 = value.Target;
 		writer.WritePackable(in value2);
@@ -139,6 +146,10 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 		value4 = value.Roaming;
 		value6 = value.LeaveFollowers;
 		writer.DangerousWriteUnmanaged(in movementType, in isOneFrameCommand, in slowMotionRequired, in approachRadiusForAgentASP, in value5, in value3, in value4, in value6);
+		EntityRef<AbstractUnitEntity> value7 = value.ChaseTarget;
+		writer.WritePackable(in value7);
+		int value8 = value.ChaseRangeCells;
+		writer.WriteUnmanaged(in value8);
 	}
 
 	[Preserve]
@@ -168,7 +179,9 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 		bool value18;
 		bool value19;
 		bool value20;
-		if (memberCount == 19)
+		EntityRef<AbstractUnitEntity> value21;
+		int value22;
+		if (memberCount == 21)
 		{
 			if (value != null)
 			{
@@ -191,6 +204,8 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 				value18 = value.RunAway;
 				value19 = value.Roaming;
 				value20 = value.LeaveFollowers;
+				value21 = value.ChaseTarget;
+				value22 = value.ChaseRangeCells;
 				reader.ReadUnmanaged<CommandType>(out value2);
 				reader.ReadPackable(ref value3);
 				reader.ReadPackable(ref value4);
@@ -210,7 +225,9 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 				reader.ReadUnmanaged<bool>(out value18);
 				reader.ReadUnmanaged<bool>(out value19);
 				reader.ReadUnmanaged<bool>(out value20);
-				goto IL_03f4;
+				reader.ReadPackable(ref value21);
+				reader.ReadUnmanaged<int>(out value22);
+				goto IL_0463;
 			}
 			reader.ReadUnmanaged<CommandType>(out value2);
 			value3 = reader.ReadPackable<EntityRef<BaseUnitEntity>>();
@@ -218,12 +235,14 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 			reader.DangerousReadUnmanaged<bool, bool, float?, bool, bool?, bool?, int?>(out value5, out value6, out value7, out value8, out value9, out value10, out value11);
 			value12 = reader.ReadPackable<ForcedPath>();
 			reader.DangerousReadUnmanaged<WalkSpeedType?, bool?, bool?, float, float?, bool, bool, bool>(out value13, out value14, out value15, out value16, out value17, out value18, out value19, out value20);
+			value21 = reader.ReadPackable<EntityRef<AbstractUnitEntity>>();
+			reader.ReadUnmanaged<int>(out value22);
 		}
 		else
 		{
-			if (memberCount > 19)
+			if (memberCount > 21)
 			{
-				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitMoveToParams), 19, memberCount);
+				MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(UnitMoveToParams), 21, memberCount);
 				return;
 			}
 			if (value == null)
@@ -247,6 +266,8 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 				value18 = false;
 				value19 = false;
 				value20 = false;
+				value21 = default(EntityRef<AbstractUnitEntity>);
+				value22 = 0;
 			}
 			else
 			{
@@ -269,6 +290,8 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 				value18 = value.RunAway;
 				value19 = value.Roaming;
 				value20 = value.LeaveFollowers;
+				value21 = value.ChaseTarget;
+				value22 = value.ChaseRangeCells;
 			}
 			if (memberCount != 0)
 			{
@@ -327,7 +350,15 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 																					if (memberCount != 18)
 																					{
 																						reader.ReadUnmanaged<bool>(out value20);
-																						_ = 19;
+																						if (memberCount != 19)
+																						{
+																							reader.ReadPackable(ref value21);
+																							if (memberCount != 20)
+																							{
+																								reader.ReadUnmanaged<int>(out value22);
+																								_ = 21;
+																							}
+																						}
 																					}
 																				}
 																			}
@@ -349,7 +380,7 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 			}
 			if (value != null)
 			{
-				goto IL_03f4;
+				goto IL_0463;
 			}
 		}
 		value = new UnitMoveToParams
@@ -372,10 +403,12 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 			Orientation = value17,
 			RunAway = value18,
 			Roaming = value19,
-			LeaveFollowers = value20
+			LeaveFollowers = value20,
+			ChaseTarget = value21,
+			ChaseRangeCells = value22
 		};
 		return;
-		IL_03f4:
+		IL_0463:
 		value.Type = value2;
 		value.OwnerRef = value3;
 		value.Target = value4;
@@ -395,5 +428,7 @@ public sealed class UnitMoveToParams : UnitCommandParams<UnitMoveTo>, IMemoryPac
 		value.RunAway = value18;
 		value.Roaming = value19;
 		value.LeaveFollowers = value20;
+		value.ChaseTarget = value21;
+		value.ChaseRangeCells = value22;
 	}
 }

@@ -1,6 +1,7 @@
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Bricks.Utils;
 using Kingmaker.UI.Common;
 using Kingmaker.UnitLogic.Levelup.Selections;
+using Kingmaker.UnitLogic.Progression.Features;
 using Owlcat.Runtime.UI.Tooltips;
 using UnityEngine;
 
@@ -43,7 +44,15 @@ public class TooltipBrickIconPattern : ITooltipBrick
 
 	private readonly string m_AbilityPropertyDesc;
 
-	public TooltipBrickIconPattern(Sprite icon, UIUtilityItem.UIPatternData patternData, TextFieldValues titleValues, TextFieldValues secondaryValues = null, TextFieldValues tertiaryValues = null, TooltipBaseTemplate tooltip = null, IconPatternMode iconMode = IconPatternMode.SkillMode, string acronym = null, TalentIconInfo iconsInfo = null, string abilityPropertyName = null, string abilityPropertyValue = null, string abilityPropertyDesc = null)
+	private readonly Sprite m_PsykerSchoolIcon;
+
+	private readonly string m_PsykerSchoolText;
+
+	private readonly BlueprintFeature m_PsykerSchoolFeature;
+
+	private readonly string m_InsanityText;
+
+	public TooltipBrickIconPattern(Sprite icon, UIUtilityItem.UIPatternData patternData, TextFieldValues titleValues, TextFieldValues secondaryValues = null, TextFieldValues tertiaryValues = null, TooltipBaseTemplate tooltip = null, IconPatternMode iconMode = IconPatternMode.SkillMode, string acronym = null, TalentIconInfo iconsInfo = null, string abilityPropertyName = null, string abilityPropertyValue = null, string abilityPropertyDesc = null, Sprite psykerSchoolIcon = null, string psykerSchoolText = null, BlueprintFeature psykerSchoolFeature = null, string insanityText = null)
 	{
 		m_Icon = icon;
 		m_PatternData = patternData;
@@ -57,6 +66,10 @@ public class TooltipBrickIconPattern : ITooltipBrick
 		m_AbilityPropertyName = abilityPropertyName;
 		m_AbilityPropertyValue = abilityPropertyValue;
 		m_AbilityPropertyDesc = abilityPropertyDesc;
+		m_PsykerSchoolIcon = psykerSchoolIcon;
+		m_PsykerSchoolText = psykerSchoolText;
+		m_PsykerSchoolFeature = psykerSchoolFeature;
+		m_InsanityText = insanityText;
 	}
 
 	public TooltipBrickIconPattern(Sprite icon, UIUtilityItem.UIPatternData patternData, string title, string secondary = null, string tertiary = null, TooltipBaseTemplate tooltip = null, IconPatternMode iconMode = IconPatternMode.SkillMode)
@@ -75,6 +88,6 @@ public class TooltipBrickIconPattern : ITooltipBrick
 
 	public TooltipBaseBrickVM GetVM()
 	{
-		return new TooltipBrickIconPatternVM(m_Icon, m_PatternData, m_TitleValues, m_SecondaryValues, m_TertiaryValues, m_Tooltip, m_IconMode, m_Acronym, m_TalentIconsInfo, m_AbilityPropertyName, m_AbilityPropertyValue, m_AbilityPropertyDesc);
+		return new TooltipBrickIconPatternVM(m_Icon, m_PatternData, m_TitleValues, m_SecondaryValues, m_TertiaryValues, m_Tooltip, m_IconMode, m_Acronym, m_TalentIconsInfo, m_AbilityPropertyName, m_AbilityPropertyValue, m_AbilityPropertyDesc, m_PsykerSchoolIcon, m_PsykerSchoolText, m_PsykerSchoolFeature, m_InsanityText);
 	}
 }

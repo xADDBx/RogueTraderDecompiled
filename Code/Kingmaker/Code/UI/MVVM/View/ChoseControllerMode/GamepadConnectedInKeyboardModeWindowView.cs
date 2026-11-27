@@ -78,6 +78,22 @@ public class GamepadConnectedInKeyboardModeWindowView : ViewBase<GamepadConnectD
 	{
 		m_Disposable?.Dispose();
 		m_Disposable = null;
+		PopAllEntries(m_WindowInputLayer);
+		m_WindowInputLayer = null;
+		PopAllEntries(m_InputLayer);
+		m_InputLayer = null;
+		m_IsOpened = false;
+	}
+
+	private static void PopAllEntries(InputLayer layer)
+	{
+		if (layer != null)
+		{
+			while (GamePad.Instance.Layers.Contains(layer))
+			{
+				GamePad.Instance.PopLayer(layer);
+			}
+		}
 	}
 
 	private InputLayer GetInputLayer()

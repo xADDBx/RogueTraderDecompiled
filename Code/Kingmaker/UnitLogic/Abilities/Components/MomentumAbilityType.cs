@@ -4,5 +4,6 @@ public enum MomentumAbilityType
 {
 	HeroicAct,
 	DesperateMeasure,
-	Both
+	Both,
+	Insanity
 }

@@ -1,6 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.Encyclopedia;
+using Kingmaker.Blueprints.Facts;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -8,6 +13,7 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.Settings;
 using Kingmaker.Tutorial;
 using Kingmaker.UI.Common;
+using Kingmaker.Utility;
 using Owlcat.Runtime.UI.MVVM;
 using UniRx;
 
@@ -20,6 +26,11 @@ public abstract class TutorialWindowVM : VMBase, IGameModeHandler, ISubscriber
 	private readonly Action m_CallbackHide;
 
 	public readonly BoolReactiveProperty EncyclopediaLinkExist = new BoolReactiveProperty();
+
+	[CanBeNull]
+	public readonly MechanicEntity FormulaUnit;
+
+	private static readonly Regex LinkIdRegex = new Regex("<link=\"([^\"]+)\"|\\{g\\|([^}]+)\\}");
 
 	public List<TutorialData.Page> Pages => Data?.Pages;
 
@@ -48,7 +59,59 @@ public abstract class TutorialWindowVM : VMBase, IGameModeHandler, ISubscriber
 		Data = data;
 		m_CallbackHide = callbackHide;
 		EncyclopediaLinkExist.Value = data.Blueprint.EncyclopediaReference.Get() != null;
+		FormulaUnit = ResolveFormulaUnit(data);
 		AddDisposable(EventBus.Subscribe(this));
+	}
+
+	private static MechanicEntity ResolveFormulaUnit(TutorialData data)
+	{
+		BaseUnitEntity baseUnitEntity = data.SolutionUnit ?? data.SourceUnit;
+		if (baseUnitEntity != null)
+		{
+			return baseUnitEntity;
+		}
+		HashSet<BlueprintUnitFact> hashSet = new HashSet<BlueprintUnitFact>();
+		foreach (TutorialData.Page page in data.Pages)
+		{
+			CollectLinkedFacts(page.Description, hashSet);
+			CollectLinkedFacts(page.TriggerText, hashSet);
+			CollectLinkedFacts(page.SolutionText, hashSet);
+		}
+		BaseUnitEntity baseUnitEntity2 = null;
+		int num = 0;
+		if (hashSet.Count > 0)
+		{
+			foreach (BaseUnitEntity unit in Game.Instance.Player.Party)
+			{
+				int num2 = hashSet.Count((BlueprintUnitFact fact) => unit.Facts.Contains(fact));
+				if (num2 > num)
+				{
+					baseUnitEntity2 = unit;
+					num = num2;
+				}
+			}
+		}
+		return baseUnitEntity2 ?? UIUtility.GetCurrentSelectedUnit();
+	}
+
+	private static void CollectLinkedFacts(string text, HashSet<BlueprintUnitFact> facts)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+		foreach (Match item in LinkIdRegex.Matches(text))
+		{
+			string[] keysFromLink = UIUtility.GetKeysFromLink(item.Groups[1].Success ? item.Groups[1].Value : item.Groups[2].Value);
+			if (keysFromLink.Length >= 2 && EntityLink.GetEntityType(keysFromLink[0]) == EntityLink.Type.UnitFact)
+			{
+				BlueprintUnitFact unitFact = LinksHelper.GetUnitFact(keysFromLink[1]);
+				if (unitFact != null)
+				{
+					facts.Add(unitFact);
+				}
+			}
+		}
 	}
 
 	protected override void DisposeImplementation()

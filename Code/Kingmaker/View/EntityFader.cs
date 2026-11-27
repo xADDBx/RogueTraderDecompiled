@@ -57,7 +57,8 @@ public class EntityFader : LateUpdateableBehaviour
 		{
 			if (m_Visible != value)
 			{
-				if (Game.Instance.CurrentMode == GameModeType.Cutscene)
+				UnitEntityView unitEntityView = Entity as UnitEntityView;
+				if (Game.Instance.CurrentMode == GameModeType.Cutscene || ((!(unitEntityView?.Data?.IsInCameraFrustumCloser)) ?? false))
 				{
 					DisableAnimation();
 				}
@@ -93,7 +94,7 @@ public class EntityFader : LateUpdateableBehaviour
 				float num = m_FadeAnimation.Lifetime + 0.5f;
 				ClearRoutine();
 				m_CompleteEventRoutine = CoroutineRunner.Start(CompleteCallback(num));
-				(Entity as UnitEntityView)?.EntityData.Wake(num);
+				unitEntityView?.EntityData.Wake(num);
 			}
 			else
 			{

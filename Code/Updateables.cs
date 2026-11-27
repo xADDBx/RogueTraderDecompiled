@@ -15,6 +15,7 @@ using Kingmaker.Visual;
 using Kingmaker.Visual.CharactersRigidbody;
 using Kingmaker.Visual.CharacterSystem;
 using Kingmaker.Visual.Critters;
+using Kingmaker.Visual.CutsceneAura;
 using Kingmaker.Visual.MaterialEffects;
 using Kingmaker.Visual.Particles;
 using Kingmaker.Visual.Particles.ForcedCulling;
@@ -41,6 +42,7 @@ public static class Updateables
 		typeof(StatueCharacterNew),
 		typeof(Bird),
 		typeof(Rabbit),
+		typeof(CutsceneAuraVisualController),
 		typeof(StandardMaterialController),
 		typeof(ForcedCullingService),
 		typeof(FxFadeOut),

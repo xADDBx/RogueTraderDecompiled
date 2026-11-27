@@ -21,7 +21,7 @@ public class PartProvidesFullCover : UnitPart, IUnitFeaturesHandler<EntitySubscr
 	{
 		get
 		{
-			if (!base.Owner.IsInGame)
+			if (!base.Owner.IsInGame || base.Owner.LifeState.IsDead)
 			{
 				return NodeList.Empty;
 			}

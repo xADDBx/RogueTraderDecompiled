@@ -4,7 +4,9 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.Utility;
+using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using Owlcat.Runtime.Core.Utility;
@@ -25,15 +27,26 @@ public class ContextActionOnRandomNodesAround : ContextAction
 	private ContextValue m_NumberOfPoints;
 
 	[InfoBox("Max radius, in tiles, to search for. Limit is 100 tiles.")]
+	[HideIf("m_UseAbilityPattern")]
 	[SerializeField]
 	private ContextValue m_TilesRadius;
 
 	[SerializeField]
 	private bool m_OnlyFreeNodes;
 
+	[InfoBox("Draw the candidate cells from the ability's own AoE pattern — the cells the player sees highlighted while aiming — instead of a square ring around the target. Needs an ability that HAS a pattern; without one the action falls back to the ring.")]
+	[SerializeField]
+	private bool m_UseAbilityPattern;
+
+	public bool UseAbilityPattern => m_UseAbilityPattern;
+
 	public override string GetCaption()
 	{
-		return "Run a context action on random grid nodes around target";
+		if (!m_UseAbilityPattern)
+		{
+			return "Run a context action on random grid nodes around target";
+		}
+		return "Run a context action on random cells of the ability's pattern";
 	}
 
 	protected override void RunAction()
@@ -42,14 +55,19 @@ public class ContextActionOnRandomNodesAround : ContextAction
 		{
 			return;
 		}
-		int radius = Mathf.Clamp(m_TilesRadius.Calculate(base.Context), 1, 100);
 		List<CustomGridNodeBase> list = TempList.Get<CustomGridNodeBase>();
-		foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(base.Target.NearestNode, base.Target.SizeRect, radius))
+		if (m_UseAbilityPattern)
 		{
-			if (item.Walkable && (!m_OnlyFreeNodes || !item.ContainsUnit()))
+			AbilityExecutionContext abilityContext = base.AbilityContext;
+			if (abilityContext != null)
 			{
-				list.Add(item);
+				CollectNodes(abilityContext.Pattern.Nodes, list);
 			}
+		}
+		if (list.Empty())
+		{
+			int radius = Mathf.Clamp(m_TilesRadius.Calculate(base.Context), 1, 100);
+			CollectNodes(GridAreaHelper.GetNodesSpiralAround(base.Target.NearestNode, base.Target.SizeRect, radius), list);
 		}
 		if (list.Empty())
 		{
@@ -67,9 +85,20 @@ public class ContextActionOnRandomNodesAround : ContextAction
 			}
 			return;
 		}
-		foreach (CustomGridNodeBase item2 in list)
+		foreach (CustomGridNodeBase item in list)
 		{
-			RunActionsOnNode(item2);
+			RunActionsOnNode(item);
+		}
+	}
+
+	private void CollectNodes(IEnumerable<CustomGridNodeBase> nodes, List<CustomGridNodeBase> result)
+	{
+		foreach (CustomGridNodeBase node in nodes)
+		{
+			if (node.Walkable && (!m_OnlyFreeNodes || !node.ContainsUnit()))
+			{
+				result.Add(node);
+			}
 		}
 	}
 

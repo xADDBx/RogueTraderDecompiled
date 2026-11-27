@@ -71,9 +71,10 @@ public class ShipDollRoom : DollRoomBase, IDollCharacterDragUIHandler, ISubscrib
 		base.Cleanup();
 	}
 
-	private void SetShipRotation()
+	protected void SetShipRotation(float? rotationYOverride = null)
 	{
-		m_ShipPlaceholderInitialRotationQuaternion.eulerAngles = new Vector3(0f, m_ShipPlaceholderDefaultRotationY, 0f);
+		float y = rotationYOverride ?? m_ShipPlaceholderDefaultRotationY;
+		m_ShipPlaceholderInitialRotationQuaternion.eulerAngles = new Vector3(0f, y, 0f);
 		m_TargetPlaceholder.transform.rotation = m_ShipPlaceholderInitialRotationQuaternion;
 	}
 
@@ -98,7 +99,7 @@ public class ShipDollRoom : DollRoomBase, IDollCharacterDragUIHandler, ISubscrib
 
 	public void UpdateStarshipRenderers()
 	{
-		if (m_SimpleAvatar != null)
+		if (!(m_SimpleAvatar == null))
 		{
 			MeshRenderer[] componentsInChildren = m_SimpleAvatar.GetComponentsInChildren<MeshRenderer>(includeInactive: true);
 			foreach (MeshRenderer obj in componentsInChildren)
@@ -111,12 +112,8 @@ public class ShipDollRoom : DollRoomBase, IDollCharacterDragUIHandler, ISubscrib
 			{
 				componentsInChildren2[i].gameObject.layer = 15;
 			}
+			PFLog.TechArt.Log("ShipDollRoom changed Layers to DollRoom");
 		}
-		else
-		{
-			PFLog.TechArt.Error("m_SimpleAvatar is null");
-		}
-		PFLog.TechArt.Log("ShipDollRoom changed Layers to DollRoom");
 	}
 
 	private void SetupBackground()

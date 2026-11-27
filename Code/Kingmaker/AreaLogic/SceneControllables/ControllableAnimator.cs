@@ -10,6 +10,7 @@ using UnityEngine;
 
 namespace Kingmaker.AreaLogic.SceneControllables;
 
+[HelpURL("https://confluence.owlcat.games/spaces/WH40K/pages/99476025/Controllable+Animator")]
 [RequireComponent(typeof(Animator))]
 public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpolatable
 {
@@ -64,6 +65,18 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 
 	private bool m_NeedUpdate;
 
+	private int m_StateHashAtTransitionRequest;
+
+	private bool m_WasTransitionRequested;
+
+	private bool m_IsSettled;
+
+	private int m_SettledStateHash;
+
+	[SerializeField]
+	[Tooltip("Не обновлять аниматор после того, как как анимационный клип из текущего стейта проиграл до своего конца. Не работает с зацикленными клипами или клипами с аниматорами, в которых есть переход по exit time после окончания проигрывания анимационного клипа (exit time > 1).")]
+	private bool m_SkipUpdateWhenSettled;
+
 	[SerializeField]
 	[Tooltip("Используется если этот контроллабл двигает геометрию, на которой стоят юниты (лифт, движущаяся платформа). На загрузке сейва navmesh-снэп юнитов будет отложен до тех пор, пока аниматор не доедет до сохранённого состояния(т.е его стейт аниматора совпадает со стейтом на момент сохранения).")]
 	private bool m_WaitForStateOnLoad;
@@ -73,6 +86,18 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 	private int m_SettleStartTick;
 
 	private bool m_ObsoleteEventsExist => ActionsOnEvent.Count > 0;
+
+	public bool SkipUpdateWhenSettled
+	{
+		get
+		{
+			return m_SkipUpdateWhenSettled;
+		}
+		set
+		{
+			m_SkipUpdateWhenSettled = value;
+		}
+	}
 
 	protected override void Awake()
 	{
@@ -106,6 +131,10 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 				m_Animator.updateMode = AnimatorUpdateMode.UnscaledTime;
 				m_Animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 			}
+			else
+			{
+				m_Animator.Rebind();
+			}
 			SetupActions();
 			ScheduleUpdate();
 		}
@@ -134,6 +163,18 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 		base.OnDestroy();
 	}
 
+	public override void ResetToDefault()
+	{
+		base.ResetToDefault();
+		UnscheduleUpdate();
+		Clear();
+		m_Initialized = false;
+		m_Enabled = false;
+		m_NeedUpdate = false;
+		m_WasTransitionRequested = false;
+		m_HasSettledAfterLoad = true;
+	}
+
 	private void ScheduleUpdate()
 	{
 		Game.Instance?.CustomUpdateBeforePhysicsController.AddUnique(this);
@@ -152,12 +193,16 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 		m_StatesRequestQueue.Clear();
 		m_SubTickDeltaTime = 0f;
 		m_SubTicksRemains = 0;
+		m_IsSettled = false;
+		m_SettledStateHash = 0;
 	}
 
 	public override void SetState(ControllableState state)
 	{
 		base.SetState(state);
 		m_StatesRequestQueue.Add(state);
+		m_IsSettled = false;
+		m_SettledStateHash = 0;
 	}
 
 	void IUpdatable.Tick(float delta)
@@ -173,31 +218,16 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 		}
 		using (ProfileScope.New("ControllableAnimator Sim Tick"))
 		{
-			if (m_Enabled)
+			if (m_Enabled && !m_IsSettled)
 			{
-				if (NetworkingManager.IsActive)
-				{
-					for (int i = 0; i < m_SubTicksRemains; i++)
-					{
-						m_Animator.Update(m_SubTickDeltaTime);
-					}
-				}
-				else
-				{
-					m_Animator.Update(m_SubTickDeltaTime * (float)m_SubTicksRemains);
-				}
-				HandleEvents();
+				AdvanceAnimator();
 			}
+			bool hadStateRequest = m_StatesRequestQueue.Count > 0;
 			HandleStateRequests();
 			m_Enabled = base.gameObject.activeInHierarchy;
 			if (!m_Enabled)
 			{
-				if (m_WaitForStateOnLoad && !m_HasSettledAfterLoad)
-				{
-					m_HasSettledAfterLoad = true;
-					Game.Instance?.SceneControllables.NotifySettled(this);
-				}
-				Clear();
+				HandleDeactivated();
 				return;
 			}
 			if (NetworkingManager.IsActive)
@@ -206,14 +236,93 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 			}
 			if (m_WaitForStateOnLoad)
 			{
-				HandleSettleAndHashUpdate();
+				HandleSettleOnLoad();
 			}
-			m_SubTickDeltaTime = delta / 16f;
-			m_SubTicksRemains = 16;
+			if (!m_IsSettled)
+			{
+				m_IsSettled = ComputeIsSettled(hadStateRequest);
+			}
+			UpdateSubTicks(delta);
 		}
 	}
 
-	private void HandleSettleAndHashUpdate()
+	private void AdvanceAnimator()
+	{
+		using (ProfileScope.New("Animator Updates"))
+		{
+			if (NetworkingManager.IsActive)
+			{
+				for (int i = 0; i < m_SubTicksRemains; i++)
+				{
+					m_Animator.Update(m_SubTickDeltaTime);
+				}
+			}
+			else if (m_SubTicksRemains > 0)
+			{
+				m_Animator.Update(m_SubTickDeltaTime * (float)m_SubTicksRemains);
+			}
+			HandleEvents();
+		}
+	}
+
+	private void HandleDeactivated()
+	{
+		if (m_WaitForStateOnLoad && !m_HasSettledAfterLoad)
+		{
+			m_HasSettledAfterLoad = true;
+			Game.Instance?.SceneControllables.NotifySettled(this);
+		}
+		Clear();
+	}
+
+	private void UpdateSubTicks(float delta)
+	{
+		if (m_IsSettled)
+		{
+			m_SubTicksRemains = 0;
+			return;
+		}
+		m_SubTickDeltaTime = delta / 16f;
+		m_SubTicksRemains = 16;
+	}
+
+	private bool ComputeIsSettled(bool hadStateRequest)
+	{
+		if (!m_SkipUpdateWhenSettled)
+		{
+			return false;
+		}
+		if (hadStateRequest)
+		{
+			return false;
+		}
+		if (m_WaitForStateOnLoad && !m_HasSettledAfterLoad)
+		{
+			return false;
+		}
+		if (m_Animator.IsInTransition(0))
+		{
+			return false;
+		}
+		AnimatorStateInfo currentAnimatorStateInfo = m_Animator.GetCurrentAnimatorStateInfo(0);
+		if (m_WasTransitionRequested)
+		{
+			if (currentAnimatorStateInfo.fullPathHash == m_StateHashAtTransitionRequest)
+			{
+				return false;
+			}
+			m_WasTransitionRequested = false;
+		}
+		if (currentAnimatorStateInfo.loop || currentAnimatorStateInfo.normalizedTime < 1f)
+		{
+			return false;
+		}
+		bool result = currentAnimatorStateInfo.fullPathHash == m_SettledStateHash;
+		m_SettledStateHash = currentAnimatorStateInfo.fullPathHash;
+		return result;
+	}
+
+	private void HandleSettleOnLoad()
 	{
 		int fullPathHash = m_Animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
 		if (!m_HasSettledAfterLoad)
@@ -259,23 +368,23 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 				return;
 			}
 			int num = 16 - m_SubTicksRemains;
-			int value = Mathf.RoundToInt(16f * progress) - num;
-			value = Mathf.Clamp(value, 0, m_SubTicksRemains);
-			if (value == 0)
+			int num2 = Mathf.RoundToInt(16f * progress) - num;
+			if (num2 <= 0)
 			{
 				return;
 			}
-			m_SubTicksRemains -= value;
+			num2 = Mathf.Clamp(num2, 0, m_SubTicksRemains);
+			m_SubTicksRemains -= num2;
 			if (NetworkingManager.IsActive)
 			{
-				for (int i = 0; i < value; i++)
+				for (int i = 0; i < num2; i++)
 				{
 					m_Animator.Update(m_SubTickDeltaTime);
 				}
 			}
 			else
 			{
-				m_Animator.Update(m_SubTickDeltaTime * (float)value);
+				m_Animator.Update(m_SubTickDeltaTime * (float)num2);
 			}
 			m_NeedUpdate = true;
 		}
@@ -283,6 +392,8 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 
 	private void SetupActions()
 	{
+		m_ActionsMapObsolete.Clear();
+		m_ActionHolders.Clear();
 		foreach (ActionsOnAnimationEvent item in ActionsOnEvent)
 		{
 			m_ActionsMapObsolete[item.EventId] = item.Actions;
@@ -295,7 +406,7 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 			}
 			else
 			{
-				m_ActionHolders[item2.EventId] = item2.ActionHolders;
+				m_ActionHolders[item2.EventId] = new List<ActionsReference>(item2.ActionHolders);
 			}
 		}
 	}
@@ -324,8 +435,13 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 	{
 		foreach (ControllableState item in m_StatesRequestQueue)
 		{
-			if (item.State.HasValue)
+			if (item.State.HasValue && item.State.Value != m_Animator.GetInteger(State))
 			{
+				if (m_SkipUpdateWhenSettled && !m_WasTransitionRequested)
+				{
+					m_StateHashAtTransitionRequest = m_Animator.GetCurrentAnimatorStateInfo(0).fullPathHash;
+					m_WasTransitionRequested = true;
+				}
 				m_Animator.SetInteger(State, item.State.Value);
 			}
 			if (item.Active.HasValue)

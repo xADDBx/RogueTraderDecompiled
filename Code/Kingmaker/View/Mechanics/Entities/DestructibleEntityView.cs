@@ -1,18 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.SystemMechanics;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Enums;
+using Kingmaker.Localization;
+using Kingmaker.Localization.Shared;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UnitLogic.Mechanics.Blueprints;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View.MapObjects;
+using Kingmaker.View.Mechanics.Destructible;
 using Owlcat.Runtime.Core.Utility;
 using Pathfinding;
 using UnityEngine;
@@ -41,6 +45,11 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 	[ShowIf("m_UseCustomBlueprint")]
 	private BlueprintDestructibleObject.Reference m_CustomBlueprint;
 
+	[SerializeField]
+	[StringCreateWindow(StringCreateWindowAttribute.StringType.Name)]
+	[Tooltip("Overrides the name from the blueprint for this object only. Covers never display a name.")]
+	private SharedStringAsset m_NameOverride;
+
 	public bool m_CanBeAttackedDirectly = true;
 
 	public bool BoundsWithTransform;
@@ -52,11 +61,22 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 
 	private DestructionStage m_DestructionStage;
 
+	private DestructionStagesViewManager[] m_VisualManagers = new DestructionStagesViewManager[0];
+
+	[CanBeNull]
+	private DestructionStageSettings m_PendingNavmeshStage;
+
+	private int m_PendingVisualSwaps;
+
 	private Vector3? m_OvertipPosition;
 
 	private Rect m_CachedBounds;
 
+	private Bounds m_CachedColliderBounds;
+
 	private Vector3 m_PrevPosition;
+
+	private Quaternion m_PrevRotation;
 
 	private bool m_ForceRecalculateBounds = true;
 
@@ -79,6 +99,9 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 		}
 	}
 
+	[CanBeNull]
+	public string NameOverride => m_NameOverride.Or(null)?.String?.Text;
+
 	public BlueprintDestructibleObject Blueprint
 	{
 		get
@@ -92,6 +115,15 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 	}
 
 	public Rect Bounds => CalculateBounds();
+
+	public Bounds ColliderBounds
+	{
+		get
+		{
+			CalculateBounds();
+			return m_CachedColliderBounds;
+		}
+	}
 
 	public Bounds RenderersBounds { get; private set; }
 
@@ -173,6 +205,19 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 				destructionStageSettings.NavmeshModifier.gameObject.SetActive(value: false);
 			}
 		}
+		m_VisualManagers = GetComponentsInChildren<DestructionStagesViewManager>(includeInactive: true);
+	}
+
+	protected override void OnDisable()
+	{
+		base.OnDisable();
+		DestructionStagesViewManager[] visualManagers = m_VisualManagers;
+		for (int i = 0; i < visualManagers.Length; i++)
+		{
+			visualManagers[i].StagesSwitched -= HandleStagesSwitched;
+		}
+		m_PendingNavmeshStage = null;
+		m_PendingVisualSwaps = 0;
 	}
 
 	protected override Color GetHighlightColor()
@@ -184,16 +229,23 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 	{
 		base.OnEnable();
 		GridNavmeshModifier = this.GetComponentNonAlloc<GridNavmeshModifier>();
+		DestructionStagesViewManager[] visualManagers = m_VisualManagers;
+		for (int i = 0; i < visualManagers.Length; i++)
+		{
+			visualManagers[i].StagesSwitched += HandleStagesSwitched;
+		}
 	}
 
 	private Rect CalculateBounds()
 	{
 		Vector3 position = base.transform.position;
-		if (position == m_PrevPosition && !m_ForceRecalculateBounds)
+		Quaternion rotation = base.transform.rotation;
+		if (position == m_PrevPosition && rotation == m_PrevRotation && !m_ForceRecalculateBounds)
 		{
 			return m_CachedBounds;
 		}
 		m_PrevPosition = position;
+		m_PrevRotation = rotation;
 		m_ForceRecalculateBounds = false;
 		Bounds? bounds = null;
 		if (m_Colliders != null)
@@ -232,6 +284,7 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 			valueOrDefault = new Bounds(base.ViewTransform.position, Vector3.one);
 			bounds = valueOrDefault;
 		}
+		m_CachedColliderBounds = bounds.Value;
 		m_CachedBounds = new Rect
 		{
 			xMin = bounds.Value.min.x,
@@ -248,8 +301,41 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 		m_DestructionStage = stage;
 		UpdateHighlight();
 		DestructionStageSettings destructionStageSettings = m_DestructionStages.FirstItem((DestructionStageSettings i) => i.Type == stage);
-		GridNavmeshModifier gridNavmeshModifier = destructionStageSettings?.NavmeshModifier;
-		if (destructionStageSettings != null && gridNavmeshModifier != GridNavmeshModifier)
+		if (onLoad || m_VisualManagers.Length == 0)
+		{
+			m_PendingNavmeshStage = null;
+			m_PendingVisualSwaps = 0;
+			ApplyNavmeshModifier(destructionStageSettings);
+		}
+		else
+		{
+			m_PendingNavmeshStage = destructionStageSettings;
+			m_PendingVisualSwaps = m_VisualManagers.Length;
+		}
+		EventBus.RaiseEvent((IMapObjectEntity)Data, (Action<IDestructibleEntityHandler>)delegate(IDestructibleEntityHandler h)
+		{
+			h.HandleDestructionStageChanged(stage);
+		}, isCheckRuntime: true);
+	}
+
+	private void HandleStagesSwitched()
+	{
+		if (m_PendingVisualSwaps > 0)
+		{
+			m_PendingVisualSwaps--;
+			if (m_PendingVisualSwaps <= 0)
+			{
+				DestructionStageSettings pendingNavmeshStage = m_PendingNavmeshStage;
+				m_PendingNavmeshStage = null;
+				ApplyNavmeshModifier(pendingNavmeshStage);
+			}
+		}
+	}
+
+	private void ApplyNavmeshModifier([CanBeNull] DestructionStageSettings stageSettings)
+	{
+		GridNavmeshModifier gridNavmeshModifier = stageSettings?.NavmeshModifier;
+		if (stageSettings != null && !(gridNavmeshModifier == GridNavmeshModifier))
 		{
 			if (GridNavmeshModifier != null)
 			{
@@ -261,10 +347,6 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 			}
 			GridNavmeshModifier = gridNavmeshModifier;
 		}
-		EventBus.RaiseEvent((IMapObjectEntity)Data, (Action<IDestructibleEntityHandler>)delegate(IDestructibleEntityHandler h)
-		{
-			h.HandleDestructionStageChanged(stage);
-		}, isCheckRuntime: true);
 	}
 
 	protected override void OnDrawGizmosSelected()

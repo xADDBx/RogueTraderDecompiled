@@ -35,6 +35,10 @@ internal static class LogHelper
 		{
 			text = lightweightUnitEntity.Name;
 		}
+		if (entity is DestructibleEntity destructibleEntity)
+		{
+			text = destructibleEntity.Name;
+		}
 		if (text.IsNullOrEmpty() && entity is SimpleCaster simpleCaster)
 		{
 			text = simpleCaster.NameInLog;

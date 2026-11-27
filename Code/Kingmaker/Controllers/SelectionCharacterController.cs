@@ -90,7 +90,7 @@ public class SelectionCharacterController : IControllerStart, IController, ICont
 	{
 		get
 		{
-			if (RootUIContext.Instance.IsSpace)
+			if (RootUIContext.Instance.IsSpace || RootUIContext.Instance.IsProcessionalMap)
 			{
 				return true;
 			}

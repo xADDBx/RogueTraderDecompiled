@@ -44,6 +44,7 @@ public class HideUnit : GameAction
 			if (unitPartPetOwner != null)
 			{
 				unitPartPetOwner.PetIsInGame = Unhide;
+				unitPartPetOwner.SyncPetInGameToOwner();
 			}
 		}
 		void doRun(AbstractUnitEntity abstractUnitEntity)

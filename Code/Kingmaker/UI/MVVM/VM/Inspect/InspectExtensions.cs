@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Common.UnitState;
 using Kingmaker.Code.UI.MVVM.VM.Other;
@@ -56,7 +57,8 @@ public class InspectExtensions
 
 	public static string GetDodge(BaseUnitEntity unit)
 	{
-		return Rulebook.Trigger(new RuleCalculateDodgeChance((UnitEntity)unit)).Result + "%";
+		RuleCalculateDodgeChance ruleCalculateDodgeChance = Rulebook.Trigger(new RuleCalculateDodgeChance((UnitEntity)unit));
+		return UIConfig.Instance.PercentHelper.AddPercentTo(ruleCalculateDodgeChance.UncappedResult);
 	}
 
 	public static string GetMovementPoints(BaseUnitEntity unit)
@@ -69,7 +71,7 @@ public class InspectExtensions
 		List<Buff> list = unit.Buffs.RawFacts;
 		if (!(unit.Blueprint is BlueprintStarship))
 		{
-			list = list.Where((Buff b) => !b.Blueprint.IsStarshipBuff).ToList();
+			list = list.Where((Buff b) => !b.IsStarshipBuff).ToList();
 		}
 		List<TooltipBrickBuff> list2 = (from b in list
 			where !b.Hidden && !b.Blueprint.NeedCollapseStack
@@ -116,7 +118,7 @@ public class InspectExtensions
 		Dictionary<BlueprintBuff, List<Buff>> dictionary = new Dictionary<BlueprintBuff, List<Buff>>();
 		if (!unit.IsStarship())
 		{
-			list = list.Where((Buff b) => !b.Blueprint.IsStarshipBuff).ToList();
+			list = list.Where((Buff b) => !b.IsStarshipBuff).ToList();
 		}
 		foreach (Buff item in list)
 		{

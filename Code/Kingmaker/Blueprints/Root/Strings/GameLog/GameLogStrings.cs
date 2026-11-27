@@ -1,3 +1,4 @@
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 using UnityEngine;
 
 namespace Kingmaker.Blueprints.Root.Strings.GameLog;
@@ -64,6 +65,9 @@ public class GameLogStrings : StringsContainer
 	public GameLogMessage WarhammerParry;
 
 	public GameLogMessage WarhammerBlock;
+
+	[InfoBox("Combat log line for an attack the defender sent into another creature. It replaces the miss line: a redirected attack is not a miss. {target} is the defender who redirected it.")]
+	public GameLogMessage WarhammerRedirect;
 
 	public GameLogMessage WarhammerDodgeAndParry;
 

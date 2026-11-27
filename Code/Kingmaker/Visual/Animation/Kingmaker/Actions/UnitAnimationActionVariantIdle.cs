@@ -84,7 +84,7 @@ public class UnitAnimationActionVariantIdle : UnitAnimationAction
 		{
 			BlueprintCharacterClass @class = handle.UnitClass;
 			ClassOverrideData classOverrideData = ClassOverrides.FirstOrDefault((ClassOverrideData c) => c.Class == @class);
-			if (classOverrideData?.ClipWrappers != null && classOverrideData.ClipWrappers.Count > 0 && handle.Manager.StatefulRandom.value <= classOverrideData.Chance)
+			if (classOverrideData?.ClipWrappers != null && classOverrideData.ClipWrappers.Count > 0 && handle.Manager.IdleStatefulRandom.value <= classOverrideData.Chance)
 			{
 				list = classOverrideData.ClipWrappers;
 			}
@@ -92,7 +92,7 @@ public class UnitAnimationActionVariantIdle : UnitAnimationAction
 		if (RaceOverrides != null && RaceOverrides.Length != 0 && handle.UnitRace != null)
 		{
 			RaceOverrideData raceOverrideData = RaceOverrides.FirstOrDefault((RaceOverrideData c) => c.Race == handle.UnitRace);
-			if (raceOverrideData?.ClipWrappers != null && raceOverrideData.ClipWrappers.Count > 0 && handle.Manager.StatefulRandom.value <= raceOverrideData.Chance)
+			if (raceOverrideData?.ClipWrappers != null && raceOverrideData.ClipWrappers.Count > 0 && handle.Manager.IdleStatefulRandom.value <= raceOverrideData.Chance)
 			{
 				list2 = raceOverrideData.ClipWrappers;
 			}
@@ -106,7 +106,7 @@ public class UnitAnimationActionVariantIdle : UnitAnimationAction
 				goto IL_020f;
 			}
 		}
-		List<AnimationClipWrapper> list3 = ((!(handle.Manager.StatefulRandom.value > 0.5f)) ? ((list != null && list.Count > 0) ? list : list2) : ((list2 != null && list2.Count > 0) ? list2 : list));
+		List<AnimationClipWrapper> list3 = ((!(handle.Manager.IdleStatefulRandom.value > 0.5f)) ? ((list != null && list.Count > 0) ? list : list2) : ((list2 != null && list2.Count > 0) ? list2 : list));
 		clipWrappers = ((list3 != null && list3.Count > 0) ? list3 : clipWrappers);
 		goto IL_020f;
 		IL_020f:
@@ -117,7 +117,7 @@ public class UnitAnimationActionVariantIdle : UnitAnimationAction
 		}
 		else
 		{
-			handle.Variant = handle.Manager.StatefulRandom.Range(0, clipWrappers.Count);
+			handle.Variant = handle.Manager.IdleStatefulRandom.Range(0, clipWrappers.Count);
 			handle.StartClip(clipWrappers[handle.Variant]);
 		}
 	}

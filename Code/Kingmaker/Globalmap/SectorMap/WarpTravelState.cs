@@ -57,6 +57,12 @@ public class WarpTravelState : IHashable
 	public List<BlueprintComponentReference<EtudeTriggerActionInWarpDelayed>> TriggeredEtudeInMiddleOfJump = new List<BlueprintComponentReference<EtudeTriggerActionInWarpDelayed>>();
 
 	[JsonProperty]
+	public bool IsArrivalPending;
+
+	[JsonProperty]
+	public bool IsArrivalBookEventPending;
+
+	[JsonProperty]
 	public bool AllRoutesNotDeadlyFlag;
 
 	[JsonProperty]
@@ -126,6 +132,8 @@ public class WarpTravelState : IHashable
 				result.Append(ref val7);
 			}
 		}
+		result.Append(ref IsArrivalPending);
+		result.Append(ref IsArrivalBookEventPending);
 		result.Append(ref AllRoutesNotDeadlyFlag);
 		result.Append(ref AllRoutesNotDeadlyChanged);
 		result.Append(ref CreateNewPassageCost);

@@ -334,7 +334,7 @@ public class Utilities
 			PFLog.Default.Log("Cannot get area designer for null area.");
 			return "";
 		}
-		string enumDescription = GetEnumDescription(area.Author);
+		string enumDescription = GetEnumDescription(area.AreaDesigner);
 		if (enumDescription == null)
 		{
 			PFLog.Default.Log("Cannot get area designer for area [{0}]", area.Name);

@@ -15,7 +15,15 @@ public class CheckAbilityWeaponIsInPrimarySlot : PropertyGetter, PropertyContext
 
 	protected override int GetBaseValue()
 	{
-		if (!(this.GetAbilityWeapon()?.HoldingSlot is HandSlot handSlot) || handSlot.IsPrimaryHand != !m_IsSecondarySlot)
+		if (!(this.GetAbilityWeapon()?.HoldingSlot is HandSlot handSlot))
+		{
+			return 0;
+		}
+		if (handSlot.IsPrimaryHand == !m_IsSecondarySlot)
+		{
+			return 1;
+		}
+		if (!handSlot.HeldInTwoHands())
 		{
 			return 0;
 		}
@@ -24,6 +32,6 @@ public class CheckAbilityWeaponIsInPrimarySlot : PropertyGetter, PropertyContext
 
 	protected override string GetInnerCaption(bool useLineBreaks)
 	{
-		return "Ability Weapon is in the " + (m_IsSecondarySlot ? "secondary" : "primary") + " hand slot";
+		return "Ability Weapon is in the " + (m_IsSecondarySlot ? "secondary" : "primary") + " hand slot (two-handed counts for both)";
 	}
 }

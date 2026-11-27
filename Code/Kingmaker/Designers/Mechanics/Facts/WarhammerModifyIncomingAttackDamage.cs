@@ -168,7 +168,7 @@ public class WarhammerModifyIncomingAttackDamage : UnitFactComponentDelegate, IT
 		ComponentData componentData = RequestTransientData<ComponentData>();
 		if (CheckConditions(evt, evt.SourceAbility))
 		{
-			bool flag = evt.SourceAbility?.Weapon != null && evt.SourceAbility.Weapon.Blueprint.IsMelee;
+			bool flag = evt.SourceAbility?.IsMelee ?? false;
 			if (ActionsOnlyOnMelee && !flag)
 			{
 				return;

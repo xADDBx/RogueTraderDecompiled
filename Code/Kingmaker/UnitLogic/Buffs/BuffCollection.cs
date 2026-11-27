@@ -11,6 +11,7 @@ using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Newtonsoft.Json;
 using Owlcat.Runtime.Core.Utility;
@@ -22,8 +23,11 @@ public class BuffCollection : MechanicEntityFactsCollection<Buff>
 {
 	public class RemoveByRank : ContextData<RemoveByRank>
 	{
+		public bool Enabled;
+
 		protected override void Reset()
 		{
+			Enabled = false;
 		}
 	}
 
@@ -87,7 +91,7 @@ public class BuffCollection : MechanicEntityFactsCollection<Buff>
 			return null;
 		}
 		BlueprintBuff blueprint = fact.Blueprint;
-		if (!blueprint.StayOnDeath && !(Owner is BaseUnitEntity { State: null }) && Owner.LifeState.IsDead)
+		if (((Owner.GetOptional<UnitPartBuffFlagsOverride>()?.GetEffectiveFlags(blueprint) ?? blueprint.FlagsMask) & BlueprintBuff.Flags.StayOnDeath) == 0 && !(Owner is BaseUnitEntity { State: null }) && Owner.LifeState.IsDead)
 		{
 			return null;
 		}
@@ -141,7 +145,8 @@ public class BuffCollection : MechanicEntityFactsCollection<Buff>
 
 	protected override Buff PrepareFactForDetach(Buff fact)
 	{
-		if (!ContextData<RemoveByRank>.Current || fact.GetRank() <= 1)
+		RemoveByRank current = ContextData<RemoveByRank>.Current;
+		if (current == null || !current.Enabled || fact.GetRank() <= 1)
 		{
 			return fact;
 		}

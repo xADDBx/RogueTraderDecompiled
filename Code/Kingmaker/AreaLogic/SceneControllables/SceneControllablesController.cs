@@ -65,6 +65,7 @@ public class SceneControllablesController : IControllerStop, IController, IAreaL
 			controllable.ResetUniqueId();
 		}
 		m_Components[controllable.UniqueId] = controllable;
+		controllable.RegisteredGameInstance = Game.Instance;
 		if (!CurrentState.TryGetValue(controllable.UniqueId, out var state))
 		{
 			state = controllable.GetDefaultState();
@@ -123,11 +124,16 @@ public class SceneControllablesController : IControllerStop, IController, IAreaL
 	{
 		InitState();
 		m_AwaitingSettle.Clear();
-		ControllableComponent[] array = UnityEngine.Object.FindObjectsOfType<ControllableComponent>(includeInactive: true);
+		ControllableComponent[] array = UnityEngine.Object.FindObjectsByType<ControllableComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 		Array.Sort(array, (ControllableComponent a, ControllableComponent b) => string.Compare(a.UniqueId, b.UniqueId, StringComparison.Ordinal));
 		ControllableComponent[] array2 = array;
 		foreach (ControllableComponent controllableComponent in array2)
 		{
+			Game registeredGameInstance = controllableComponent.RegisteredGameInstance;
+			if (registeredGameInstance != null && registeredGameInstance != Game.Instance)
+			{
+				controllableComponent.ResetToDefault();
+			}
 			controllableComponent.GatherStateAtStartUp();
 			ControllableAnimator controllableAnimator = controllableComponent as ControllableAnimator;
 			controllableAnimator?.Setup();

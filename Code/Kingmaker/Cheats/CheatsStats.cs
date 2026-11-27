@@ -30,8 +30,8 @@ internal class CheatsStats : IGlobalRulebookHandler<RulePerformSkillCheck>, IRul
 	{
 		if (BuildModeUtility.CheatsEnabled)
 		{
-			SmartConsole.RegisterCommand("set_stat", "Setting stat on selected users; If zero characters selected setting stat on main character; To see all paramater call command without any", SetStat);
-			SmartConsole.RegisterCommand("dump_skillchecks_info", DumpSkillchecksInfo);
+			SmartConsole.RegisterCommand("set_stat", "Sets a stat (StatType name, value) on the selected units, or on the main character if none are selected; call with no argument to list all stat names.", SetStat);
+			SmartConsole.RegisterCommand("dump_skillchecks_info", "Logs and clipboard-copies passed/failed skill-check counts per stat; pass false to keep the tally (default clears it).", DumpSkillchecksInfo);
 		}
 	}
 
@@ -63,7 +63,7 @@ internal class CheatsStats : IGlobalRulebookHandler<RulePerformSkillCheck>, IRul
 				{
 					foreach (BaseUnitEntity item in list)
 					{
-						item.Stats.GetStat(value).BaseValue = paramInt ?? 1;
+						item.Stats.GetStatRaw(value).BaseValue = paramInt ?? 1;
 					}
 					return;
 				}

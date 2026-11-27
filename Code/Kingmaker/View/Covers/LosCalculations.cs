@@ -91,11 +91,13 @@ public static class LosCalculations
 		}
 	}
 
+	public const int EyeHeight = 1500;
+
 	public static readonly Vector3 EyeShift = Vector3.up * 1.5f;
 
-	private const int HalfCoverMin = 500;
+	public const int HalfCoverMin = 500;
 
-	private const int FullCoverMin = 1500;
+	public const int FullCoverMin = 1500;
 
 	private const float HeightThreshold = 1f;
 
@@ -274,7 +276,7 @@ public static class LosCalculations
 			obstacle = default(Obstacle);
 			return false;
 		}
-		if (isMelee && Math.Abs(from.Vector3Position.y - to.Vector3Position.y) > 1.Cells().Meters)
+		if (isMelee && from.GetHeightGap(to) > 1.Cells().Meters)
 		{
 			obstacle = default(Obstacle);
 			return false;

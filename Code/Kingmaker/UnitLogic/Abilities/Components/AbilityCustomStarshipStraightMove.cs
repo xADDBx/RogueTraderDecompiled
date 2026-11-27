@@ -38,7 +38,7 @@ public class AbilityCustomStarshipStraightMove : AbilityCustomLogic
 			List<GraphNode> list2 = new List<GraphNode>();
 			CustomGridNodeBase customGridNodeBase2 = customGridNodeBase;
 			int value = straightMoveLength.GetValue(new PropertyContext(starship, null));
-			while (customGridNodeBase.CellDistanceTo(customGridNodeBase2) <= value)
+			while (customGridNodeBase2 != null && customGridNodeBase.CellDistanceTo(customGridNodeBase2) <= value)
 			{
 				list.Add(customGridNodeBase2.Vector3Position);
 				list2.Add(customGridNodeBase2);

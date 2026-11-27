@@ -100,7 +100,7 @@ public class LosTypeDisplay : MonoBehaviour
 
 	private void UpdateAllMarkers()
 	{
-		if (Game.Instance.CurrentMode == GameModeType.None || Game.Instance.CurrentMode == GameModeType.GlobalMap || Game.Instance.CurrentMode == GameModeType.SpaceCombat || Game.Instance.CurrentMode == GameModeType.StarSystem || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap)
+		if (Game.Instance.CurrentMode == GameModeType.None || Game.Instance.CurrentMode == GameModeType.GlobalMap || Game.Instance.CurrentMode == GameModeType.SpaceCombat || Game.Instance.CurrentMode == GameModeType.StarSystem || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap || Game.Instance.CurrentMode == GameModeType.CutsceneProcessionalMap)
 		{
 			ClearAllMarkers();
 			return;

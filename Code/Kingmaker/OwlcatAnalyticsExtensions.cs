@@ -9,7 +9,7 @@ namespace Kingmaker;
 
 public static class OwlcatAnalyticsExtensions
 {
-	[Cheat(Name = "send_fatal_error")]
+	[Cheat(Name = "send_fatal_error", Description = "Sends a fatal-error analytics event with the given message.", Category = "Reporting")]
 	public static void SendFatalError(string message)
 	{
 		OwlcatAnalytics.Instance.SendFatalError(message);

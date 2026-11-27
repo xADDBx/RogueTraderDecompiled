@@ -43,6 +43,7 @@ public static class GraphUpdateRouter
 	public static void ForceUpdateAll()
 	{
 		Disabled.Clear();
+		DestructibleCoverPassabilityUtils.ClearCoverGroundY();
 		foreach (NavmeshClipper item in NavmeshClipper.allEnabled)
 		{
 			item.ForceUpdate();
@@ -60,22 +61,30 @@ public static class GraphUpdateRouter
 
 	private static void OnDisable(NavmeshClipper clipper)
 	{
-		if (!UpdateCurrentPosImpl(clipper))
+		Bounds bounds = BoundsFromRect(clipper.GetBounds(GraphTransform.identityTransform));
+		if (!QueueRect(bounds, 0))
 		{
-			Rect bounds = clipper.GetBounds(GraphTransform.identityTransform);
-			Bounds item = new Bounds(bounds.center.To3D(), bounds.size.To3D(1000f));
-			Disabled.Add(item);
+			Disabled.Add(bounds);
 		}
 	}
 
 	private static bool UpdateCurrentPosImpl(NavmeshClipper clipper)
 	{
-		int tag = 0;
+		int num = 0;
 		if (clipper is INodesTagProvider nodesTagProvider)
 		{
-			tag = nodesTagProvider.Tag;
+			num = nodesTagProvider.Tag;
 		}
-		return QueueRect(BoundsFromRect(clipper.GetBounds(GraphTransform.identityTransform)), tag);
+		Bounds bounds = BoundsFromRect(clipper.GetBounds(GraphTransform.identityTransform));
+		if (!QueueRect(bounds, num))
+		{
+			return false;
+		}
+		if (num == 30 && clipper is GridNavmeshModifier gridNavmeshModifier)
+		{
+			DestructibleCoverPassabilityUtils.RecordCoverGroundY(bounds, gridNavmeshModifier.GroundY);
+		}
+		return true;
 	}
 
 	private static void UpdatePrevPosImpl(NavmeshClipper clipper)

@@ -70,9 +70,9 @@ public class RuleCalculateStatsWeapon : RulebookOptionalTargetEvent
 
 	public int ResultRateOfFire => RateOfFireModifiers.Value;
 
-	public StatType MeleeDamageStat => MeleeDamageStats.MaxBy((StatType p) => (base.InitiatorUnit?.Stats.GetStat(p)?.ModifiedValue).GetValueOrDefault());
+	public StatType MeleeDamageStat => MeleeDamageStats.MaxBy((StatType p) => (base.InitiatorUnit?.Stats.GetStatRaw(p)?.ModifiedValue).GetValueOrDefault());
 
-	public StatType RangedAreaDamageStat => RangedAreaDamageStats.MaxBy((StatType p) => (base.InitiatorUnit?.Stats.GetStat(p)?.ModifiedValue).GetValueOrDefault());
+	public StatType RangedAreaDamageStat => RangedAreaDamageStats.MaxBy((StatType p) => (base.InitiatorUnit?.Stats.GetStatRaw(p)?.ModifiedValue).GetValueOrDefault());
 
 	public RuleCalculateStatsWeapon([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] AbilityData ability, [CanBeNull] DamageData baseDamageOverride = null, [CanBeNull] int? basePenetrationOverride = null)
 		: this(initiator, target, ability?.Weapon, ability, baseDamageOverride, basePenetrationOverride)

@@ -1,4 +1,5 @@
 using System;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.Globalmap.Blueprints.Exploration;
 using Kingmaker.Globalmap.SystemMap;
@@ -22,12 +23,17 @@ public class PointOfInterestResources : BasePointOfInterest, IHashable
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status != ExplorationStatus.Explored)
 		{
+			if (!(entity is StarSystemObjectEntity starSystemObjectEntity))
+			{
+				PFLog.Default.Warning("PointOfInterestResources is only supported on a star system object, got " + entity?.GetType().Name);
+				return;
+			}
 			base.Interact(entity);
-			entity.AddResource(Blueprint.ExplorationResource.Resource.Get(), Blueprint.ExplorationResource.Count);
+			starSystemObjectEntity.AddResource(Blueprint.ExplorationResource.Resource.Get(), Blueprint.ExplorationResource.Count);
 			ChangeStatusToInteracted();
 		}
 	}

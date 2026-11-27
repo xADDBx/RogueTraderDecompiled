@@ -26,6 +26,16 @@ public class BlueprintUISound : BlueprintScriptableObject
 	}
 
 	[Serializable]
+	public class UISoundTurnTimer
+	{
+		public UISound TurnTimerShow;
+
+		public UISound TurnTimerHide;
+
+		public UISound TurnTimerTick;
+	}
+
+	[Serializable]
 	public class UISoundCharacter
 	{
 		public UISound NewLevelNotification;
@@ -642,6 +652,32 @@ public class BlueprintUISound : BlueprintScriptableObject
 		public UISound AugmentAmbientLoopStop;
 	}
 
+	[Serializable]
+	public class UISoundProcessionalMap
+	{
+		[Tooltip("Posted on the map object that has just appeared, so it is positional.")]
+		public UISound NodeAppear;
+
+		public UISound NodeHover;
+
+		public UISound MapReveal;
+
+		[Tooltip("Posted on the head of a route line while it is drawn in, once per Route Draw Interval, so it is positional.")]
+		public UISound RouteDraw;
+
+		[Tooltip("Seconds between two Route Draw sounds of one route.")]
+		public float RouteDrawInterval = 0.15f;
+
+		public UISound ScanAnimation;
+
+		public UISound BarkShow;
+
+		public UISound RepairDialogShow;
+
+		[Tooltip("Played when the ship's health drops into the red alert state.")]
+		public UISound LowHealthAlert;
+	}
+
 	[Tooltip("This event will be assigned to missing UISounds when \"Fix Missing Events\" button is clicked.")]
 	public UISound DoNothingEvent;
 
@@ -714,6 +750,8 @@ public class BlueprintUISound : BlueprintScriptableObject
 
 	public UISoundEtudeCounter EtudeCounterSound;
 
+	public UISoundTurnTimer TurnTimer;
+
 	public UISoundLoadingScreen LoadingScreen;
 
 	public UISoundMainMenu MainMenu;
@@ -731,4 +769,6 @@ public class BlueprintUISound : BlueprintScriptableObject
 	public UISoundAugmentationsWindow AugmentationsWindow;
 
 	public UILevelupBottomButtons LevelupBottomButtons;
+
+	public UISoundProcessionalMap ProcessionalMap;
 }

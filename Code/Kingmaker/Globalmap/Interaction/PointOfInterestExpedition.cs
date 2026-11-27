@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints.Loot;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.Globalmap.Blueprints.Exploration;
 using Kingmaker.Globalmap.Blueprints.SystemMap;
@@ -29,9 +30,14 @@ public class PointOfInterestExpedition : BasePointOfInterest, IHashable
 	{
 	}
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
-		m_Sso = entity.Blueprint;
+		if (!(entity is StarSystemObjectEntity starSystemObjectEntity))
+		{
+			PFLog.Default.Warning("PointOfInterestExpedition is only supported on a star system object, got " + entity?.GetType().Name);
+			return;
+		}
+		m_Sso = starSystemObjectEntity.Blueprint;
 		EventBus.RaiseEvent(delegate(IExplorationExpeditionHandler h)
 		{
 			h.HandlePointOfInterestExpeditionInteraction(this);

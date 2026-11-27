@@ -1,10 +1,10 @@
 using System;
 using Kingmaker.Controllers.Dialog;
 using Kingmaker.DialogSystem.Blueprints;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence.JsonUtility;
 using Kingmaker.GameCommands;
 using Kingmaker.Globalmap.Blueprints.Exploration;
-using Kingmaker.Globalmap.SystemMap;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using StateHasher.Core;
@@ -17,7 +17,7 @@ public class PointOfInterestBookEvent : BasePointOfInterest, IDialogInteractionH
 {
 	public new BlueprintPointOfInterestBookEvent Blueprint => (BlueprintPointOfInterestBookEvent)base.Blueprint;
 
-	public override void Interact(StarSystemObjectEntity entity)
+	public override void Interact(MechanicEntity entity)
 	{
 		if (base.Status != ExplorationStatus.Explored)
 		{

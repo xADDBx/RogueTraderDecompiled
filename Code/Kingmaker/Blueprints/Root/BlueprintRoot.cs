@@ -7,6 +7,7 @@ using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Camera;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root.Fx;
+using Kingmaker.Console.PS5;
 using Kingmaker.Console.PS5.PSNObjects;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Properties;
@@ -238,6 +239,9 @@ public class BlueprintRoot : BlueprintScriptableObject
 	[SerializeField]
 	private BlueprintPSNObjectsRootReference m_PSNObjects;
 
+	[SerializeField]
+	private BlueprintPSStoreRegionsReference m_PSStoreRegions;
+
 	[Header("AssassinLethality")]
 	[ValidateNotNull]
 	[SerializeField]
@@ -351,6 +355,8 @@ public class BlueprintRoot : BlueprintScriptableObject
 	public FamiliarsRoot FamiliarsRoot => m_FamiliarsRoot.Get();
 
 	public BlueprintPSNObjectsRoot PSNObjects => m_PSNObjects.Get();
+
+	public BlueprintPSStoreRegions PSStoreRegions => m_PSStoreRegions?.Get();
 
 	public PropertyCalculator AssassinLethalityProperty => m_AssassinLethalityPropertyRef?.Get().Value;
 

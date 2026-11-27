@@ -33,7 +33,7 @@ public class OffensiveActionsController : IController, IApplyAbilityEffectHandle
 
 	private static void RaiseEvents(MechanicEntity initiator, MechanicEntity target)
 	{
-		if (!(initiator is BaseUnitEntity entity))
+		if (initiator == target || !(initiator is BaseUnitEntity entity))
 		{
 			return;
 		}

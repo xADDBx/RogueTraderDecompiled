@@ -93,7 +93,7 @@ public class UnitRoamingController : IControllerTick, IController, IRoamingTurnE
 		}
 		if (part.CachedTargetPosition.HasValue && (part.CachedTargetPosition.Value - unit.Position).ToXZ().sqrMagnitude > 0.09f)
 		{
-			part.PathInProcess = PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, part.CachedTargetPosition.Value, 0.3f, 1, delegate(ForcedPath path)
+			part.PathInProcess = RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, part.CachedTargetPosition.Value, 0.3f, 1, delegate(ForcedPath path)
 			{
 				part.PathInProcess = null;
 				if (path.error)

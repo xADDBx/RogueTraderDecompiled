@@ -76,7 +76,7 @@ internal static class CheatsTransfer
 			{
 				CheatsHelper.Run("local_teleport @cursor @selectedUnits");
 			});
-			SmartConsole.RegisterCommand("teleport", Teleport);
+			SmartConsole.RegisterCommand("teleport", "Teleports the party to an area and coordinates (area, x, y, z, cameraX, cameraY, cameraZ); loads the area first if different.", Teleport);
 		}
 		if (PlayerPrefs.GetInt("locs_alias", 0) != 1)
 		{
@@ -91,13 +91,13 @@ internal static class CheatsTransfer
 		}
 	}
 
-	[Cheat(Name = "tp2loc", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "tp2loc", Description = "Loads the area at the given enter point (teleport to a location).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Teleport")]
 	public static void Tp2Loc(BlueprintAreaEnterPoint enterPoint)
 	{
 		Game.Instance.LoadArea(enterPoint, AutoSaveMode.None);
 	}
 
-	[Cheat(Name = "list_locs", ExecutionPolicy = ExecutionPolicy.All)]
+	[Cheat(Name = "list_locs", Description = "Logs all area enter points (optionally filtered by name substring) with their localized area names.", Category = "Teleport", ExecutionPolicy = ExecutionPolicy.All)]
 	public static void ListLocs(string nameSubstring)
 	{
 		foreach (BlueprintAreaEnterPoint scriptableObject in Utilities.GetScriptableObjects<BlueprintAreaEnterPoint>())
@@ -109,7 +109,7 @@ internal static class CheatsTransfer
 		}
 	}
 
-	[Cheat(Name = "locs_alias", Description = "Enable/disable commands tp2loc_*location*", ExampleArgs = "True, true, false")]
+	[Cheat(Name = "locs_alias", Description = "Enables/disables the per-location tp2loc_<name> alias commands (true/false).", Category = "Teleport", ExampleArgs = "True, true, false")]
 	public static string EnableLocsAlias(string arg)
 	{
 		arg = arg.ToLower();
@@ -126,7 +126,7 @@ internal static class CheatsTransfer
 		return "Use true/false";
 	}
 
-	[Cheat(Name = "local_teleport", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "local_teleport", Description = "Teleports the given units to a position in the current area (snaps to the grid in turn-based combat).", Category = "Teleport", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void LocalTeleport(Vector3 tpPosition, string selectedUnits)
 	{
 		LocalTeleport(tpPosition, from x in Utilities.GetArguments(selectedUnits)
@@ -135,7 +135,7 @@ internal static class CheatsTransfer
 			select x);
 	}
 
-	[Cheat(Name = "party_teleport", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "party_teleport", Description = "Teleports the currently selected units to a position in the current area.", Category = "Teleport", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void LocalTeleport(Vector3 tpPosition)
 	{
 		LocalTeleport(tpPosition, Game.Instance.SelectionCharacter.SelectedUnits);
@@ -189,7 +189,7 @@ internal static class CheatsTransfer
 		}
 	}
 
-	[Cheat(Name = "get_position", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "get_position", Description = "Logs each party member's position and the camera position.", Category = "Teleport", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static string GetPosition()
 	{
 		StringBuilder stringBuilder = new StringBuilder();
@@ -212,7 +212,7 @@ internal static class CheatsTransfer
 		CameraRig.Instance.ScrollToImmediately(new Vector3(cameraX, cameraY, cameraZ));
 	}
 
-	[Cheat(Name = "list_game_presets", ExecutionPolicy = ExecutionPolicy.All)]
+	[Cheat(Name = "list_game_presets", Description = "Logs all area-preset blueprint names (sorted).", Category = "Saves", ExecutionPolicy = ExecutionPolicy.All)]
 	public static void ListGamePresets()
 	{
 		foreach (string item in from p in Utilities.GetBlueprintNames<BlueprintAreaPreset>()
@@ -223,7 +223,7 @@ internal static class CheatsTransfer
 		}
 	}
 
-	[Cheat(Name = "new_game", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "new_game", Description = "Starts a new game from the given area preset (returns to the main menu first).", Category = "Saves", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void StartNewGame(BlueprintAreaPreset preset)
 	{
 		LoadingProcess.Instance.StartCoroutine(NewGameCoroutine(preset));

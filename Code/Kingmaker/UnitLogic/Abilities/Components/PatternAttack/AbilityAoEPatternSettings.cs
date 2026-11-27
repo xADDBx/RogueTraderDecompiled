@@ -33,6 +33,10 @@ public class AbilityAoEPatternSettings : IAbilityAoEPatternProvider
 	[ShowIf("CanBeDirectional")]
 	private bool m_Directional;
 
+	[InfoBox("The cells the caster stands on are cut out of the pattern")]
+	[SerializeField]
+	private bool m_ExcludeCaster;
+
 	public bool CalculateAttackFromPatternCentre;
 
 	private AoEPattern m_OverridePattern;
@@ -50,6 +54,8 @@ public class AbilityAoEPatternSettings : IAbilityAoEPatternProvider
 	bool IAbilityAoEPatternProvider.CalculateAttackFromPatternCentre => CalculateAttackFromPatternCentre;
 
 	public bool ExcludeUnwalkable => false;
+
+	public bool ExcludeCaster => m_ExcludeCaster;
 
 	TargetType IAbilityAoEPatternProvider.Targets => Targets;
 
@@ -76,6 +82,13 @@ public class AbilityAoEPatternSettings : IAbilityAoEPatternProvider
 	public void OverridePattern(AoEPattern pattern)
 	{
 		m_OverridePattern = pattern;
+	}
+
+	public AbilityAoEPatternSettings Clone()
+	{
+		AbilityAoEPatternSettings obj = (AbilityAoEPatternSettings)MemberwiseClone();
+		obj.m_OverridePattern = null;
+		return obj;
 	}
 
 	public OrientedPatternData GetOrientedPattern(IAbilityDataProviderForPattern ability, CustomGridNodeBase casterNode, CustomGridNodeBase targetNode, bool coveredTargetsOnly = false)

@@ -1,4 +1,6 @@
 using System;
+using JetBrains.Annotations;
+using Kingmaker.UnitLogic.Mechanics.Damage;
 
 namespace Kingmaker.UnitLogic.Abilities;
 
@@ -9,6 +11,9 @@ public class DamagePredictionData
 	public int MaxDamage;
 
 	public int Penetration;
+
+	[CanBeNull]
+	public DamageData WeaponDamageData;
 
 	public static DamagePredictionData operator +(DamagePredictionData lhs, DamagePredictionData rhs)
 	{

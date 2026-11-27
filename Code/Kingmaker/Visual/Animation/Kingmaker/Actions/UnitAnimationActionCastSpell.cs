@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Designers.Mechanics.Buffs;
-using Kingmaker.EntitySystem;
 using Kingmaker.Utility;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.View.Animation;
@@ -110,7 +109,7 @@ public class UnitAnimationActionCastSpell : UnitAnimationAction
 		{
 			handle.IsSkipped = true;
 			handle.Release();
-			RestoreLoopAnimation(handle);
+			PlayLoopAnimationByBuff.RestoreLoopAction(handle.Unit.Data, handle.Unit.AnimationManager);
 			return;
 		}
 		CastAnimationStyle castStyle = handle.CastStyle;
@@ -145,16 +144,8 @@ public class UnitAnimationActionCastSpell : UnitAnimationAction
 		if (handle.SpecialCastBehaviour != SpecialBehaviourType.NoCast && handle.IsPrecastFinished)
 		{
 			base.OnTransitionOutStarted(handle);
-			RestoreLoopAnimation(handle);
+			PlayLoopAnimationByBuff.RestoreLoopAction(handle.Unit.Data, handle.Unit.AnimationManager);
 		}
-	}
-
-	private static void RestoreLoopAnimation(UnitAnimationActionHandle handle)
-	{
-		handle.Unit.Data.Facts.GetAll((EntityFact ef) => ef.GetComponent<PlayLoopAnimationByBuff>() != null).FirstOrDefault()?.CallComponents(delegate(PlayLoopAnimationByBuff playLoop)
-		{
-			playLoop.TrySetAction(handle.Unit.AnimationManager, skipEnter: true);
-		});
 	}
 
 	public override void OnUpdate(UnitAnimationActionHandle handle, float deltaTime)

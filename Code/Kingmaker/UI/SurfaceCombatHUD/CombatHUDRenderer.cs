@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Controllers.TurnBased;
+using Kingmaker.Controllers.Units;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.Pathfinding;
@@ -20,7 +21,7 @@ using UnityEngine.Pool;
 
 namespace Kingmaker.UI.SurfaceCombatHUD;
 
-public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, IUnitMovableAreaHandler, ISubscriber<IMechanicEntity>, IAreaEffectHandler, ISubscriber<IAreaEffectEntity>, IAreaHandler, INetRoleSetHandler, IInGameHandler, ISubscriber<IEntity>
+public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscriber, ITurnBasedModeResumeHandler, IUnitMovableAreaHandler, ISubscriber<IMechanicEntity>, IAreaEffectHandler, ISubscriber<IAreaEffectEntity>, IAreaEffectPatternChangedHandler, IAreaHandler, INetRoleSetHandler, IInGameHandler, ISubscriber<IEntity>
 {
 	public struct AbilityAreaHudInfo
 	{
@@ -39,6 +40,8 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		public bool ignorePatternPrimaryAreaByDefault;
 
 		public CombatHudCommandSetAsset combatHudCommandsOverride;
+
+		public IReadOnlyList<CustomGridNodeBase> contourNodes;
 	}
 
 	private enum AreaDisplayMode
@@ -169,6 +172,8 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 
 	private readonly CombatHubCollectionAreaSource m_SecondaryAoeArea = new CombatHubCollectionAreaSource();
 
+	private readonly CombatHubCollectionAreaSource m_ContourArea = new CombatHubCollectionAreaSource();
+
 	private readonly RingAreaSource m_WeaponEffectiveRangeArea = new RingAreaSource();
 
 	private StratagemAreaCollection m_AllyStratagemAreas;
@@ -189,6 +194,8 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 
 	private bool m_SecondaryAoeAreaValid;
 
+	private bool m_ContourAreaValid;
+
 	private bool m_WeaponEffectiveRangeAreaValid;
 
 	private bool m_PendingRefresh;
@@ -196,6 +203,8 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 	private float m_HighlightSpaceMovementAreaStartTime;
 
 	private CombatHudCommandSetAsset m_AbilityCommandsOverride;
+
+	private int m_MovementAreaRequestId;
 
 	private readonly ObjectPool<CombatHubCollectionAreaSource> m_CollectionAreaSourcePool = new ObjectPool<CombatHubCollectionAreaSource>(() => new CombatHubCollectionAreaSource(), null, delegate(CombatHubCollectionAreaSource source)
 	{
@@ -337,6 +346,14 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		}
 	}
 
+	void IAreaEffectPatternChangedHandler.HandleAreaEffectPatternChanged()
+	{
+		if (EventInvokerExtensions.Entity is AreaEffectEntity areaEffectEntity)
+		{
+			RegisterArea(areaEffectEntity);
+		}
+	}
+
 	private void RegisterArea(AreaEffectEntity areaEffectEntity)
 	{
 		NodeList patternNodes = areaEffectEntity.GetPatternCoveredNodes();
@@ -357,15 +374,8 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 
 	private void UnregisterArea(AreaEffectEntity areaEffectEntity)
 	{
-		MechanicEntity maybeCaster = areaEffectEntity.Context.MaybeCaster;
-		if (maybeCaster == null || maybeCaster.IsPlayerFaction)
-		{
-			m_PendingRefresh |= m_AllyStratagemAreas.CleanupArea(areaEffectEntity);
-		}
-		else
-		{
-			m_PendingRefresh |= m_HostileStratagemAreas.CleanupArea(areaEffectEntity);
-		}
+		m_PendingRefresh |= m_AllyStratagemAreas.CleanupArea(areaEffectEntity);
+		m_PendingRefresh |= m_HostileStratagemAreas.CleanupArea(areaEffectEntity);
 	}
 
 	public void HandleSetUnitMovableArea(List<GraphNode> nodes)
@@ -384,7 +394,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		if (m_MovementAreaDisplayEnabled)
 		{
 			m_MovementAreaDisplayEnabled = false;
-			if (EvaluateAreaDisplayMode() == AreaDisplayMode.Default)
+			if (EvaluateAreaDisplayMode() == AreaDisplayMode.Default && !IsActiveUnitCurrentAndInDeploymentPhase())
 			{
 				ShowDefaultAreas();
 			}
@@ -483,8 +493,10 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		{
 			PopulateActiveUnitArea();
 			PopulateAttackOfOpportunityArea();
-			PopulateMovementArea(movementNodes);
-			UpdateSurfaceRenderer();
+			if (TryPopulateMovementAreaSynchronously(movementNodes))
+			{
+				UpdateSurfaceRenderer();
+			}
 		}
 		catch
 		{
@@ -525,6 +537,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 			{
 				PopulateAbilityPatternAreas(abilityAreaHudInfo.pattern, buildPrimaryArea);
 			}
+			PopulateContourArea(abilityAreaHudInfo.contourNodes);
 			UpdateSurfaceRenderer();
 		}
 		catch
@@ -545,6 +558,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		m_MaxRangeArea.Clear();
 		m_PrimaryAoeArea.Clear();
 		m_SecondaryAoeArea.Clear();
+		m_ContourArea.Clear();
 		m_WeaponEffectiveRangeArea.Clear();
 		m_MovementAreaValid = false;
 		m_ActiveUnitAreaValid = false;
@@ -553,6 +567,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		m_MaxRangeAreaValid = false;
 		m_PrimaryAoeAreaValid = false;
 		m_SecondaryAoeAreaValid = false;
+		m_ContourAreaValid = false;
 		m_WeaponEffectiveRangeAreaValid = false;
 		m_AbilityCommandsOverride = null;
 	}
@@ -599,33 +614,76 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		}
 	}
 
-	private void PopulateMovementArea(List<GraphNode> movementNodes)
+	private bool TryPopulateMovementAreaSynchronously(List<GraphNode> movementNodes)
 	{
-		if (m_SpaceCombatMovementAreaDisplayEnabled || m_ActiveUnit == null || !m_ActiveUnit.IsMyNetRole())
+		if (m_SpaceCombatMovementAreaDisplayEnabled)
 		{
-			return;
+			return true;
 		}
-		m_MovementAreaValid = true;
-		if (movementNodes == null && Game.Instance.UnitMovableAreaController.DeploymentPhase && Game.Instance.UnitMovableAreaController.CurrentUnit == m_ActiveUnit)
+		if (m_ActiveUnit == null || !m_ActiveUnit.IsMyNetRole())
 		{
-			movementNodes = Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea;
+			return true;
 		}
-		if (movementNodes == null)
+		UnitMovableAreaController unitMovableAreaController = Game.Instance.UnitMovableAreaController;
+		if (movementNodes == null && unitMovableAreaController.CurrentUnit == m_ActiveUnit)
 		{
-			int num = ((!m_ActiveUnit.HasMechanicFeature(MechanicsFeatureType.CantMove)) ? ((int)m_ActiveUnit.CombatState.ActionPointsBlue) : 0);
-			if (num > 0)
-			{
-				movementNodes = PathfindingService.Instance.FindAllReachableTiles_Blocking(m_ActiveUnit.View.MovementAgent, m_ActiveUnit.Position, num).Keys.ToList();
-			}
+			movementNodes = unitMovableAreaController.CurrentUnitMovableNodes;
 		}
 		if (movementNodes != null)
 		{
-			ExtendMovementAreaByUnitSize(movementNodes, m_ActiveUnit.SizeRect);
-			m_MovementArea.AddRange(movementNodes);
+			ApplyMovementNodes(movementNodes);
+			return true;
+		}
+		int num = ((!m_ActiveUnit.HasMechanicFeature(MechanicsFeatureType.CantMove)) ? ((int)m_ActiveUnit.CombatState.ActionPointsBlue) : 0);
+		if (num <= 0)
+		{
+			ApplyMovementNodes(null);
+			return true;
+		}
+		AsyncRequestMovementArea(m_ActiveUnit, num);
+		return false;
+	}
+
+	private bool IsActiveUnitCurrentAndInDeploymentPhase()
+	{
+		UnitMovableAreaController unitMovableAreaController = Game.Instance.UnitMovableAreaController;
+		if (unitMovableAreaController.DeploymentPhase)
+		{
+			return unitMovableAreaController.CurrentUnit == m_ActiveUnit;
+		}
+		return false;
+	}
+
+	private void AsyncRequestMovementArea(BaseUnitEntity unit, int blueAp)
+	{
+		int currentRequestId = ++m_MovementAreaRequestId;
+		TurnBasedPathfindingService.Instance.FindAllReachableTiles_Delayed(unit.View.MovementAgent, unit.Position, blueAp, delegate(Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+		{
+			OnMovementAreaReceived(unit, currentRequestId, reachable);
+		});
+	}
+
+	private void OnMovementAreaReceived(BaseUnitEntity unit, int requestId, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
+	{
+		if (requestId == m_MovementAreaRequestId && reachable != null && unit == m_ActiveUnit && EvaluateAreaDisplayMode() == AreaDisplayMode.Movement)
+		{
+			List<GraphNode> movementNodes = reachable.Keys.ToList();
+			ApplyMovementNodes(movementNodes);
+			UpdateSurfaceRenderer();
 		}
 	}
 
-	private void ExtendMovementAreaByUnitSize(List<GraphNode> movementNodes, IntRect sizeRect)
+	private void ApplyMovementNodes(List<GraphNode> movementNodes)
+	{
+		m_MovementAreaValid = true;
+		if (movementNodes != null)
+		{
+			List<GraphNode> nodes = ExtendMovementAreaByUnitSize(movementNodes, m_ActiveUnit.SizeRect);
+			m_MovementArea.AddRange(nodes);
+		}
+	}
+
+	private static List<GraphNode> ExtendMovementAreaByUnitSize(List<GraphNode> initialMovementNodes, IntRect sizeRect)
 	{
 		Dictionary<Vector2Int, CustomGridNode> value;
 		using (CollectionPool<Dictionary<Vector2Int, CustomGridNode>, KeyValuePair<Vector2Int, CustomGridNode>>.Get(out value))
@@ -636,9 +694,10 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 				List<Vector2Int> value3;
 				using (CollectionPool<List<Vector2Int>, Vector2Int>.Get(out value3))
 				{
-					for (int i = 0; i < movementNodes.Count; i++)
+					List<GraphNode> list = new List<GraphNode>(initialMovementNodes);
+					foreach (GraphNode item in list)
 					{
-						if (movementNodes[i] is CustomGridNode customGridNode)
+						if (item is CustomGridNode customGridNode)
 						{
 							Vector2Int key = new Vector2Int(customGridNode.XCoordinateInGrid, customGridNode.ZCoordinateInGrid);
 							value.Add(key, customGridNode);
@@ -655,7 +714,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 							value3.Add(key2);
 						}
 					}
-					for (int j = 0; j < sizeRect.Height - 1; j++)
+					for (int i = 0; i < sizeRect.Height - 1; i++)
 					{
 						for (int num = value2.Count - 1; num >= 0; num--)
 						{
@@ -666,7 +725,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 								Vector2Int vector2Int = new Vector2Int(neighbourAlongDirection.XCoordinateInGrid, neighbourAlongDirection.ZCoordinateInGrid);
 								value[vector2Int] = neighbourAlongDirection as CustomGridNode;
 								value2.Add(vector2Int);
-								movementNodes.Add(neighbourAlongDirection);
+								list.Add(neighbourAlongDirection);
 								if (neighbourAlongDirection.GetNeighbourAlongDirection(1) != null && !value3.Contains(vector2Int))
 								{
 									value3.Add(vector2Int);
@@ -674,7 +733,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 							}
 						}
 					}
-					for (int k = 0; k < sizeRect.Width - 1; k++)
+					for (int j = 0; j < sizeRect.Width - 1; j++)
 					{
 						for (int num2 = value3.Count - 1; num2 >= 0; num2--)
 						{
@@ -685,10 +744,11 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 								Vector2Int vector2Int2 = new Vector2Int(neighbourAlongDirection2.XCoordinateInGrid, neighbourAlongDirection2.ZCoordinateInGrid);
 								value[vector2Int2] = neighbourAlongDirection2 as CustomGridNode;
 								value3.Add(vector2Int2);
-								movementNodes.Add(neighbourAlongDirection2);
+								list.Add(neighbourAlongDirection2);
 							}
 						}
 					}
+					return list;
 				}
 			}
 		}
@@ -759,6 +819,18 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 		}
 	}
 
+	private void PopulateContourArea(IReadOnlyList<CustomGridNodeBase> contourNodes)
+	{
+		if (contourNodes != null && contourNodes.Count != 0)
+		{
+			m_ContourAreaValid = true;
+			for (int i = 0; i < contourNodes.Count; i++)
+			{
+				m_ContourArea.Add(contourNodes[i]);
+			}
+		}
+	}
+
 	private void UpdateSurfaceRenderer()
 	{
 		if (!(m_SurfaceRenderer == null))
@@ -782,6 +854,7 @@ public class CombatHUDRenderer : MonoBehaviour, ITurnBasedModeHandler, ISubscrib
 			m_SurfaceRenderer.MaxRangeAreaSource = (m_MaxRangeAreaValid ? m_MaxRangeArea : null);
 			m_SurfaceRenderer.PrimaryAreaSource = (m_PrimaryAoeAreaValid ? m_PrimaryAoeArea : null);
 			m_SurfaceRenderer.SecondaryAreaSource = (m_SecondaryAoeAreaValid ? m_SecondaryAoeArea : null);
+			m_SurfaceRenderer.ContourAreaSource = (m_ContourAreaValid ? m_ContourArea : null);
 			m_SurfaceRenderer.EffectiveRangeAreaSource = (m_WeaponEffectiveRangeAreaValid ? m_WeaponEffectiveRangeArea : null);
 			m_SurfaceRenderer.AbilityCommandsOverride = m_AbilityCommandsOverride;
 			if (m_SpaceCombatMovementAreaDisplayEnabled)

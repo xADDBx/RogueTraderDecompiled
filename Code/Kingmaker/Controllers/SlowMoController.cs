@@ -28,7 +28,7 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 
 	private readonly HashSet<AbstractUnitEntity> m_OutgoingUnits = new HashSet<AbstractUnitEntity>();
 
-	[Cheat]
+	[Cheat(Category = "Time", Description = "Time factor applied during slow-motion (default 0.1 = 10% speed).")]
 	public static float SlowMoFactor { get; set; } = 0.1f;
 
 
@@ -74,6 +74,21 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 		}
 	}
 
+	public void RequestNormalTimeFlow([NotNull] AbstractUnitEntity unit)
+	{
+		AddUnitToNormalTimeFlow(unit);
+	}
+
+	public void ReleaseNormalTimeFlow([NotNull] AbstractUnitEntity unit)
+	{
+		RemoveUnitFromNormalTimeFlow(unit);
+	}
+
+	public bool IsInNormalTimeFlow([NotNull] AbstractUnitEntity unit)
+	{
+		return m_ActingUnits.Contains(unit);
+	}
+
 	public void HandleUnitCommandDidStart(AbstractUnitCommand command)
 	{
 		if (command.SlowMotionRequired)
@@ -84,7 +99,7 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 
 	public void HandleUnitCommandDidAct(AbstractUnitCommand command)
 	{
-		if (command.SlowMotionRequired)
+		if (command.SlowMotionRequired && command.SlowMotionRelease == SlowMotionRelease.OnAct)
 		{
 			RemoveUnitFromNormalTimeFlow(command.Executor);
 		}
@@ -103,7 +118,7 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 		foreach (AbstractUnitEntity item in from unit in Game.Instance.State.AllAwakeUnits
 			let cmd = unit.Commands.Current
 			where cmd != null
-			where cmd.SlowMotionRequired && cmd.IsStarted && !cmd.IsActed && !cmd.IsFinished
+			where cmd.SlowMotionRequired && cmd.IsStarted && !cmd.IsFinished && (cmd.SlowMotionRelease == SlowMotionRelease.OnEnd || !cmd.IsActed)
 			select unit)
 		{
 			AddUnitToNormalTimeFlow(item);
@@ -136,7 +151,11 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 		{
 			if (m_ActingUnits.Contains(outgoingUnit))
 			{
-				RemoveUnitFromNormalTimeFlowImpl(outgoingUnit);
+				AbstractUnitCommand current2 = outgoingUnit.Commands.Current;
+				if (current2 == null || !current2.SlowMotionRequired || current2.SlowMotionRelease != SlowMotionRelease.OnEnd || current2.IsStarted || current2.IsFinished)
+				{
+					RemoveUnitFromNormalTimeFlowImpl(outgoingUnit);
+				}
 			}
 		}
 		m_OutgoingUnits.Clear();
@@ -150,7 +169,7 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 		m_IncomingUnits.Clear();
 	}
 
-	[Cheat]
+	[Cheat(Category = "Debug", Description = "Makes the current turn unit perform a jump-aside dodge toward the cursor position (turn-based only).")]
 	public static void Debug_Dodge()
 	{
 		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
@@ -168,7 +187,7 @@ public class SlowMoController : IUnitCommandStartHandler, ISubscriber<IMechanicE
 		{
 			throw new Exception($"Unit {currentUnit} has no movement agent");
 		}
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(maybeMovementAgent, virtualPosition.Value);
+		WarhammerPathPlayer warhammerPathPlayer = TurnBasedPathfindingService.Instance.FindPathTB_Blocking(maybeMovementAgent, virtualPosition.Value);
 		using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, currentUnit))
 		{
 			currentUnit.GetOrCreate<UnitPartJumpAsideDodge>().Dodge(ForcedPath.Construct(warhammerPathPlayer), 0);

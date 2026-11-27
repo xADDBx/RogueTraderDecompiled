@@ -1,6 +1,9 @@
 using System.Collections.Generic;
+using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Area;
+using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
@@ -21,6 +24,18 @@ public static class ResourcesPreload
 
 	public static void PreloadMapObjectViews()
 	{
+	}
+
+	public static void PreloadSceneResources(SceneReference sceneReference)
+	{
+		PreloadResourcesRoot preloadResourcesRoot = BlueprintRoot.Instance.WarhammerRoot.PreloadResourcesRoot;
+		if (preloadResourcesRoot.ScenePreloadPlatforms.EmptyIfNull().Contains(Application.platform))
+		{
+			preloadResourcesRoot.Scenes.FindOrDefault((PreloadResourcesRoot.PreloadResourcesForScene d) => d.SceneName == sceneReference.SceneName)?.Animations.ForEach(delegate(AnimationClipWrapperLink a)
+			{
+				a.Preload();
+			});
+		}
 	}
 
 	public static void PreloadUnitViews()

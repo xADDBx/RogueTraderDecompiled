@@ -153,6 +153,7 @@ public class SurfaceStaticPartConsoleView : ViewBase<SurfaceStaticPartVM>
 	{
 		m_SurfaceHUDConsoleView.AddCombatInput(inputLayer);
 		m_EtudeCounterView.AddInput(inputLayer);
+		m_BossHPBarView.AddInput(inputLayer);
 	}
 
 	public void OnShowEscMenu()

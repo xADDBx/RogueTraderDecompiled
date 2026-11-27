@@ -24,6 +24,7 @@ using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Alignments;
 using Kingmaker.UnitLogic.Mechanics.Conditions;
 using Kingmaker.Utility.Attributes;
+using Kingmaker.Utility.StatefulRandom;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -81,7 +82,7 @@ public class BlueprintAnswer : BlueprintAnswerBase, ISoulMarkShiftProvider, ILoc
 	{
 		get
 		{
-			using (ContextData<AnswerDataContext>.Request().Setup(this))
+			using (ContextData<DialogNodeDataContext>.Request().Setup(this))
 			{
 				return Text;
 			}
@@ -138,18 +139,21 @@ public class BlueprintAnswer : BlueprintAnswerBase, ISoulMarkShiftProvider, ILoc
 	{
 		get
 		{
-			if (FakeChecks.Length != 0)
+			using (ContextData<DisableStatefulRandomContext>.Request())
 			{
+				if (FakeChecks.Length != 0)
+				{
+					return FakeChecks;
+				}
+				if (NextCue.Select() is BlueprintCheck { Hidden: false } blueprintCheck)
+				{
+					return new CheckData[1]
+					{
+						new CheckData(blueprintCheck.Type, blueprintCheck.GetDC())
+					};
+				}
 				return FakeChecks;
 			}
-			if (NextCue.Select() is BlueprintCheck { Hidden: false } blueprintCheck)
-			{
-				return new CheckData[1]
-				{
-					new CheckData(blueprintCheck.Type, blueprintCheck.GetDC())
-				};
-			}
-			return FakeChecks;
 		}
 	}
 
@@ -157,68 +161,71 @@ public class BlueprintAnswer : BlueprintAnswerBase, ISoulMarkShiftProvider, ILoc
 	{
 		get
 		{
-			List<SkillCheckDC> list = new List<SkillCheckDC>();
-			BaseUnitEntity baseUnitEntity = CharacterSelection.SelectUnit(this, Game.Instance.Player.MainCharacterEntity);
-			if (FakeChecks.Length != 0)
+			using (ContextData<DisableStatefulRandomContext>.Request())
 			{
-				CheckData[] fakeChecks = FakeChecks;
-				foreach (CheckData checkData in fakeChecks)
+				List<SkillCheckDC> list = new List<SkillCheckDC>();
+				BaseUnitEntity baseUnitEntity = CharacterSelection.SelectUnit(this, Game.Instance.Player.MainCharacterEntity);
+				if (FakeChecks.Length != 0)
+				{
+					CheckData[] fakeChecks = FakeChecks;
+					foreach (CheckData checkData in fakeChecks)
+					{
+						if (baseUnitEntity != null)
+						{
+							RulePerformSkillCheck rulePerformSkillCheck = new RulePerformSkillCheck(baseUnitEntity, checkData.Type, checkData.DC);
+							rulePerformSkillCheck.Calculate(doCheck: false);
+							list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck.StatType, rulePerformSkillCheck.Difficulty, rulePerformSkillCheck.StatValue, isBest: false, null));
+						}
+						else
+						{
+							RulePerformPartySkillCheck rulePerformPartySkillCheck = new RulePerformPartySkillCheck(checkData.Type, checkData.DC, CapitalPartyChecksEnabled);
+							rulePerformPartySkillCheck.Calculate(isTrigger: false, doCheck: false);
+							list.Add(new SkillCheckDC(rulePerformPartySkillCheck.Roller, rulePerformPartySkillCheck.StatType, rulePerformPartySkillCheck.Difficulty, rulePerformPartySkillCheck.StatValue, isBest: true, null));
+						}
+					}
+					return list;
+				}
+				foreach (BlueprintCueBase item in NextCue.Cues.Dereference())
+				{
+					BlueprintCheck blueprintCheck = item as BlueprintCheck;
+					if (blueprintCheck != null && !blueprintCheck.Conditions.Check())
+					{
+						continue;
+					}
+					baseUnitEntity = blueprintCheck?.GetTargetUnit() ?? CharacterSelection.SelectUnit(this, Game.Instance.Player.MainCharacterEntity);
+					if ((bool)blueprintCheck && blueprintCheck != null && !blueprintCheck.Hidden)
+					{
+						if (baseUnitEntity != null)
+						{
+							RulePerformSkillCheck rulePerformSkillCheck2 = new RulePerformSkillCheck(baseUnitEntity, blueprintCheck.Type, blueprintCheck.GetDC());
+							rulePerformSkillCheck2.Calculate(doCheck: false);
+							list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck2.StatType, rulePerformSkillCheck2.Difficulty, rulePerformSkillCheck2.StatValue, isBest: false, null));
+						}
+						else
+						{
+							RulePerformPartySkillCheck rulePerformPartySkillCheck2 = new RulePerformPartySkillCheck(blueprintCheck.Type, blueprintCheck.GetDC(), CapitalPartyChecksEnabled);
+							rulePerformPartySkillCheck2.Calculate(isTrigger: false, doCheck: false);
+							list.Add(new SkillCheckDC(rulePerformPartySkillCheck2.Roller, rulePerformPartySkillCheck2.StatType, rulePerformPartySkillCheck2.Difficulty, rulePerformPartySkillCheck2.StatValue, isBest: true, null));
+						}
+					}
+				}
+				if (HasShowCheck)
 				{
 					if (baseUnitEntity != null)
 					{
-						RulePerformSkillCheck rulePerformSkillCheck = new RulePerformSkillCheck(baseUnitEntity, checkData.Type, checkData.DC);
-						rulePerformSkillCheck.Calculate(doCheck: false);
-						list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck.StatType, rulePerformSkillCheck.Difficulty, rulePerformSkillCheck.StatValue, isBest: false, null));
+						RulePerformSkillCheck rulePerformSkillCheck3 = new RulePerformSkillCheck(baseUnitEntity, ShowCheck.Type, ShowCheck.GetDC());
+						rulePerformSkillCheck3.Calculate(doCheck: false);
+						list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck3.StatType, rulePerformSkillCheck3.Difficulty, rulePerformSkillCheck3.StatValue, isBest: true, true));
 					}
 					else
 					{
-						RulePerformPartySkillCheck rulePerformPartySkillCheck = new RulePerformPartySkillCheck(checkData.Type, checkData.DC, CapitalPartyChecksEnabled);
-						rulePerformPartySkillCheck.Calculate(isTrigger: false, doCheck: false);
-						list.Add(new SkillCheckDC(rulePerformPartySkillCheck.Roller, rulePerformPartySkillCheck.StatType, rulePerformPartySkillCheck.Difficulty, rulePerformPartySkillCheck.StatValue, isBest: true, null));
+						RulePerformPartySkillCheck rulePerformPartySkillCheck3 = new RulePerformPartySkillCheck(ShowCheck.Type, ShowCheck.GetDC(), CapitalPartyChecksEnabled);
+						rulePerformPartySkillCheck3.Calculate(isTrigger: false, doCheck: false);
+						list.Add(new SkillCheckDC(rulePerformPartySkillCheck3.Roller, rulePerformPartySkillCheck3.StatType, rulePerformPartySkillCheck3.ResultDC, rulePerformPartySkillCheck3.StatValue, isBest: true, true));
 					}
 				}
 				return list;
 			}
-			foreach (BlueprintCueBase item in NextCue.Cues.Dereference())
-			{
-				BlueprintCheck blueprintCheck = item as BlueprintCheck;
-				if (blueprintCheck != null && !blueprintCheck.Conditions.Check())
-				{
-					continue;
-				}
-				baseUnitEntity = blueprintCheck?.GetTargetUnit() ?? CharacterSelection.SelectUnit(this, Game.Instance.Player.MainCharacterEntity);
-				if ((bool)blueprintCheck && blueprintCheck != null && !blueprintCheck.Hidden)
-				{
-					if (baseUnitEntity != null)
-					{
-						RulePerformSkillCheck rulePerformSkillCheck2 = new RulePerformSkillCheck(baseUnitEntity, blueprintCheck.Type, blueprintCheck.GetDC());
-						rulePerformSkillCheck2.Calculate(doCheck: false);
-						list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck2.StatType, rulePerformSkillCheck2.Difficulty, rulePerformSkillCheck2.StatValue, isBest: false, null));
-					}
-					else
-					{
-						RulePerformPartySkillCheck rulePerformPartySkillCheck2 = new RulePerformPartySkillCheck(blueprintCheck.Type, blueprintCheck.GetDC(), CapitalPartyChecksEnabled);
-						rulePerformPartySkillCheck2.Calculate(isTrigger: false, doCheck: false);
-						list.Add(new SkillCheckDC(rulePerformPartySkillCheck2.Roller, rulePerformPartySkillCheck2.StatType, rulePerformPartySkillCheck2.Difficulty, rulePerformPartySkillCheck2.StatValue, isBest: true, null));
-					}
-				}
-			}
-			if (HasShowCheck)
-			{
-				if (baseUnitEntity != null)
-				{
-					RulePerformSkillCheck rulePerformSkillCheck3 = new RulePerformSkillCheck(baseUnitEntity, ShowCheck.Type, ShowCheck.GetDC());
-					rulePerformSkillCheck3.Calculate(doCheck: false);
-					list.Add(new SkillCheckDC(baseUnitEntity, rulePerformSkillCheck3.StatType, rulePerformSkillCheck3.Difficulty, rulePerformSkillCheck3.StatValue, isBest: true, true));
-				}
-				else
-				{
-					RulePerformPartySkillCheck rulePerformPartySkillCheck3 = new RulePerformPartySkillCheck(ShowCheck.Type, ShowCheck.GetDC(), CapitalPartyChecksEnabled);
-					rulePerformPartySkillCheck3.Calculate(isTrigger: false, doCheck: false);
-					list.Add(new SkillCheckDC(rulePerformPartySkillCheck3.Roller, rulePerformPartySkillCheck3.StatType, rulePerformPartySkillCheck3.ResultDC, rulePerformPartySkillCheck3.StatValue, isBest: true, true));
-				}
-			}
-			return list;
 		}
 	}
 
@@ -259,7 +266,7 @@ public class BlueprintAnswer : BlueprintAnswerBase, ISoulMarkShiftProvider, ILoc
 					return false;
 				}
 			}
-			else
+			else if (!ContextData<DialogController.AnswerTreePreview>.Current)
 			{
 				RulePerformPartySkillCheck rulePerformPartySkillCheck = Rulebook.Trigger(new RulePerformPartySkillCheck(ShowCheck.Type, ShowCheck.GetDC(), CapitalPartyChecksEnabled));
 				dialog.AnswerChecksAdd(this, (!rulePerformPartySkillCheck.Success) ? CheckResult.Failed : CheckResult.Passed);

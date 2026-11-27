@@ -100,7 +100,7 @@ public class ItemEntityWeapon : ItemEntity<BlueprintItemWeapon>, IHashable
 				{
 					return false;
 				}
-				if ((bool)unitEntity.Features.CarryShotgunInOneHand && base.Blueprint.Classification == WeaponClassification.Shotgun)
+				if (IsShotgunCarriedInOneHand(unitEntity))
 				{
 					return false;
 				}
@@ -112,6 +112,15 @@ public class ItemEntityWeapon : ItemEntity<BlueprintItemWeapon>, IHashable
 			}
 			return true;
 		}
+	}
+
+	public bool IsShotgunCarriedInOneHand([CanBeNull] MechanicEntity owner)
+	{
+		if (owner != null && base.Blueprint.Classification == WeaponClassification.Shotgun && base.Blueprint.Heaviness != WeaponHeaviness.Heavy)
+		{
+			return owner.Features.CarryShotgunInOneHand;
+		}
+		return false;
 	}
 
 	public WeaponAnimationStyle GetAnimationStyle(bool forDollRoom = false, MechanicEntity owner = null)
@@ -128,7 +137,7 @@ public class ItemEntityWeapon : ItemEntity<BlueprintItemWeapon>, IHashable
 			}
 			if (owner != null)
 			{
-				if (base.Blueprint.Classification == WeaponClassification.Shotgun && (bool)owner.Features.CarryShotgunInOneHand)
+				if (IsShotgunCarriedInOneHand(owner))
 				{
 					return WeaponAnimationStyle.ShotgunOneHanded;
 				}

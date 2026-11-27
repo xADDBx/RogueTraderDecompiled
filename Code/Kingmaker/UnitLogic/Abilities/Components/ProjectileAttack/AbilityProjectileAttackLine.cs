@@ -8,6 +8,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
@@ -44,7 +45,20 @@ public class AbilityProjectileAttackLine
 
 		public bool IsRicochet => (RollDamageRule?.ResultOverpenetration?.IsRicochet).GetValueOrDefault();
 
-		public bool IsRedirecting => (RollPerformAttackRule?.ResultParryRule?.DeflectResult).GetValueOrDefault();
+		public bool IsDeflecting
+		{
+			get
+			{
+				RuleRollParry ruleRollParry = RollPerformAttackRule?.ResultParryRule;
+				if (ruleRollParry != null && ruleRollParry.DeflectResult)
+				{
+					return ruleRollParry.Defender == RollPerformAttackRule.ActualParryUnit;
+				}
+				return false;
+			}
+		}
+
+		public bool IsProjectileRedirected => (RollPerformAttackRule?.ResultAttackRedirectionRule?.Result).GetValueOrDefault();
 
 		public bool IsBlocking => (RollPerformAttackRule?.ResultBlockRule?.Result).GetValueOrDefault();
 
@@ -79,6 +93,8 @@ public class AbilityProjectileAttackLine
 
 	public readonly float StepHeight;
 
+	public readonly bool IsChained;
+
 	public Projectile Projectile { get; set; }
 
 	public DamageData OverpenetrationDamage { get; private set; }
@@ -103,12 +119,13 @@ public class AbilityProjectileAttackLine
 
 	private HashSet<MechanicEntity> HitEntities { get; set; }
 
-	public AbilityProjectileAttackLine(AbilityProjectileAttack projectileAttack, int index, CustomGridNodeBase fromNode, CustomGridNodeBase toNode, ReadonlyList<CustomGridNodeBase> nodes, bool disableWeaponAttackDamage = false, bool disableDodgeForAlly = false, DamageData overPenetrationData = null, HashSet<MechanicEntity> hitEntities = null)
+	public AbilityProjectileAttackLine(AbilityProjectileAttack projectileAttack, int index, CustomGridNodeBase fromNode, CustomGridNodeBase toNode, ReadonlyList<CustomGridNodeBase> nodes, bool disableWeaponAttackDamage = false, bool disableDodgeForAlly = false, DamageData overPenetrationData = null, HashSet<MechanicEntity> hitEntities = null, bool isChained = false)
 	{
 		Index = index;
 		FromNode = fromNode;
 		ToNode = toNode;
 		m_Nodes = nodes;
+		IsChained = isChained;
 		WeaponAttackDamageDisabled = disableWeaponAttackDamage;
 		DodgeForAllyDisabled = disableDodgeForAlly;
 		ProjectileAttack = projectileAttack;
@@ -143,17 +160,7 @@ public class AbilityProjectileAttackLine
 				continue;
 			}
 			flag |= ProjectileAttack.IsControlledScatter && item7.Entity.IsAlly(Context.Caster);
-			RulePerformAttackRoll rulePerformAttackRoll = new RulePerformAttackRoll(Context.Caster, item7.Entity, Context.Ability, Index, DodgeForAllyDisabled, FromNode.Vector3Position, item7.Node.Vector3Position, OverpenetrationDamage?.EffectiveOverpenetrationFactor ?? 1f)
-			{
-				IsControlledScatterAutoMiss = flag,
-				IsOverpenetration = (OverpenetrationDamage != null),
-				IsRicochet = (OverpenetrationDamage?.IsRicochet ?? false),
-				IsBlockPreviewScatterHit = Context.IsUnitBlockingAttack(item7.Entity as UnitEntity)
-			};
-			using (ContextData<AttackHitPolicyContextData>.Request().Setup(ProjectileAttack.AttackHitPolicy))
-			{
-				Rulebook.Trigger(rulePerformAttackRoll);
-			}
+			RulePerformAttackRoll rulePerformAttackRoll = RollAttack(item7.Entity, item7.Node, flag, IsCoverAutoDodging(item7.Los));
 			OverpenetrationData? overpenetrationData = ((OverpenetrationDamage == null) ? null : new OverpenetrationData?(new OverpenetrationData(OverpenetrationDamage)));
 			bool calculatedOverpenetration;
 			OverpenetrationData? overpenetrationData2;
@@ -170,9 +177,10 @@ public class AbilityProjectileAttackLine
 						MechanicEntity caster = Context.Caster;
 						MechanicEntity item2 = item7.Entity;
 						AbilityData ability = Context.Ability;
+						RulePerformAttackRoll performAttackRoll = rulePerformAttackRoll;
 						calculatedOverpenetration = OverpenetrationDamage != null;
 						overpenetrationData2 = overpenetrationData;
-						RuleCalculateDamage ruleCalculateDamage = new CalculateDamageParams(caster, item2, ability, rulePerformAttackRoll, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
+						RuleCalculateDamage ruleCalculateDamage = new CalculateDamageParams(caster, item2, ability, performAttackRoll, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
 						RuleRollDamage ruleRollDamage = new RuleRollDamage(Context.Caster, item7.Entity, ruleCalculateDamage.ResultDamage, ProjectileAttack.OverpenetrationDisabled);
 						Rulebook.Trigger(ruleRollDamage);
 						if (ruleRollDamage.ResultOverpenetration != null)
@@ -188,9 +196,10 @@ public class AbilityProjectileAttackLine
 				}
 				MechanicEntity caster2 = Context.Caster;
 				AbilityData ability2 = Context.Ability;
+				RulePerformAttackRoll performAttackRoll2 = rulePerformAttackRoll;
 				calculatedOverpenetration = OverpenetrationDamage != null;
 				overpenetrationData2 = overpenetrationData;
-				RuleCalculateDamage ruleCalculateDamage2 = new CalculateDamageParams(caster2, obstacleEntity, ability2, rulePerformAttackRoll, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
+				RuleCalculateDamage ruleCalculateDamage2 = new CalculateDamageParams(caster2, obstacleEntity, ability2, performAttackRoll2, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
 				RuleRollDamage ruleRollDamage2 = new RuleRollDamage(Context.Caster, obstacleEntity, ruleCalculateDamage2.ResultDamage, ProjectileAttack.OverpenetrationDisabled);
 				Rulebook.Trigger(ruleRollDamage2);
 				item = item7.Los;
@@ -207,6 +216,17 @@ public class AbilityProjectileAttackLine
 					rulePerformAttackRoll.IsRicochet = OverpenetrationDamage?.IsRicochet ?? false;
 					overpenetrationData = new OverpenetrationData(OverpenetrationDamage);
 				}
+				if (rulePerformAttackRoll.ResultIsHit && item7.Entity is UnitEntity unitEntity && WouldAutoDodge(unitEntity, rulePerformAttackRoll.HitChanceRule.ResultLos))
+				{
+					rulePerformAttackRoll = RollAttack(unitEntity, item7.Node, flag, ignoreCover: true);
+				}
+			}
+			RuleRollAttackRedirection resultAttackRedirectionRule = rulePerformAttackRoll.ResultAttackRedirectionRule;
+			if (resultAttackRedirectionRule != null && resultAttackRedirectionRule.Result)
+			{
+				Context.AddUnitRedirectingAttack(item7.Entity as UnitEntity);
+				list.Add(new HitData(item7.Node, rulePerformAttackRoll, null, item7.Entity));
+				return list;
 			}
 			RuleRollParry resultParryRule;
 			if (!rulePerformAttackRoll.ResultIsHit)
@@ -217,9 +237,10 @@ public class AbilityProjectileAttackLine
 					MechanicEntity caster3 = Context.Caster;
 					MechanicEntity item4 = item7.Entity;
 					AbilityData ability3 = Context.Ability;
+					RulePerformAttackRoll performAttackRoll3 = rulePerformAttackRoll;
 					calculatedOverpenetration = OverpenetrationDamage != null;
 					overpenetrationData2 = overpenetrationData;
-					RuleCalculateDamage ruleCalculateDamage3 = new CalculateDamageParams(caster3, item4, ability3, rulePerformAttackRoll, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
+					RuleCalculateDamage ruleCalculateDamage3 = new CalculateDamageParams(caster3, item4, ability3, performAttackRoll3, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
 					RuleRollDamage ruleRollDamage3 = new RuleRollDamage(Context.Caster, item7.Entity, ruleCalculateDamage3.ResultDamage, ProjectileAttack.OverpenetrationDisabled);
 					Rulebook.Trigger(ruleRollDamage3);
 					AttackResult result = rulePerformAttackRoll.Result;
@@ -235,7 +256,7 @@ public class AbilityProjectileAttackLine
 					{
 						break;
 					}
-					goto IL_06da;
+					goto IL_06b5;
 				}
 			}
 			MechanicEntity actualParryUnit = rulePerformAttackRoll.ActualParryUnit;
@@ -244,8 +265,9 @@ public class AbilityProjectileAttackLine
 			{
 				MechanicEntity caster4 = Context.Caster;
 				AbilityData ability4 = Context.Ability;
+				RulePerformAttackRoll performAttackRoll4 = rulePerformAttackRoll;
 				calculatedOverpenetration = OverpenetrationDamage != null;
-				RuleCalculateDamage ruleCalculateDamage4 = new CalculateDamageParams(caster4, actualParryUnit, ability4, rulePerformAttackRoll, null, null, null, null, forceCrit: false, calculatedOverpenetration).Trigger();
+				RuleCalculateDamage ruleCalculateDamage4 = new CalculateDamageParams(caster4, actualParryUnit, ability4, performAttackRoll4, null, null, null, null, forceCrit: false, calculatedOverpenetration).Trigger();
 				RuleRollDamage ruleRollDamage4 = new RuleRollDamage(Context.Caster, actualParryUnit, ruleCalculateDamage4.ResultDamage, ProjectileAttack.OverpenetrationDisabled);
 				Rulebook.Trigger(ruleRollDamage4);
 				list.Add(new HitData(item7.Node, rulePerformAttackRoll, ruleRollDamage4, actualParryUnit));
@@ -257,9 +279,10 @@ public class AbilityProjectileAttackLine
 			}
 			MechanicEntity caster5 = Context.Caster;
 			AbilityData ability5 = Context.Ability;
+			RulePerformAttackRoll performAttackRoll5 = rulePerformAttackRoll;
 			calculatedOverpenetration = OverpenetrationDamage != null;
 			overpenetrationData2 = overpenetrationData;
-			RuleCalculateDamage ruleCalculateDamage5 = new CalculateDamageParams(caster5, actualParryUnit, ability5, rulePerformAttackRoll, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
+			RuleCalculateDamage ruleCalculateDamage5 = new CalculateDamageParams(caster5, actualParryUnit, ability5, performAttackRoll5, null, null, null, overpenetrationData2, forceCrit: false, calculatedOverpenetration).Trigger();
 			RuleRollDamage ruleRollDamage5 = new RuleRollDamage(Context.Caster, actualParryUnit, ruleCalculateDamage5.ResultDamage, ProjectileAttack.OverpenetrationDisabled);
 			Rulebook.Trigger(ruleRollDamage5);
 			HitData item6 = new HitData((CustomGridNodeBase)actualParryUnit.CurrentNode.node, rulePerformAttackRoll, ruleRollDamage5, actualParryUnit);
@@ -269,8 +292,8 @@ public class AbilityProjectileAttackLine
 			{
 				break;
 			}
-			goto IL_06da;
-			IL_06da:
+			goto IL_06b5;
+			IL_06b5:
 			RuleRollBlock resultBlockRule = rulePerformAttackRoll.ResultBlockRule;
 			if (resultBlockRule != null && resultBlockRule.Result)
 			{
@@ -282,6 +305,45 @@ public class AbilityProjectileAttackLine
 		return list;
 	}
 
+	private RulePerformAttackRoll RollAttack(MechanicEntity entity, CustomGridNodeBase node, bool controlledScatterAutoMiss, bool ignoreCover)
+	{
+		RulePerformAttackRoll rulePerformAttackRoll = new RulePerformAttackRoll(Context.Caster, entity, Context.Ability, Index, DodgeForAllyDisabled, FromNode.Vector3Position, node.Vector3Position, OverpenetrationDamage?.EffectiveOverpenetrationFactor ?? 1f)
+		{
+			IsControlledScatterAutoMiss = controlledScatterAutoMiss,
+			IsOverpenetration = (OverpenetrationDamage != null),
+			IsRicochet = (OverpenetrationDamage?.IsRicochet ?? false),
+			IsBlockPreviewScatterHit = Context.IsUnitBlockingAttack(entity as UnitEntity),
+			IsRedirectPreviewScatterHit = Context.IsUnitRedirectingAttack(entity as UnitEntity),
+			RedirectionExcludedTargets = HitEntities,
+			IgnoreCover = ignoreCover
+		};
+		using (ContextData<AttackHitPolicyContextData>.Request().Setup(ProjectileAttack.AttackHitPolicy))
+		{
+			Rulebook.Trigger(rulePerformAttackRoll);
+			return rulePerformAttackRoll;
+		}
+	}
+
+	private bool IsCoverAutoDodging(LosDescription los)
+	{
+		LosCalculations.CoverType coverType = los.CoverType;
+		if ((coverType == LosCalculations.CoverType.Half || coverType == LosCalculations.CoverType.Full) && los.ObstacleEntity is UnitEntity unitEntity)
+		{
+			return WouldAutoDodge(unitEntity, LosCalculations.GetWarhammerLos(FromNode, Context.Caster.SizeRect, los.ObstacleNode, unitEntity.SizeRect));
+		}
+		return false;
+	}
+
+	private bool WouldAutoDodge(UnitEntity unit, LosCalculations.CoverType coverType)
+	{
+		RulePerformDodge rulePerformDodge = new RulePerformDodge(unit, Context.Caster, Context.Ability, coverType, null, Index);
+		if (RulePerformAttackRoll.CanTryDodge(rulePerformDodge, DodgeForAllyDisabled))
+		{
+			return Rulebook.Trigger(rulePerformDodge.ChancesRule).IsAutoDodge;
+		}
+		return false;
+	}
+
 	private IEnumerable<(MechanicEntity Entity, LosDescription Los, CustomGridNodeBase Node)> EnumerateTargets()
 	{
 		List<MechanicEntity> targets = TempList.Get<MechanicEntity>();
@@ -291,26 +353,36 @@ public class AbilityProjectileAttackLine
 			{
 				continue;
 			}
-			MechanicEntity targetByNode = GetTargetByNode(node, Context.Ability);
-			if (targetByNode == null || targets.Contains(targetByNode))
+			MechanicEntity mechanicEntity = GetTargetByNode(node, Context.Ability);
+			if (mechanicEntity == null && PriorityTarget != null && PriorityTarget.GetOccupiedNodes().Contains(node) && Context.Ability.IsValidTargetForAttack(PriorityTarget))
+			{
+				mechanicEntity = PriorityTarget;
+			}
+			if (mechanicEntity == null || targets.Contains(mechanicEntity))
 			{
 				continue;
 			}
-			if (targetByNode == Context.Caster)
+			if (mechanicEntity == Context.Caster)
 			{
-				bool flag = targetByNode.Facts.GetComponents((EnableRicochet c) => !c.DisableFriendlyFire).Any();
-				bool num = targetByNode.Facts.HasComponent<WarhammerDeflectionTarget>();
+				if (!IsChained)
+				{
+					continue;
+				}
+				bool flag = mechanicEntity.Facts.GetComponents((EnableRicochet c) => !c.DisableFriendlyFire).Any();
+				bool num = mechanicEntity.Facts.HasComponent<WarhammerDeflectionTarget>();
 				AbilityDeliveryTarget currentTarget = ProjectileAttack.CurrentTarget;
 				bool flag2 = currentTarget != null && currentTarget.AttackRule?.Result == AttackResult.Parried;
-				if (!num && !flag2 && !flag)
+				AbilityDeliveryTarget currentTarget2 = ProjectileAttack.CurrentTarget;
+				bool flag3 = currentTarget2 != null && currentTarget2.AttackRule?.Result == AttackResult.Redirected;
+				if (!num && !flag2 && !flag && !flag3)
 				{
 					continue;
 				}
 			}
 			MechanicEntity caster = ProjectileAttack.Context.Caster;
-			LosDescription warhammerLos = LosCalculations.GetWarhammerLos(FromNode, caster.SizeRect, node, targetByNode.SizeRect);
-			targets.Add(targetByNode);
-			yield return (Entity: targetByNode, Los: warhammerLos, Node: node);
+			LosDescription warhammerLos = LosCalculations.GetWarhammerLos(FromNode, caster.SizeRect, node, mechanicEntity.SizeRect);
+			targets.Add(mechanicEntity);
+			yield return (Entity: mechanicEntity, Los: warhammerLos, Node: node);
 		}
 	}
 

@@ -36,6 +36,10 @@ public static class AbstractUnitEntityExtension
 		{
 			return true;
 		}
+		if (currentMode == GameModeType.CutsceneProcessionalMap)
+		{
+			return true;
+		}
 		if (currentMode == GameModeType.Dialog)
 		{
 			return true;

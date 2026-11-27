@@ -150,7 +150,7 @@ public class TooltipTemplateStat : TooltipBaseTemplate
 		StatTooltipData statData = StatData;
 		if (statData != null && statData.Type.HasValue)
 		{
-			string value = character.Stats.GetStat(StatData.Type.Value).ModifiedValue.ToString();
+			string value = character.Stats.GetStatRaw(StatData.Type.Value).ModifiedValue.ToString();
 			bricks.Add(new TooltipBrickIconStatValue(character.CharacterName, value, null, null, TooltipBrickIconStatValueType.Normal, TooltipBrickIconStatValueType.Normal, TooltipBrickIconStatValueStyle.Bold));
 		}
 	}

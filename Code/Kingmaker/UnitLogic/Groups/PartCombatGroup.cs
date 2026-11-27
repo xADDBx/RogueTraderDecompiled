@@ -164,8 +164,14 @@ public class PartCombatGroup : BaseUnitPart, ICombatGroup, IInGameHandler<Entity
 		}
 		if (base.Owner.HoldingState != null && base.Owner.IsInGame)
 		{
-			m_Group = Game.Instance.UnitGroupsController.GetGroup(Id);
-			m_Group.Add(base.Owner);
+			UnitGroup group = Game.Instance.UnitGroupsController.GetGroup(Id);
+			group.Add(base.Owner);
+			UnitGroup group2 = m_Group;
+			if (group2 != null && group2.IsFake)
+			{
+				group.Memory.AddFrom(m_Group.Memory);
+			}
+			m_Group = group;
 		}
 		else if (m_Group == null)
 		{

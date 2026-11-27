@@ -178,6 +178,18 @@ public class PartUnitBody : BaseUnitPart, IUnitInventoryChanged<EntitySubscriber
 
 	public HandsEquipmentSet CurrentHandsEquipmentSet => m_CutsceneHandsEquipmentSet ?? m_PolymorphHandsEquipmentSet ?? m_HandsEquipmentSets[m_CurrentHandsEquipmentSetIndex];
 
+	public bool IsCurrentHandsEquipmentSetReplaced
+	{
+		get
+		{
+			if (m_CutsceneHandsEquipmentSet == null)
+			{
+				return m_PolymorphHandsEquipmentSet != null;
+			}
+			return true;
+		}
+	}
+
 	public bool IsCurrentHandsEquipmentSetPolymorphed => m_PolymorphHandsEquipmentSet != null;
 
 	[CanBeNull]
@@ -845,6 +857,7 @@ public class PartUnitBody : BaseUnitPart, IUnitInventoryChanged<EntitySubscriber
 				handsEquipmentSet.SecondaryHand.IsDirty = true;
 			}
 		}
+		UpdateHandSlotsActive();
 	}
 
 	private void HandleShieldWeaponSetPlacementOverrideDisabled()
@@ -859,19 +872,30 @@ public class PartUnitBody : BaseUnitPart, IUnitInventoryChanged<EntitySubscriber
 				break;
 			}
 		}
-		if (num < 0)
+		if (num >= 0)
 		{
-			return;
-		}
-		HandsEquipmentSet handsEquipmentSet2 = m_HandsEquipmentSets[num];
-		for (int j = 0; j < m_HandsEquipmentSets.Length; j++)
-		{
-			if (j != num)
+			HandsEquipmentSet handsEquipmentSet2 = m_HandsEquipmentSets[num];
+			for (int j = 0; j < m_HandsEquipmentSets.Length; j++)
 			{
-				m_HandsEquipmentSets[j].ClearForShieldInOtherSet(handsEquipmentSet2);
+				if (j != num)
+				{
+					m_HandsEquipmentSets[j].ClearForShieldInOtherSet(handsEquipmentSet2);
+				}
+			}
+			handsEquipmentSet2.SecondaryHand.IsDirty = true;
+		}
+		UpdateHandSlotsActive();
+	}
+
+	private void UpdateHandSlotsActive()
+	{
+		if (!IsCurrentHandsEquipmentSetReplaced)
+		{
+			for (int i = 0; i < m_HandsEquipmentSets.Length; i++)
+			{
+				m_HandsEquipmentSets[i].UpdateOwnSlotsActive();
 			}
 		}
-		handsEquipmentSet2.SecondaryHand.IsDirty = true;
 	}
 
 	public override Hash128 GetHash128()

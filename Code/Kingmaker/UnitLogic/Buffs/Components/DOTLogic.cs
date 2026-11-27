@@ -10,6 +10,8 @@ using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.Mechanics.Damage;
+using Kingmaker.PubSubSystem;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.RuleSystem.Rules.Damage;
@@ -188,6 +190,7 @@ public class DOTLogic : UnitBuffComponentDelegate, ITickEachRound, IHashable
 				}
 			}
 			UpdateList(list);
+			RaiseDamageChanged(dotType);
 		}
 
 		public void IntensifyDotsOfType(DOT dotType, int intensifyingValue)
@@ -206,6 +209,15 @@ public class DOTLogic : UnitBuffComponentDelegate, ITickEachRound, IHashable
 				item.GetData().Damage += intensifyingValue;
 			}
 			UpdateList(list);
+			RaiseDamageChanged(dotType);
+		}
+
+		private void RaiseDamageChanged(DOT dotType)
+		{
+			EventBus.RaiseEvent((IMechanicEntity)base.Owner, (Action<IUnitDOTDamageChangedHandler>)delegate(IUnitDOTDamageChangedHandler h)
+			{
+				h.HandleDOTDamageChanged(dotType);
+			}, isCheckRuntime: true);
 		}
 
 		public void RetainSkipEffect(EntityFact source)

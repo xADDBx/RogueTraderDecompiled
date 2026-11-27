@@ -112,7 +112,7 @@ public class CutsceneController : IControllerEnable, IController, IControllerDis
 
 	public static void SkipCutsceneInternal()
 	{
-		if (!Skipping && !s_ShouldStartSkipping && (!LoadingProcess.Instance.IsLoadingScreenActive || LoadingProcess.Instance.IsFadeActive) && (Game.Instance.CurrentMode == GameModeType.Cutscene || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap))
+		if (!Skipping && !s_ShouldStartSkipping && (!LoadingProcess.Instance.IsLoadingScreenActive || LoadingProcess.Instance.IsFadeActive) && CutsceneLock.Active)
 		{
 			if (Game.Instance.State.Cutscenes.TryFind((CutscenePlayerData p) => p.Cutscene.LockControl && p.Cutscene.NonSkippable, out var result))
 			{
@@ -132,7 +132,7 @@ public class CutsceneController : IControllerEnable, IController, IControllerDis
 		{
 			return false;
 		}
-		if (Game.Instance.CurrentMode == GameModeType.Cutscene || Game.Instance.CurrentMode == GameModeType.CutsceneGlobalMap)
+		if (CutsceneLock.Active)
 		{
 			List<CutscenePlayerData> list = Game.Instance.State.Cutscenes.Where((CutscenePlayerData p) => p.Cutscene.LockControl).ToTempList();
 			foreach (CutscenePlayerData item in list)
@@ -163,7 +163,7 @@ public class CutsceneController : IControllerEnable, IController, IControllerDis
 
 	public void OnGameModeStop(GameModeType gameMode)
 	{
-		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap)
+		if (gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap)
 		{
 			StopCutsceneSkipping();
 		}

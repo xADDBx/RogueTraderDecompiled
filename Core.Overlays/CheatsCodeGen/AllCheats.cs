@@ -17,9 +17,9 @@ public static class AllCheats
 				Type = "System.String",
 				HasDefaultValue = false
 			}
-		}, "void"),
-		new CheatMethodInfoInternal(new Action(Commands.List), "void List()", "ovr_list", "List all registered overlays", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void"),
-		new CheatMethodInfoInternal(new Action(Commands.ListGraphs), "void ListGraphs()", "ovr_list_graphs", "List all graphs in the active overlay", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void"),
+		}, "void", "Commands"),
+		new CheatMethodInfoInternal(new Action(Commands.List), "void List()", "ovr_list", "List all registered overlays", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void", "Commands"),
+		new CheatMethodInfoInternal(new Action(Commands.ListGraphs), "void ListGraphs()", "ovr_list_graphs", "List all graphs in the active overlay", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void", "Commands"),
 		new CheatMethodInfoInternal(new Action<string>(Commands.ToggleGraph), "void ToggleGraph(string name)", "ovr_toggle_graph", "Toggle visibility of a graph in currently visible by name", "", ExecutionPolicy.PlayMode, new CheatParameter[1]
 		{
 			new CheatParameter
@@ -28,7 +28,7 @@ public static class AllCheats
 				Type = "System.String",
 				HasDefaultValue = false
 			}
-		}, "void")
+		}, "void", "Commands")
 	};
 
 	public static readonly List<CheatPropertyInfoInternal> Properties = new List<CheatPropertyInfoInternal>
@@ -40,7 +40,7 @@ public static class AllCheats
 			{
 				Commands.Darken = value;
 			}
-		}, "ovr_darken", "Should overlays add background darkening?", "", ExecutionPolicy.PlayMode, "bool")
+		}, "ovr_darken", "Should overlays add background darkening?", "", ExecutionPolicy.PlayMode, "bool", "Commands")
 	};
 
 	public static readonly List<(ArgumentConverter.ConvertDelegate, int)> ArgConverters = new List<(ArgumentConverter.ConvertDelegate, int)>();

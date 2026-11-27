@@ -44,5 +44,7 @@ public enum BodyPartType : long
 	ForearmAugRight = 0x1000000000L,
 	HandsAugRight = 0x2000000000L,
 	UpperArmsAugRight = 0x4000000000L,
-	Cape = 0x8000000000L
+	Cape = 0x8000000000L,
+	ShimmerShield = 0x10000000000L,
+	ShimmerHands = 0x20000000000L
 }

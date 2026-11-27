@@ -8,6 +8,7 @@ using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.ConsoleTools.RewiredCursor;
 using Owlcat.Runtime.UniRx;
 using Rewired;
+using Rewired.Integration.UnityUI;
 using UniRx;
 using UnityEngine;
 
@@ -16,6 +17,12 @@ namespace Kingmaker.UI.Pointer;
 public class PCCursor : BaseCursor, IRewiredCursorController
 {
 	public PlayerMouse RewiredMouse;
+
+	private const float ScrollSpeed = 0.2f;
+
+	private bool m_Switch2MouseMode;
+
+	private Rewired.Player m_RewiredPlayer;
 
 	public static PCCursor Instance { get; private set; }
 
@@ -37,8 +44,8 @@ public class PCCursor : BaseCursor, IRewiredCursorController
 	{
 		Instance = this;
 		RewiredMouse = PlayerMouse.Factory.Create();
-		Rewired.Player player = ReInput.players.GetPlayer("MainPlayer");
-		RewiredMouse.playerId = player.id;
+		m_RewiredPlayer = ReInput.players.GetPlayer("MainPlayer");
+		RewiredMouse.playerId = m_RewiredPlayer.id;
 		if (!ApplicationHelper.IsRunningOnSwitch2)
 		{
 			RewiredMouse.useHardwarePointerPosition = true;
@@ -50,8 +57,8 @@ public class PCCursor : BaseCursor, IRewiredCursorController
 			RewiredMouse.yAxis.actionName = "SwitchMouseY";
 			RewiredMouse.leftButton.actionName = "RightUp";
 			RewiredMouse.rightButton.actionName = "RightBottom";
-			RewiredMouse.wheel.xAxis.actionName = "RightStickX";
-			RewiredMouse.wheel.yAxis.actionName = "RightStickY";
+			m_Switch2MouseMode = true;
+			RewiredStandaloneInputModule.Switch2MouseScrollActive = true;
 			UIKitRewiredCursorController.Enabled = true;
 			StandaloneInputModule.ActivateModule();
 			StandaloneInputModule.AddMouseInputSource(RewiredMouse);
@@ -62,12 +69,25 @@ public class PCCursor : BaseCursor, IRewiredCursorController
 
 	protected override void OnDispose()
 	{
+		RewiredStandaloneInputModule.Switch2MouseScrollActive = false;
+		RewiredStandaloneInputModule.Switch2MouseScrollOverride = Vector2.zero;
 		Instance = null;
 	}
 
 	private void OnUpdate()
 	{
 		base.Position = RewiredMouse.screenPosition;
+		if (m_Switch2MouseMode)
+		{
+			UpdateSwitch2MouseScroll();
+		}
+	}
+
+	private void UpdateSwitch2MouseScroll()
+	{
+		float axis = m_RewiredPlayer.GetAxis(2);
+		float axis2 = m_RewiredPlayer.GetAxis(3);
+		RewiredStandaloneInputModule.Switch2MouseScrollOverride = new Vector2(axis, axis2) * 0.2f;
 	}
 
 	protected override void SetCanFlipZoneImpl()

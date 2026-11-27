@@ -140,6 +140,10 @@ public class BlueprintWarhammerRoot : BlueprintScriptableObject
 	[ValidateNotNull]
 	private AbilityRedirectRoot.Reference m_AbilityRedirect;
 
+	[SerializeField]
+	[ValidateNotNull]
+	private PreloadResourcesRoot.Reference m_PreloadResourcesRoot;
+
 	public static BlueprintWarhammerRoot Instance => BlueprintRoot.Instance.WarhammerRoot;
 
 	public BlueprintAreaPreset GamescomPreset => m_GamescomPreset;
@@ -201,4 +205,6 @@ public class BlueprintWarhammerRoot : BlueprintScriptableObject
 	public BlueprintProneRoot ProneRoot => m_ProneRoot.Get();
 
 	public AbilityRedirectRoot AbilityRedirect => m_AbilityRedirect;
+
+	public PreloadResourcesRoot PreloadResourcesRoot => m_PreloadResourcesRoot;
 }

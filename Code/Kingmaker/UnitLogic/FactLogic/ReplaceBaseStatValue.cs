@@ -1,6 +1,7 @@
 using System;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
+using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Progression.Features;
@@ -13,10 +14,9 @@ namespace Kingmaker.UnitLogic.FactLogic;
 [AllowedOn(typeof(BlueprintFeature))]
 [AllowMultipleComponents]
 [TypeId("547decea8a90414eb6dedb6ac9053ec9")]
+[KDB("Подменяет атрибут, от которого скалируется производный стат (скиллы, сейвы, хитпоинты). При этом ранги самого производного стата сохраняются. Если оригинальный стат здесь - это атрибут, то компонент ничего не делает. В таком случае надо использовать компонент ReplaceStatAttribute.")]
 public class ReplaceBaseStatValue : ReplaceStat, IHashable
 {
-	private StatType m_OriginalBaseStat;
-
 	protected override void OnActivateOrPostLoad()
 	{
 		if (m_OriginalStat.IsAttribute())
@@ -24,13 +24,13 @@ public class ReplaceBaseStatValue : ReplaceStat, IHashable
 			return;
 		}
 		PartStatsContainer required = base.Owner.GetRequired<PartStatsContainer>();
-		m_OriginalBaseStat = required.Container.GetBaseStatType(m_OriginalStat);
+		StatType baseStatType = required.Container.GetBaseStatType(m_OriginalStat);
 		StatType statType = ReplaceStat.GetStat(m_NewAttribute);
 		if (m_OnlyIfHigher)
 		{
-			statType = (((int)base.Owner.GetStatOptional(base.PreviousAttributeToCompare) > (int)base.Owner.GetStatOptional(statType)) ? base.PreviousAttributeToCompare : statType);
+			statType = (((int)base.Owner.GetStatOptional(base.PreviousAttributeToCompareStat) > (int)base.Owner.GetStatOptional(statType)) ? base.PreviousAttributeToCompareStat : statType);
 		}
-		if (m_OriginalBaseStat.IsAttribute() && (m_OriginalBaseStat != statType || m_OnlyIfHigher))
+		if (baseStatType.IsAttribute() && (baseStatType != statType || m_OnlyIfHigher))
 		{
 			if (required.OverridenBaseStat.ContainsKey(m_OriginalStat))
 			{
@@ -44,7 +44,7 @@ public class ReplaceBaseStatValue : ReplaceStat, IHashable
 
 	protected override void OnDeactivate()
 	{
-		if (!m_OriginalStat.IsAttribute() && m_OriginalBaseStat.IsAttribute() && m_OriginalBaseStat != ReplaceStat.GetStat(m_NewAttribute))
+		if (!m_OriginalStat.IsAttribute())
 		{
 			base.Owner.GetRequired<PartStatsContainer>().RemoveBaseStatOverride(m_OriginalStat, this);
 			base.Owner.GetStatOptional(m_OriginalStat)?.UpdateValue();

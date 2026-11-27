@@ -108,6 +108,7 @@ public class WarhammerBuffLoopAction : UnitAnimationAction
 		{
 			handleData2.State = State.End;
 			handle.Release();
+			ShowWeaponsHiddenByClips(handle);
 		}
 		handle.Manager.CurrentEquipHandle = handle;
 	}
@@ -121,6 +122,7 @@ public class WarhammerBuffLoopAction : UnitAnimationAction
 			{
 				handle.ActiveAnimation.TransitionOut = handle.Manager.GetTransitionOutDuration(handle);
 			}
+			ShowWeaponsHiddenByClips(handle);
 			return;
 		}
 		State state = handleData.State;
@@ -140,6 +142,27 @@ public class WarhammerBuffLoopAction : UnitAnimationAction
 		if (handleData.State == State.End)
 		{
 			handle.Release();
+		}
+		if (handle.IsReleased)
+		{
+			ShowWeaponsHiddenByClips(handle);
+		}
+	}
+
+	public override void OnFinish(UnitAnimationActionHandle handle)
+	{
+		base.OnFinish(handle);
+		if (!handle.IsReleased)
+		{
+			ShowWeaponsHiddenByClips(handle);
+		}
+	}
+
+	private static void ShowWeaponsHiddenByClips(UnitAnimationActionHandle handle)
+	{
+		if ((handle.Manager.BuffLoopAction == handle || !handle.Manager.HasLiveBuffLoopAction) && handle.Unit is UnitEntityView unitEntityView)
+		{
+			unitEntityView.HandsEquipment?.UpdateVisibility(unitEntityView.IsVisible);
 		}
 	}
 
@@ -161,6 +184,7 @@ public class WarhammerBuffLoopAction : UnitAnimationAction
 			else
 			{
 				handle.Release();
+				ShowWeaponsHiddenByClips(handle);
 			}
 			handleData.State = State.End;
 		}

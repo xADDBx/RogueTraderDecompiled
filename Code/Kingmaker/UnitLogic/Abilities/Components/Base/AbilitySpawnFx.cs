@@ -64,7 +64,7 @@ public class AbilitySpawnFx : BlueprintComponent, IResourcesHolder
 		}
 	}
 
-	public void Spawn([NotNull] MechanicsContext context, [CanBeNull] TargetWrapper selectedTarget, List<GameObject> list = null)
+	public void Spawn([NotNull] MechanicsContext context, [CanBeNull] TargetWrapper selectedTarget, List<GameObject> list = null, [CanBeNull] Func<bool> isDelayedSpawnValid = null)
 	{
 		if (context.DisableFx || ((selectedTarget != null) ^ UsesSelectedTarget))
 		{
@@ -85,7 +85,10 @@ public class AbilitySpawnFx : BlueprintComponent, IResourcesHolder
 		IEnumerator DoSpawnDelayed(MechanicsContext context, TargetWrapper selectedTarget, List<GameObject> list, TargetWrapper target)
 		{
 			yield return YieldInstructions.WaitForSecondsGameTime(Delay);
-			DoSpawn(context, selectedTarget, list, target);
+			if (isDelayedSpawnValid == null || isDelayedSpawnValid())
+			{
+				DoSpawn(context, selectedTarget, list, target);
+			}
 		}
 	}
 

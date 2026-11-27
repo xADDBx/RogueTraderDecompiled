@@ -14,7 +14,7 @@ namespace Kingmaker.Designers.EventConditionActionSystem.Events;
 [ComponentName("Events/RecalculateItemByVail")]
 [AllowedOn(typeof(BlueprintItemEquipment))]
 [TypeId("dfd7f9a886d643b0a4e9a9d88a21aa55")]
-public class RecalculateItemByVail : EntityFactComponentDelegate, IPsychicPhenomenaUIHandler, ISubscriber, IHashable
+public class RecalculateItemByVail : EntityFactComponentDelegate, IVeilThicknessChangedHandler, ISubscriber, IHashable
 {
 	protected override void OnActivateOrPostLoad()
 	{

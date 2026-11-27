@@ -485,6 +485,11 @@ public class UnitMovementAgentShip : UnitMovementAgentBase
 		ResetStuck();
 	}
 
+	protected override Vector3 MoveInternal(Vector3 currentPos, Vector3 shift, float movementCorpulence)
+	{
+		return UnitMovementAgentBase.MoveCuttingCorners(currentPos, shift, movementCorpulence);
+	}
+
 	protected override Vector2 GetNextWaypoint2D(int index)
 	{
 		return GetNextWaypoint3D(index).To2D();

@@ -837,4 +837,13 @@ public class LightController : RegisteredBehaviour
 	{
 		ShowShadowProxiesGizmo();
 	}
+
+	public void ApplyFlashlightConfig(UnitFlashlight unitFlashlight)
+	{
+		SceneLightConfig sceneLightConfig = SelectConfig(m_CurrentTimeOfDay);
+		if (!(sceneLightConfig == null) && sceneLightConfig.FlashlightOverride)
+		{
+			unitFlashlight.ApplyFlashlightConfig(sceneLightConfig.FlashlightConfig);
+		}
+	}
 }

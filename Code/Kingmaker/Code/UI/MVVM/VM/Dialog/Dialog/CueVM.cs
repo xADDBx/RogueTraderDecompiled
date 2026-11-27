@@ -112,7 +112,7 @@ public class CueVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 
 	public string GetNarrativeText(DialogColors dialogColors)
 	{
-		using (NarratorStartTemplate.GetScope(dialogColors))
+		using (NarratorStartTemplate.GetScope(dialogColors, italicOnly: true))
 		{
 			return RawText;
 		}

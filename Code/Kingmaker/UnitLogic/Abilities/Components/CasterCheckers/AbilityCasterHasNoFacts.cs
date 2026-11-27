@@ -48,13 +48,13 @@ public class AbilityCasterHasNoFacts : BlueprintComponent, IAbilityCasterRestric
 
 	public string GetAbilityCasterRestrictionUIText(MechanicEntity caster)
 	{
-		return GetCasterRestrictionUIText(caster, Facts);
+		return GetCasterRestrictionUIText(caster, Facts.Where((BlueprintUnitFact f) => caster.Facts.Contains(f)));
 	}
 
 	public static string GetCasterRestrictionUIText(MechanicEntity caster, IEnumerable<BlueprintUnitFact> factBlueprints)
 	{
 		LocalizedString hasForbiddenCondition = LocalizedTexts.Instance.Reasons.HasForbiddenCondition;
-		string facts = string.Join(", ", factBlueprints.Select(UIUtilityTexts.GetBlueprintUnitFactNameText));
+		string facts = UIUtilityTexts.JoinLocalized(factBlueprints.Select(UIUtilityTexts.GetBlueprintUnitFactNameText));
 		return hasForbiddenCondition.ToString(delegate
 		{
 			GameLogContext.Text = facts;

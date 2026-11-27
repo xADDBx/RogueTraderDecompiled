@@ -136,7 +136,7 @@ public class AddOutgoingDamageTrigger : UnitFactComponentDelegate, IInitiatorRul
 	private void Apply(RuleDealDamage evt)
 	{
 		RulePerformAttack attack = evt.Reason.Attack;
-		if ((CheckAbilityType && evt.Reason.Ability?.Blueprint.Type != m_AbilityType) || (CheckSpellDescriptor && (evt.Reason.Ability == null || !evt.Reason.Ability.Blueprint.SpellDescriptor.HasFlag((SpellDescriptor)SpellDescriptorsList))) || (CheckDamageType && evt.Damage.Type != DamageType) || (OnlyMelee && (attack == null || attack.Ability.Weapon?.Blueprint.IsMelee != true)))
+		if ((CheckAbilityType && evt.Reason.Ability?.Blueprint.Type != m_AbilityType) || (CheckSpellDescriptor && (evt.Reason.Ability == null || !evt.Reason.Ability.Blueprint.SpellDescriptor.HasFlag((SpellDescriptor)SpellDescriptorsList))) || (CheckDamageType && evt.Damage.Type != DamageType) || (OnlyMelee && (attack == null || !attack.Ability.IsMelee)))
 		{
 			return;
 		}

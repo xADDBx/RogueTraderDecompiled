@@ -7,6 +7,7 @@ using Kingmaker.AI.AreaScanning.Scoring;
 using Kingmaker.AI.Blueprints;
 using Kingmaker.AI.Blueprints.Components;
 using Kingmaker.AI.Scenarios;
+using Kingmaker.AI.TargetSelectors.CustomSelectors;
 using Kingmaker.Blueprints;
 using Kingmaker.Controllers.Combat;
 using Kingmaker.EntitySystem.Entities;
@@ -547,9 +548,9 @@ public class DecisionContext
 		return false;
 	}
 
-	public bool IsUsableAbility(Ability ability)
+	public bool IsUsableAbility(Ability ability, bool allowEscapeFromThreatAbility = false)
 	{
-		if (IsRestrictedBySettings(ability) || IsEscapeFromThreatAbility(ability))
+		if (IsRestrictedBySettings(ability) || (!allowEscapeFromThreatAbility && IsEscapeFromThreatAbility(ability)))
 		{
 			return false;
 		}
@@ -557,11 +558,11 @@ public class DecisionContext
 		if (!data.IsAvailable)
 		{
 			IEnumerable<AbilityData.UnavailabilityReasonType> unavailabilityReasons = data.GetUnavailabilityReasons();
-			if (unavailabilityReasons.Count() == 0)
+			if (!unavailabilityReasons.Any())
 			{
 				return false;
 			}
-			return unavailabilityReasons.All((AbilityData.UnavailabilityReasonType x) => IsEnabledByMoveReason(x));
+			return unavailabilityReasons.All(IsEnabledByMoveReason);
 		}
 		if (!Unit.Brain.IgnoreAoOThreatOnCast)
 		{
@@ -570,11 +571,11 @@ public class DecisionContext
 		return true;
 	}
 
-	private bool IsEnabledByMoveReason(AbilityData.UnavailabilityReasonType reason)
+	private static bool IsEnabledByMoveReason(AbilityData.UnavailabilityReasonType reason)
 	{
-		if (reason != AbilityData.UnavailabilityReasonType.CannotUseInThreatenedArea && reason != AbilityData.UnavailabilityReasonType.CannotUseInConcussionArea && reason != AbilityData.UnavailabilityReasonType.CannotUseInCantAttackArea)
+		if (reason != AbilityData.UnavailabilityReasonType.CannotUseInThreatenedArea && reason != AbilityData.UnavailabilityReasonType.CannotUseInConcussionArea && reason != AbilityData.UnavailabilityReasonType.CannotUseInCantAttackArea && reason != AbilityData.UnavailabilityReasonType.CannotUseInInertWarpArea)
 		{
-			return reason == AbilityData.UnavailabilityReasonType.CannotUseInInertWarpArea;
+			return reason == AbilityData.UnavailabilityReasonType.CasterRestrictionNotPassedBecauseOfPosition;
 		}
 		return true;
 	}
@@ -705,38 +706,45 @@ public class DecisionContext
 		{
 			return list;
 		}
-		IAbilityAoEPatternProvider patternSettings = ability.GetPatternSettings();
-		if (patternSettings != null)
-		{
-			switch (patternSettings.Targets)
-			{
-			case TargetType.Enemy:
-				list.AddRange(HatedTargets);
-				break;
-			case TargetType.Ally:
-				list.AddRange(Allies);
-				list.AddRange(Self);
-				break;
-			case TargetType.Any:
-				list.AddRange(HatedTargets);
-				list.AddRange(Allies);
-				list.AddRange(Self);
-				break;
-			}
-		}
-		else if (ability.CanTargetEnemies)
+		if (BladeDanceTargetSelector.CanSelectTargetFor(ability))
 		{
 			list.AddRange(HatedTargets);
 		}
 		else
 		{
-			if (ability.CanTargetFriends && !ability.IsScatter)
+			IAbilityAoEPatternProvider patternSettings = ability.GetPatternSettings();
+			if (patternSettings != null)
 			{
-				list.AddRange(Allies);
+				switch (patternSettings.Targets)
+				{
+				case TargetType.Enemy:
+					list.AddRange(HatedTargets);
+					break;
+				case TargetType.Ally:
+					list.AddRange(Allies);
+					list.AddRange(Self);
+					break;
+				case TargetType.Any:
+					list.AddRange(HatedTargets);
+					list.AddRange(Allies);
+					list.AddRange(Self);
+					break;
+				}
 			}
-			if (ability.CanTargetSelf && !ability.IsScatter)
+			else if (ability.CanTargetEnemies)
 			{
-				list.AddRange(Self);
+				list.AddRange(HatedTargets);
+			}
+			else
+			{
+				if (ability.CanTargetFriends && !ability.IsScatter)
+				{
+					list.AddRange(Allies);
+				}
+				if (ability.CanTargetSelf && !ability.IsScatter)
+				{
+					list.AddRange(Self);
+				}
 			}
 		}
 		return list;

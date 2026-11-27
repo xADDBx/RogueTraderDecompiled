@@ -41,7 +41,7 @@ public class AddContextStatBonus : UnitFactComponentDelegate, IHashable
 		if (Restrictions.IsPassed(base.Fact, base.Context, null, base.Context.SourceAbilityContext?.Ability))
 		{
 			int value = CalculateValue(base.Context);
-			base.Owner.Stats.GetStat(Stat, canBeNull: true)?.AddModifier(value, base.Runtime, Descriptor, IsPercentModifier);
+			base.Owner.Stats.GetStatRaw(Stat, canBeNull: true)?.AddModifier(value, base.Runtime, Descriptor, IsPercentModifier);
 			if (m_ActionsOnAdd.HasActions)
 			{
 				base.Fact.RunActionInContext(m_ActionsOnAdd, base.Owner.ToITargetWrapper());
@@ -51,7 +51,7 @@ public class AddContextStatBonus : UnitFactComponentDelegate, IHashable
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat, canBeNull: true)?.RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat, canBeNull: true)?.RemoveModifiersFrom(base.Runtime);
 	}
 
 	public int CalculateValue(MechanicsContext context)

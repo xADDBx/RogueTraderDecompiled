@@ -63,6 +63,8 @@ public class UIWeaponCategories
 
 	public LocalizedString WeaponClassificationSniperRifle;
 
+	public LocalizedString WeaponClassificationGrenadeLauncher;
+
 	public LocalizedString WeaponHoldingTypeOneHanded;
 
 	public LocalizedString WeaponHoldingTypeTwoHanded;
@@ -167,6 +169,8 @@ public class UIWeaponCategories
 			return WeaponClassificationArcRifle;
 		case WeaponClassification.SniperRifle:
 			return WeaponClassificationSniperRifle;
+		case WeaponClassification.GrenadeLauncher:
+			return WeaponClassificationGrenadeLauncher;
 		default:
 			return string.Empty;
 		}

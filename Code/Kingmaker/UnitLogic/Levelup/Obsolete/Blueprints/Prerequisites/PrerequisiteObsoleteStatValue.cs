@@ -42,7 +42,7 @@ public class PrerequisiteObsoleteStatValue : Prerequisite_Obsolete
 
 	private int GetStatValue(BaseUnitEntity unit)
 	{
-		int num = (Stat.IsSkill() ? unit.Stats.GetStat(Stat).BaseValue : unit.Stats.GetStat(Stat).PermanentValue);
+		int num = (Stat.IsSkill() ? unit.Stats.GetStatRaw(Stat).BaseValue : unit.Stats.GetStatRaw(Stat).PermanentValue);
 		foreach (ReplaceStatForPrerequisites item in unit.Progression.Features.SelectComponents<ReplaceStatForPrerequisites>())
 		{
 			if (item.OldStat == Stat)

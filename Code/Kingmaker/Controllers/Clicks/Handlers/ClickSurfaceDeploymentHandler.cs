@@ -175,17 +175,17 @@ public class ClickSurfaceDeploymentHandler : IClickEventHandler
 		{
 			return false;
 		}
-		Dictionary<Vector2Int, GraphNode> dictionary = new Dictionary<Vector2Int, GraphNode>();
 		List<GraphNode> deploymentForbiddenArea = Game.Instance.UnitMovableAreaController.DeploymentForbiddenArea;
+		Dictionary<Vector2Int, GraphNode> dictionary = new Dictionary<Vector2Int, GraphNode>();
 		object obj;
 		if (deploymentForbiddenArea != null)
 		{
-			obj = Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea?.Except(deploymentForbiddenArea);
+			obj = Game.Instance.UnitMovableAreaController.CurrentUnitMovableNodes?.Except(deploymentForbiddenArea);
 		}
 		else
 		{
-			IEnumerable<GraphNode> currentUnitMovableArea = Game.Instance.UnitMovableAreaController.CurrentUnitMovableArea;
-			obj = currentUnitMovableArea;
+			IEnumerable<GraphNode> currentUnitMovableNodes = Game.Instance.UnitMovableAreaController.CurrentUnitMovableNodes;
+			obj = currentUnitMovableNodes;
 		}
 		IEnumerable<GraphNode> enumerable = (IEnumerable<GraphNode>)obj;
 		if (enumerable != null)
@@ -213,11 +213,19 @@ public class ClickSurfaceDeploymentHandler : IClickEventHandler
 		{
 			return false;
 		}
-		foreach (CustomGridNodeBase node2 in GridAreaHelper.GetNodes(customGridNode, unit.SizeRect))
+		if (!dictionary.ContainsKey(coordinatesInGrid2))
 		{
-			if (!dictionary.ContainsKey(node2.CoordinatesInGrid))
+			return false;
+		}
+		NodeList nodes = GridAreaHelper.GetNodes(customGridNode, unit.SizeRect);
+		if (deploymentForbiddenArea != null)
+		{
+			foreach (CustomGridNodeBase item2 in nodes)
 			{
-				return false;
+				if (deploymentForbiddenArea.Contains(item2))
+				{
+					return false;
+				}
 			}
 		}
 		if (!WarhammerBlockManager.Instance.CanUnitStandOnNode(unit, customGridNode))

@@ -15,12 +15,15 @@ public class AnswerShowData : IDialogShowData
 
 	public readonly DialogType DialogType;
 
+	private readonly string _resolvedDisplayText;
+
 	public AnswerShowData(BlueprintAnswer answer, DialogType dialogType, string characterName = "", BlueprintUnit characterBlueprint = null)
 	{
 		Answer = answer;
 		DialogType = dialogType;
 		CharacterName = characterName;
 		CharacterBlueprint = characterBlueprint;
+		_resolvedDisplayText = answer.DisplayText;
 	}
 
 	public string GetText(DialogColors colors)
@@ -29,8 +32,8 @@ public class AnswerShowData : IDialogShowData
 		if (dialogType == DialogType.Common || dialogType == DialogType.StarSystemEvent)
 		{
 			string arg = ColorUtility.ToHtmlStringRGB(CharacterBlueprint.Color * colors.NameColorMultiplyer);
-			return string.Format(DialogFormats.AnswerFormatWithColorName, arg, CharacterName, Answer.DisplayText);
+			return string.Format(DialogFormats.AnswerFormatWithColorName, arg, CharacterName, _resolvedDisplayText);
 		}
-		return string.Format(DialogFormats.AnswerFormatWithoutName, Answer.DisplayText);
+		return string.Format(DialogFormats.AnswerFormatWithoutName, _resolvedDisplayText);
 	}
 }

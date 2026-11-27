@@ -15,6 +15,16 @@ public static class LogChannelSettingsUtils
 		new LogChannelSettings(PFLog.TechArt, LogSeverity.Message, LogSeverity.Disabled)
 	};
 
+	public static readonly LogChannelSettings[] DefaultDevelopmentSettings = new LogChannelSettings[6]
+	{
+		new LogChannelSettings(PFLog.Audio, LogSeverity.Message, LogSeverity.Disabled),
+		new LogChannelSettings(PFLog.UI, LogSeverity.Message, LogSeverity.Disabled),
+		new LogChannelSettings(PFLog.Cutscene, LogSeverity.Message, LogSeverity.Disabled),
+		new LogChannelSettings(PFLog.Resources, LogSeverity.Message, LogSeverity.Disabled),
+		new LogChannelSettings(PFLog.Bundles, LogSeverity.Message, LogSeverity.Disabled),
+		new LogChannelSettings(PFLog.TechArt, LogSeverity.Message, LogSeverity.Disabled)
+	};
+
 	public static void ApplySettings(this LogChannelSettings[] settings)
 	{
 		if (!Application.isEditor)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.Visual.CharacterSystem;
 using Kingmaker.Visual.Particles.Blueprints;
 using Owlcat.Runtime.Core.Utility;
@@ -287,6 +288,49 @@ public abstract class SnapMapBase : MonoBehaviour
 		{
 			return null;
 		}
-		return m_LocatorGroups.Get(group)?.FirstItem();
+		return m_LocatorGroups.Get(group)?.FirstOrDefault(IsAlive);
+	}
+
+	public static bool IsAlive(FxBone bone)
+	{
+		if (bone != null)
+		{
+			return bone.Transform;
+		}
+		return false;
+	}
+
+	public FxBone GetLocatorRandom(BlueprintFxLocatorGroup group, StatefulRandom random)
+	{
+		IReadOnlyList<FxBone> locators = GetLocators(group);
+		if (locators == null || locators.Count <= 0)
+		{
+			return null;
+		}
+		int num = 0;
+		for (int i = 0; i < locators.Count; i++)
+		{
+			if (IsAlive(locators[i]))
+			{
+				num++;
+			}
+		}
+		if (num <= 0)
+		{
+			return null;
+		}
+		int num2 = random.Range(0, num);
+		for (int j = 0; j < locators.Count; j++)
+		{
+			if (IsAlive(locators[j]))
+			{
+				if (num2 == 0)
+				{
+					return locators[j];
+				}
+				num2--;
+			}
+		}
+		return null;
 	}
 }

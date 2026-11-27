@@ -195,7 +195,7 @@ public class DollRoomBase : MonoBehaviour, ISaveManagerHandler, ISubscriber
 	{
 		if (m_RenderTexture != null)
 		{
-			m_RenderTexture.Release();
+			CoreUtils.Destroy(m_RenderTexture);
 			m_RenderTexture = null;
 			m_TargetController.RawImage.texture = Texture2D.blackTexture;
 		}
@@ -344,17 +344,23 @@ public class DollRoomBase : MonoBehaviour, ISaveManagerHandler, ISubscriber
 
 	void ISaveManagerHandler.HandleBeforeMadeScreenshot()
 	{
-		SetActiveLights(isActive: true);
-		if (m_SavedActiveScene.isLoaded)
+		if (IsVisible)
 		{
-			SceneManager.SetActiveScene(m_SavedActiveScene);
+			SetActiveLights(isActive: true);
+			if (m_SavedActiveScene.isLoaded)
+			{
+				SceneManager.SetActiveScene(m_SavedActiveScene);
+			}
 		}
 	}
 
 	void ISaveManagerHandler.HandleAfterMadeScreenshot()
 	{
-		SetActiveLights(isActive: false);
-		SceneManager.SetActiveScene(base.gameObject.scene);
+		if (IsVisible)
+		{
+			SetActiveLights(isActive: false);
+			SceneManager.SetActiveScene(base.gameObject.scene);
+		}
 	}
 
 	private void SetActiveLights(bool isActive)

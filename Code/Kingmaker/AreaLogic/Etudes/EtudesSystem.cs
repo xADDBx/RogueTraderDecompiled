@@ -179,7 +179,7 @@ public class EtudesSystem : Entity, IUnlockHandler, ISubscriber, IUnlockValueHan
 
 	protected override void OnDidPostLoad()
 	{
-		Etudes.FixupEtudesTree(this);
+		Etudes.FixupEtudesTree();
 		Etudes.CheckEtudeHierarchyForErrors();
 	}
 

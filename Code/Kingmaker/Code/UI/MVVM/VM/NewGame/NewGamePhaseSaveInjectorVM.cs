@@ -73,7 +73,10 @@ public class NewGamePhaseSaveInjectorVM : NewGamePhaseBaseVm
 		: base(backStep, nextStep)
 	{
 		AddDisposable(MainMenuChargenUnits.Instance.CurrentPregenUnit.Subscribe(SetUnitProperties));
-		AddDisposable(m_SaveSlotCollectionVm = new SaveSlotCollectionVM(new ReactiveProperty<SaveLoadMode>(SaveLoadMode.Load)));
+		AddDisposable(m_SaveSlotCollectionVm = new SaveSlotCollectionVM(new ReactiveProperty<SaveLoadMode>(SaveLoadMode.Load), null, null, delegate(SaveSlotVM slot)
+		{
+			m_SaveSlotVMs.Remove(slot);
+		}));
 	}
 
 	protected override void DisposeImplementation()

@@ -1,5 +1,6 @@
 using JetBrains.Annotations;
 using Kingmaker.Enums;
+using Kingmaker.RuleSystem.Rules.Modifiers;
 
 namespace Kingmaker.UI.Common;
 
@@ -11,6 +12,8 @@ public struct StatBonusEntry
 	public string Source;
 
 	public ModifierDescriptor Descriptor;
+
+	public ModifierType Type;
 
 	public static int Compare(StatBonusEntry x, StatBonusEntry y)
 	{

@@ -117,8 +117,8 @@ public class ScatterShotTargetSelector : AbilityTargetSelector
 		bool flag = IsScatterShotRisky(context, casterNode, targetNode);
 		if (context.ScoreOrder.Compare(checkScore, bestScore) > 0 && !flag)
 		{
-			base.AffectedTargets = m_AbilityTargets.Select((HitChancesData x) => x.Target).ToList();
-			if (AbilityInfo.settings == null || base.AffectedTargets.Count((MechanicEntity x) => x.IsEnemy(context.Ability?.Caster)) >= AbilityInfo.settings?.MustHitTargetsCount)
+			base.AffectedTargets = m_AbilityTargets.Select((HitChancesData x) => new AffectedTarget(x.Target)).ToList();
+			if (AbilityInfo.settings == null || base.AffectedTargets.Count((AffectedTarget x) => x.Entity.IsEnemy(context.Ability?.Caster)) >= AbilityInfo.settings?.MustHitTargetsCount)
 			{
 				return (bestScore: checkScore, target: targetNode);
 			}

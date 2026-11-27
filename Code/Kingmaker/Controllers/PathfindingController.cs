@@ -1,4 +1,5 @@
 using Kingmaker.Controllers.Interfaces;
+using Kingmaker.Controllers.Units;
 using Kingmaker.Pathfinding;
 using Pathfinding;
 
@@ -17,5 +18,6 @@ public class PathfindingController : IControllerTick, IController
 	{
 		PathPool.TrimActiveList(Game.Instance.Player.GameTime.Ticks, 1200000000L);
 		PathfindingService.Instance.Tick();
+		UnitForcedMoveService.Instance.Tick();
 	}
 }

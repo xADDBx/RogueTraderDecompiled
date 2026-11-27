@@ -187,6 +187,22 @@ public class UISounds : IUIKitSoundManager, IService, IDropItemHandler, ISubscri
 		AkSoundEngine.SetRTPCValue("UI_HintPitch", value);
 	}
 
+	public void PlayTurnTimerShow()
+	{
+		Play(Instance.Sounds.TurnTimer?.TurnTimerShow);
+	}
+
+	public void PlayTurnTimerHide()
+	{
+		Play(Instance.Sounds.TurnTimer?.TurnTimerHide);
+	}
+
+	public void PlayTurnTimerTick(int secondsLeft)
+	{
+		AkSoundEngine.SetRTPCValue("RTPC_ChronomancerTimeLeft", secondsLeft);
+		Play(Instance.Sounds.TurnTimer?.TurnTimerTick);
+	}
+
 	public void PlayItemSound(SlotAction action, ItemEntity item, bool equipSound, bool isStarship = false)
 	{
 		if (item == null)

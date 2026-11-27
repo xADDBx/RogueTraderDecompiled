@@ -84,7 +84,7 @@ public class UnitPartJumpAsideDodge : UnitPart, IEntitySubscriber, ITurnEndHandl
 		safePath = null;
 		pathCost = int.MaxValue;
 		CustomGridNodeBase customGridNodeBase = (CustomGridNodeBase)AstarPath.active.GetNearest(unit.Position).node;
-		Dictionary<GraphNode, WarhammerPathPlayerCell> dictionary = PathfindingService.Instance.FindAllReachableTiles_Blocking(unit.View.MovementAgent, unit.Position, availableMovePoints, ignoreThreateningAreaCost: true);
+		Dictionary<GraphNode, WarhammerPathPlayerCell> dictionary = TurnBasedPathfindingService.Instance.FindAllReachableTiles_Blocking(unit.View.MovementAgent, unit.Position, availableMovePoints, ignoreThreateningAreaCost: true);
 		if (dictionary.Count == 0)
 		{
 			return false;
@@ -94,7 +94,7 @@ public class UnitPartJumpAsideDodge : UnitPart, IEntitySubscriber, ITurnEndHandl
 		foreach (KeyValuePair<GraphNode, WarhammerPathPlayerCell> item in orderedEnumerable)
 		{
 			GraphNode key = item.Key;
-			if (key != null && key != customGridNodeBase && item.Value.IsCanStand && !dangerArea.Contains(key))
+			if (key != null && key != customGridNodeBase && item.Value.IsCanStand && !dangerArea.Contains(key) && unit.CanStandHere(key))
 			{
 				if ((int)item.Value.Length > pathCost)
 				{
@@ -126,7 +126,7 @@ public class UnitPartJumpAsideDodge : UnitPart, IEntitySubscriber, ITurnEndHandl
 			return false;
 		}
 		CustomGridNodeBase origin = (CustomGridNodeBase)AstarPath.active.GetNearest(unit.Position).node;
-		Dictionary<GraphNode, WarhammerPathPlayerCell> dictionary = PathfindingService.Instance.FindAllReachableTiles_Blocking(unit.View.MovementAgent, unit.Position, availableMovePoints, ignoreThreateningAreaCost: true);
+		Dictionary<GraphNode, WarhammerPathPlayerCell> dictionary = TurnBasedPathfindingService.Instance.FindAllReachableTiles_Blocking(unit.View.MovementAgent, unit.Position, availableMovePoints, ignoreThreateningAreaCost: true);
 		if (dictionary.Count == 0)
 		{
 			return false;
@@ -140,7 +140,7 @@ public class UnitPartJumpAsideDodge : UnitPart, IEntitySubscriber, ITurnEndHandl
 		array = array2;
 		foreach (CustomGridNodeBase customGridNodeBase in array)
 		{
-			if (customGridNodeBase != null && dictionary.TryGetValue(customGridNodeBase, out var value) && value.IsCanStand)
+			if (customGridNodeBase != null && dictionary.TryGetValue(customGridNodeBase, out var value) && value.IsCanStand && unit.CanStandHere(customGridNodeBase))
 			{
 				list.Add(customGridNodeBase);
 			}

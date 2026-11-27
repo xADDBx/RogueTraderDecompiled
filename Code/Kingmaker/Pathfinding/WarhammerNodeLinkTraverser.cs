@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Kingmaker.Code.Enums.Helper;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.GameModes;
@@ -31,6 +32,8 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 
 	private const int MaxTraverseProgress = 1;
 
+	private const float UnitOffsetFromLink = 0.35f;
+
 	private readonly UnitMovementAgentBase m_MovementAgent;
 
 	private INodeLink m_LastTraversedPathLink;
@@ -40,6 +43,8 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 	private GraphNode m_GraphNodeTo;
 
 	private float m_TraverseTimer;
+
+	private bool m_IsClimbReversed;
 
 	public static bool AllowLadderTraversalForCurrentMovement { get; set; }
 
@@ -79,7 +84,39 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 
 	public float InDownVerticalDistance { get; set; }
 
-	public float VerticalSpeed { get; set; }
+	public float UpVerticalSpeed { get; set; }
+
+	public float DownVerticalSpeed { get; set; }
+
+	public float VerticalSpeed
+	{
+		get
+		{
+			if (m_GraphNodeFrom != null)
+			{
+				if (!IsUpTraverse)
+				{
+					return DownVerticalSpeed;
+				}
+				return UpVerticalSpeed;
+			}
+			return 0f;
+		}
+	}
+
+	public float OverrideSpeedMps { get; set; }
+
+	public float SpeedFactor
+	{
+		get
+		{
+			if (OverrideSpeedMps <= 0f || VerticalSpeed <= 0f)
+			{
+				return 1f;
+			}
+			return Mathf.Max(OverrideSpeedMps / VerticalSpeed, 1f);
+		}
+	}
 
 	public bool IsHighTraverseHorizontal { get; set; }
 
@@ -94,6 +131,18 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 			if (m_LastTraversedPathLink != null)
 			{
 				return m_LastTraversedPathLink.IsInTraverse(this);
+			}
+			return false;
+		}
+	}
+
+	public bool IsTraverseRunning
+	{
+		get
+		{
+			if (IsCorrectMode)
+			{
+				return IsTraverseNow;
 			}
 			return false;
 		}
@@ -166,6 +215,7 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 
 	public void Reset()
 	{
+		m_IsClimbReversed = false;
 		if (IsTraverseNow)
 		{
 			CompleteTraverse();
@@ -177,6 +227,25 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 			ForceNextState = false;
 			m_LastTraversedPathLink = null;
 			LastState = State.None;
+		}
+	}
+
+	public void TryReverseClimb(ForcedPath newPath)
+	{
+		if (LastState == State.Traverse && !IsOnlyHorizontalTraverse && SizeRect.Width == 1 && m_LastTraversedPathLink.IsOnlyTraverser(this) && IsReversePath(newPath))
+		{
+			float traverseY = GetTraverseY();
+			GraphNode graphNodeTo = m_GraphNodeTo;
+			GraphNode graphNodeFrom = m_GraphNodeFrom;
+			m_GraphNodeFrom = graphNodeTo;
+			m_GraphNodeTo = graphNodeFrom;
+			m_IsClimbReversed = !m_IsClimbReversed;
+			(float Start, float End) verticalTraverseRangeY = GetVerticalTraverseRangeY();
+			float item = verticalTraverseRangeY.Start;
+			float item2 = verticalTraverseRangeY.End;
+			float num = Mathf.InverseLerp(item, item2, traverseY);
+			ForceNextState = false;
+			m_TraverseTimer = num * GetStateDuration();
 		}
 	}
 
@@ -197,6 +266,7 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 	{
 		if (IsCorrectMode)
 		{
+			float deltaTime2 = deltaTime * (Entity?.Movable.SlowMoSpeedMod ?? 1f) * SpeedFactor;
 			switch (LastState)
 			{
 			case State.None:
@@ -206,19 +276,19 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 				TryStartTraverse();
 				break;
 			case State.TraverseIn:
-				TraverseIn(deltaTime);
+				TraverseIn(deltaTime2);
 				break;
 			case State.Traverse:
-				Traverse(deltaTime);
+				Traverse(deltaTime2);
 				break;
 			case State.TraverseOut:
-				TraverseOut(deltaTime);
+				TraverseOut(deltaTime2);
 				break;
 			case State.TraverseUpHorizontalOut:
-				TraverseUpHorizontalOut(deltaTime);
+				TraverseUpHorizontalOut(deltaTime2);
 				break;
 			case State.TraverseDownHorizontalIn:
-				TraverseDownHorizontalIn(deltaTime);
+				TraverseDownHorizontalIn(deltaTime2);
 				break;
 			case State.Traversed:
 				LastState = State.None;
@@ -229,14 +299,15 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 
 	private void TryFindNode()
 	{
-		if (m_MovementAgent.IsReallyMoving && NodeLinksExtensions.AreConnected(m_MovementAgent.Position, m_MovementAgent.NextWaypoint, out var fromNode, out var toNode, out var currentLink) && !((CustomGridNodeBase)fromNode).HasConnectionInDirection(CustomGraphHelper.GuessDirection(toNode.Vector3Position - fromNode.Vector3Position)) && m_LastTraversedPathLink != currentLink)
+		if (m_MovementAgent.IsReallyMoving && NodeLinksExtensions.AreConnectedOnlyByLink(m_MovementAgent.Position, m_MovementAgent.NextWaypoint, out var fromNode, out var toNode, out var link) && m_LastTraversedPathLink != link)
 		{
 			m_TraverseTimer = 0f;
+			m_IsClimbReversed = false;
 			m_GraphNodeFrom = fromNode;
 			m_GraphNodeTo = toNode;
-			m_LastTraversedPathLink = currentLink;
-			IsHighTraverseHorizontal = ((WarhammerNodeLink)currentLink)?.IsHighTraverse ?? false;
-			IsJumpTraverseHorizontal = ((WarhammerNodeLink)currentLink)?.IsJumpTraverse ?? false;
+			m_LastTraversedPathLink = link;
+			IsHighTraverseHorizontal = ((WarhammerNodeLink)link)?.IsHighTraverse ?? false;
+			IsJumpTraverseHorizontal = ((WarhammerNodeLink)link)?.IsJumpTraverse ?? false;
 			LastState = State.WaitForTraverse;
 		}
 	}
@@ -373,15 +444,15 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 			}
 			return InDownHorizontalClipDuration;
 		case State.Traverse:
-			if (!IsOnlyHorizontalTraverse)
+		{
+			if (IsOnlyHorizontalTraverse)
 			{
-				if (IsUpTraverse)
-				{
-					return (m_LastTraversedPathLink.GetHeight() - InDownVerticalDistance) / GetTraverseSpeedMps();
-				}
-				return (m_LastTraversedPathLink.GetHeight() - OutUpVerticalDistance) / GetTraverseSpeedMps();
+				return OnlyHorizontalTraverseTime;
 			}
-			return OnlyHorizontalTraverseTime;
+			(float Start, float End) verticalTraverseRangeY = GetVerticalTraverseRangeY();
+			var (num, _) = verticalTraverseRangeY;
+			return Mathf.Abs(verticalTraverseRangeY.End - num) / GetTraverseSpeedMps();
+		}
 		case State.TraverseOut:
 			if (!IsUpTraverse)
 			{
@@ -399,6 +470,15 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 		}
 	}
 
+	private (float Start, float End) GetVerticalTraverseRangeY()
+	{
+		if (!IsUpTraverse)
+		{
+			return (Start: m_GraphNodeFrom.Vector3Position.y - InDownVerticalDistance, End: m_GraphNodeTo.Vector3Position.y);
+		}
+		return (Start: m_GraphNodeFrom.Vector3Position.y, End: m_GraphNodeTo.Vector3Position.y - OutUpVerticalDistance);
+	}
+
 	private float GetTraverseY()
 	{
 		switch (LastState)
@@ -412,15 +492,12 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 			}
 			return Mathf.Lerp(m_GraphNodeFrom.Vector3Position.y, m_GraphNodeFrom.Vector3Position.y - InDownVerticalDistance, StateProgress);
 		case State.Traverse:
-			if (!IsOnlyHorizontalTraverse)
+			if (IsOnlyHorizontalTraverse)
 			{
-				if (!IsUpTraverse)
-				{
-					return Mathf.Lerp(m_GraphNodeFrom.Vector3Position.y - InDownVerticalDistance, m_GraphNodeTo.Vector3Position.y, StateProgress);
-				}
-				return Mathf.Lerp(m_GraphNodeFrom.Vector3Position.y, m_GraphNodeTo.Vector3Position.y - OutUpVerticalDistance, StateProgress);
+				return m_GraphNodeTo.Vector3Position.y;
 			}
-			return m_GraphNodeTo.Vector3Position.y;
+			var (a, b) = GetVerticalTraverseRangeY();
+			return Mathf.Lerp(a, b, StateProgress);
 		case State.TraverseOut:
 			if (!IsUpTraverse)
 			{
@@ -476,6 +553,11 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 		m_MovementAgent.Position = m_GraphNodeTo.Vector3Position;
 		m_LastTraversedPathLink.CompleteTransition(this);
 		LastState = State.Traversed;
+		if (m_IsClimbReversed)
+		{
+			m_IsClimbReversed = false;
+			m_MovementAgent.Stop();
+		}
 	}
 
 	private bool IsApproachFree(GraphNode to)
@@ -492,5 +574,33 @@ public class WarhammerNodeLinkTraverser : ILinkTraversalProvider
 			}
 		}
 		return true;
+	}
+
+	private bool IsReversePath(ForcedPath path)
+	{
+		List<Vector3> vectorPath = path.vectorPath;
+		if (vectorPath.Count == 0)
+		{
+			return false;
+		}
+		for (int i = 1; i < vectorPath.Count; i++)
+		{
+			if (IsAtNode(vectorPath[i - 1], m_GraphNodeTo) && IsAtNode(vectorPath[i], m_GraphNodeFrom))
+			{
+				return true;
+			}
+			if (IsAtNode(vectorPath[i - 1], m_GraphNodeFrom) && IsAtNode(vectorPath[i], m_GraphNodeTo))
+			{
+				return false;
+			}
+		}
+		Vector3 vector = vectorPath[0];
+		return (vector - m_GraphNodeFrom.Vector3Position).sqrMagnitude <= (vector - m_GraphNodeTo.Vector3Position).sqrMagnitude;
+	}
+
+	private static bool IsAtNode(Vector3 point, GraphNode node)
+	{
+		float num = GraphParamsMechanicsCache.GridCellSize / 2f;
+		return (point - node.Vector3Position).sqrMagnitude < num * num;
 	}
 }

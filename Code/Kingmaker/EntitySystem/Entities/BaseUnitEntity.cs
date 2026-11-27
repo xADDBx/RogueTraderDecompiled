@@ -482,7 +482,7 @@ public abstract class BaseUnitEntity : AbstractUnitEntity, PartUnitAlignment.IOw
 
 	public void UpdateVisible()
 	{
-		View.SetVisible(!IsInvisible || CombatGroup.IsPlayerParty, force: true);
+		ObjectExtensions.Or(View, null)?.SetVisible(!IsInvisible || CombatGroup.IsPlayerParty, force: true);
 	}
 
 	public override float GetWarhammerMovementApPerCellThreateningArea()
@@ -525,6 +525,7 @@ public abstract class BaseUnitEntity : AbstractUnitEntity, PartUnitAlignment.IOw
 		GetOrCreate<PartAbilityCooldowns>();
 		GetOrCreate<EntityBoundsPart>();
 		GetOrCreate<PartAbilitySettings>();
+		GetOrCreate<PartUnitUISettings>();
 		if ((bool)ContextData<UnitHelper.PreviewUnit>.Current)
 		{
 			GetOrCreate<PartPreviewUnit>();
@@ -565,7 +566,7 @@ public abstract class BaseUnitEntity : AbstractUnitEntity, PartUnitAlignment.IOw
 		{
 			foreach (BlueprintUnitFact item in base.OriginalBlueprint.AddFacts.EmptyIfNull().NotNull())
 			{
-				AddFact(item).AddSource(base.OriginalBlueprint);
+				AddFact(item)?.AddSource(base.OriginalBlueprint);
 			}
 		}
 		if (!ContextData<UnitHelper.ChargenUnit>.Current)
@@ -814,9 +815,14 @@ public abstract class BaseUnitEntity : AbstractUnitEntity, PartUnitAlignment.IOw
 			{
 				using (ContextData<UnitHelper.PreviewUnit>.RequestIf(isPreviewUnit))
 				{
-					if (isPreviewUnit && IsPet)
+					if (isPreviewUnit && IsPet && Master.IsPreview && !Master.IsDisposingNow && !Master.IsDisposed)
 					{
-						Game.Instance.EntityDestroyer.Destroy(Master);
+						UnitPartPetOwner optional = Master.GetOptional<UnitPartPetOwner>();
+						if (optional != null && optional.PetUnit == this)
+						{
+							optional.ForgetPet();
+							Master.Dispose();
+						}
 					}
 					base.DisposeImplementation();
 				}

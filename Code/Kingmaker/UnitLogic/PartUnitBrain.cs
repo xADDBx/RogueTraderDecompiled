@@ -240,6 +240,11 @@ public class PartUnitBrain : MechanicEntityPart, IHashable
 		EnemyConditionsDirty = true;
 	}
 
+	public bool IsCustomHatedTarget(MechanicEntity target)
+	{
+		return m_CustomHatedTargets.Contains((EntityRef<MechanicEntity> @ref) => @ref.Entity == target);
+	}
+
 	public void AddCustomLowPriorityTarget(MechanicEntity target)
 	{
 		if (!m_CustomLowPriorityTargets.Contains((EntityRef<MechanicEntity> @ref) => @ref.Entity == target))

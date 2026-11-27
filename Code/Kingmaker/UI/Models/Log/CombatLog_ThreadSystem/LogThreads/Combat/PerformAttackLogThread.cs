@@ -9,10 +9,12 @@ using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats.Base;
 using Kingmaker.Enums;
+using Kingmaker.Items;
 using Kingmaker.Localization;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem.Rules.AttackRedirection;
 using Kingmaker.RuleSystem.Rules.Block;
 using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.RuleSystem.Rules.Interfaces;
@@ -23,9 +25,7 @@ using Kingmaker.UI.Models.Log.Events;
 using Kingmaker.UI.Models.Log.GameLogCntxt;
 using Kingmaker.UI.MVVM.VM.Tooltip.Bricks.CombatLog;
 using Kingmaker.UI.MVVM.VM.Tooltip.Templates;
-using Kingmaker.UI.SurfaceCombatHUD;
 using Kingmaker.UnitLogic;
-using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Mechanics.Damage;
 using Kingmaker.Utility.StatefulRandom;
@@ -82,8 +82,9 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 		GameLogContext.DodgeChance = rule.RollPerformAttackRule.ResultDodgeRule?.ChancesRule.Result ?? 0;
 		GameLogContext.ParryChance = rule.RollPerformAttackRule.ResultParryRule?.ChancesRule.Result ?? 0;
 		GameLogContext.BlockChance = rule.ResultBlockRule?.ChancesRule.Result ?? 0;
+		GameLogContext.RedirectChance = rule.ResultAttackRedirectionRule?.ChancesRule.Result ?? 0;
 		GameLogContext.RfChance = ((rule.RollPerformAttackRule.HitChanceRule.ResultRighteousFuryChance > 0) ? rule.RollPerformAttackRule.HitChanceRule.ResultRighteousFuryChance : rule.RollPerformAttackRule.HitChanceRule.RighteousFuryChanceRule.RawResult);
-		GameLogContext.CoverHitChance = rule.RollPerformAttackRule.HitChanceRule.ResultCoverHitChanceRule?.ResultChance ?? 0;
+		GameLogContext.CoverHitChance = rule.RollPerformAttackRule.ResultRollCoverHitRule?.HitChanceRule.ResultChance ?? 0;
 		GameLogContext.TargetSuperiorityPenalty = rule.RollPerformAttackRule.HitChanceRule.ResultTargetSuperiorityPenalty * 2;
 		GameLogContext.PreMitigationDamage = ruleDealDamage?.ResultWithoutReduction ?? 0;
 		GameLogContext.Absorption = ruleDealDamage?.Damage.AbsorptionPercentsWithoutPenetration ?? 0;
@@ -96,8 +97,7 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			GameLogContext.DamageType = UIUtilityTexts.GetTextByKey(ruleDealDamage.Damage.Type);
 		}
 		GameLogContext.AttackNumber = rule.BurstIndex + 1;
-		AbilityTargetUIData orCreate = AbilityTargetUIDataCache.Instance.GetOrCreate(rule.Ability, evt.Target, evt.Attacker.Position);
-		GameLogContext.TotalHitChance = Mathf.RoundToInt((orCreate.BurstHitChances != null && orCreate.BurstHitChances.Count > rule.BurstIndex && rule.BurstIndex >= 0) ? orCreate.BurstHitChances[rule.BurstIndex] : orCreate.HitWithAvoidanceChance);
+		GameLogContext.TotalHitChance = Mathf.RoundToInt(UIUtility.GetTotalHitChance(GameLogContext.HitChance.Value, GameLogContext.DodgeChance.Value, GameLogContext.ParryChance.Value, GameLogContext.CoverHitChance.Value, GameLogContext.BlockChance.Value, GameLogContext.RedirectChance.Value));
 		GameLogContext.Text = null;
 		GameLogContext.Tooltip = null;
 		GameLogContext.Description = null;
@@ -136,21 +136,13 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 		TooltipBrickStrings s = LogThreadBase.Strings.TooltipBrickStrings;
 		bool isDodge = GameLogContext.DodgeD100.Value != null && rule.ResultDodgeRule != null;
 		bool isGrenade = rule.Ability.Blueprint.AbilityTag == AbilityTag.ThrowingGrenade;
-		int num = GameLogContext.TotalHitChance.Value;
-		if (isGrenade)
-		{
-			num = ((!isDodge) ? 100 : (100 - GameLogContext.DodgeChance.Value));
-		}
-		yield return new TooltipBrickTextSignatureValue(s.HitChance.Text, s.HitChanceSignature.Text, "<b>" + num + "%</b>");
+		int value = GameLogContext.TotalHitChance.Value;
+		yield return new TooltipBrickTextSignatureValue(s.HitChance.Text, s.HitChanceSignature.Text, "<b>" + value + "%</b>");
 		if (GameLogContext.HitD100.Value != null)
 		{
 			int sufficientValue = rule.RollPerformAttackRule.ResultChanceRule.RerollChance ?? GameLogContext.HitChance.Value;
-			if (isGrenade)
-			{
-				sufficientValue = 100;
-			}
-			int value = ((rule.RollPerformAttackRule.ResultChanceRule.RollHistory.Count > 1) ? rule.RollPerformAttackRule.ResultChanceRule.RollHistory.LastOrDefault() : GameLogContext.HitD100.Value.Result);
-			yield return new TooltipBrickChance(s.HitRoll.Text, sufficientValue, value, 2, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
+			int value2 = ((rule.RollPerformAttackRule.ResultChanceRule.RollHistory.Count > 1) ? rule.RollPerformAttackRule.ResultChanceRule.RollHistory.LastOrDefault() : GameLogContext.HitD100.Value.Result);
+			yield return new TooltipBrickChance(s.HitRoll.Text, sufficientValue, value2, 2, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
 			if (isInfotip)
 			{
 				RuleCalculateHitChances hitChanceRule = rule.RollPerformAttackRule.HitChanceRule;
@@ -178,11 +170,6 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				{
 					yield return new TooltipBrickTriggeredAuto(s.AutoHit.Text, null, isSuccess: true);
 					yield return new TooltipBrickTextValue(s.AutoHitScatter.Text, null, 2);
-				}
-				else if (isGrenade)
-				{
-					yield return new TooltipBrickTriggeredAuto(s.AutoHit.Text, null, isSuccess: true);
-					yield return new TooltipBrickTextValue(s.AutoHitGrenade.Text, null, 2);
 				}
 				else
 				{
@@ -243,12 +230,37 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				}
 			}
 		}
+		RuleRollAttackRedirection redirectRule = rule.ResultAttackRedirectionRule;
+		if (redirectRule?.RollChanceRule != null)
+		{
+			RuleCalculateAttackRedirectionChance redirectChancesRule = redirectRule.ChancesRule;
+			int sufficientValue2 = redirectRule.RollChanceRule.RerollChance ?? GameLogContext.RedirectChance.Value;
+			int value3 = ((redirectRule.RollChanceRule.RollHistory.Count > 1) ? redirectRule.RollChanceRule.RollHistory.LastOrDefault() : redirectRule.RollChanceRule.Result);
+			yield return new TooltipBrickChance(UIStrings.Instance.RedirectStrings.Redirect, sufficientValue2, value3, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+			if (isInfotip)
+			{
+				if (redirectRule.RollChanceRule.RollHistory.Count > 1)
+				{
+					IEnumerable<ITooltipBrick> enumerable3 = LogThreadBase.ShowReroll(redirectRule.RollChanceRule, GameLogContext.RedirectChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
+					foreach (ITooltipBrick item4 in enumerable3)
+					{
+						yield return item4;
+					}
+				}
+				IEnumerable<ITooltipBrick> enumerable4 = LogThreadBase.CreateBrickModifiers(redirectChancesRule.RedirectionValueModifiers.List, valueIsPercent: true, null, 2);
+				foreach (ITooltipBrick item5 in enumerable4)
+				{
+					yield return item5;
+				}
+				yield return LogThreadBase.MinMaxChanceBorder(redirectChancesRule.RawResult, 100);
+			}
+		}
 		bool isDodgeSuccess = false;
 		if (isDodge)
 		{
-			int sufficientValue2 = rule.ResultDodgeRule.ResultChanceRule.RerollChance ?? GameLogContext.DodgeChance.Value;
-			int value2 = ((rule.ResultDodgeRule.ResultChanceRule.RollHistory.Count > 1) ? rule.ResultDodgeRule.ResultChanceRule.RollHistory.LastOrDefault() : GameLogContext.DodgeD100.Value.Result);
-			yield return new TooltipBrickChance(s.Dodge.Text, sufficientValue2, value2, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+			int sufficientValue3 = rule.ResultDodgeRule.ResultChanceRule.RerollChance ?? GameLogContext.DodgeChance.Value;
+			int value4 = ((rule.ResultDodgeRule.ResultChanceRule.RollHistory.Count > 1) ? rule.ResultDodgeRule.ResultChanceRule.RollHistory.LastOrDefault() : GameLogContext.DodgeD100.Value.Result);
+			yield return new TooltipBrickChance(s.Dodge.Text, sufficientValue3, value4, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 			if (rule.ResultDodgeRule.ChancesRule.IsAutoDodge && rule.TargetUnit != null)
 			{
 				List<FeatureCountableFlag.BuffList.Element> list2 = evt.GetAutoDodgeAssociatedBuffs().ToList();
@@ -268,21 +280,21 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				{
 					if (rule.ResultDodgeRule.ResultChanceRule.RollHistory.Count > 1)
 					{
-						IEnumerable<ITooltipBrick> enumerable3 = LogThreadBase.ShowReroll(rule.ResultDodgeRule.ResultChanceRule, GameLogContext.DodgeChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
-						foreach (ITooltipBrick item4 in enumerable3)
+						IEnumerable<ITooltipBrick> enumerable5 = LogThreadBase.ShowReroll(rule.ResultDodgeRule.ResultChanceRule, GameLogContext.DodgeChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
+						foreach (ITooltipBrick item6 in enumerable5)
 						{
-							yield return item4;
+							yield return item6;
 						}
 					}
 					yield return new TooltipBrickTextValue(s.BaseModifier.Text, rule.ResultDodgeRule.ChancesRule.BaseValue + "%", 2);
-					IEnumerable<ITooltipBrick> enumerable4 = CreateDogeBrickModifiers(rule.ResultDodgeRule.ChancesRule.AllModifiersList, rule.ResultDodgeRule.ChancesRule.WeaponDodgePenetrationModifiers, valueIsPercent: true, null, 2);
-					foreach (ITooltipBrick item5 in enumerable4)
+					IEnumerable<ITooltipBrick> enumerable6 = CreateDogeBrickModifiers(rule.ResultDodgeRule.ChancesRule.AllModifiersList, rule.ResultDodgeRule.ChancesRule.WeaponDodgePenetrationModifiers, valueIsPercent: true, null, 2);
+					foreach (ITooltipBrick item7 in enumerable6)
 					{
-						yield return item5;
+						yield return item7;
 					}
-					foreach (ITooltipBrick item6 in CreateMultiplierBricks(rule.ResultDodgeRule.ChancesRule.DodgePercentMultiplierModifier.List, isPercentMultiplier: true))
+					foreach (ITooltipBrick item8 in CreateMultiplierBricks(rule.ResultDodgeRule.ChancesRule.DodgePercentMultiplierModifier.List, isPercentMultiplier: true))
 					{
-						yield return item6;
+						yield return item8;
 					}
 					yield return LogThreadBase.MinMaxChanceBorder(rule.ResultDodgeRule.ChancesRule.RawResult, BlueprintRoot.Instance.WarhammerRoot.CombatRoot.HitChanceOverkillBorder);
 				}
@@ -291,9 +303,10 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 		bool isParrySuccess = false;
 		if (GameLogContext.ParryD100.Value != null && rule.ResultParryRule != null)
 		{
-			int sufficientValue3 = rule.ResultParryRule.RollChanceRule.RerollChance ?? GameLogContext.ParryChance.Value;
-			int value3 = ((rule.ResultParryRule.RollChanceRule.RollHistory.Count > 1) ? rule.ResultParryRule.RollChanceRule.RollHistory.LastOrDefault() : GameLogContext.ParryD100.Value.Result);
-			yield return new TooltipBrickChance(s.Parry.Text, sufficientValue3, value3, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+			int sufficientValue4 = rule.ResultParryRule.RollChanceRule.RerollChance ?? GameLogContext.ParryChance.Value;
+			int value5 = ((rule.ResultParryRule.RollChanceRule.RollHistory.Count > 1) ? rule.ResultParryRule.RollChanceRule.RollHistory.LastOrDefault() : GameLogContext.ParryD100.Value.Result);
+			UnitEntity defender = rule.ResultParryRule.Defender;
+			yield return new TooltipBrickChance((defender != rule.ConcreteTarget) ? (s.Parry.Text + " (" + defender.CharacterName + ")") : s.Parry.Text, sufficientValue4, value5, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 			if (rule.ResultParryRule.ChancesRule.IsAutoParry && rule.TargetUnit != null)
 			{
 				List<FeatureCountableFlag.BuffList.Element> list4 = evt.GetAutoBlockAssociatedBuffs().ToList();
@@ -313,10 +326,10 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				{
 					if (rule.ResultParryRule.RollChanceRule.RollHistory.Count > 1)
 					{
-						IEnumerable<ITooltipBrick> enumerable5 = LogThreadBase.ShowReroll(rule.ResultParryRule.RollChanceRule, GameLogContext.ParryChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
-						foreach (ITooltipBrick item7 in enumerable5)
+						IEnumerable<ITooltipBrick> enumerable7 = LogThreadBase.ShowReroll(rule.ResultParryRule.RollChanceRule, GameLogContext.ParryChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
+						foreach (ITooltipBrick item9 in enumerable7)
 						{
-							yield return item7;
+							yield return item9;
 						}
 					}
 					yield return new TooltipBrickTextValue(s.DefenderWeaponSkill.Text, rule.ResultParryRule.ChancesRule.DefenderSkill + "%", 2);
@@ -326,18 +339,18 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 						yield return new TooltipBrickTextValue(s.Superiority.Text, "-" + rule.RollPerformAttackRule.HitChanceRule.ResultSuperiorityNumber + "x" + 10, 2);
 					}
 					yield return new TooltipBrickTextValue(s.BaseMultiplier.Text, "+" + 20.ToString(CultureInfo.InvariantCulture) + "%", 2);
-					IEnumerable<ITooltipBrick> enumerable6 = LogThreadBase.CreateBrickModifiers(rule.ResultParryRule.ChancesRule.AllModifiersList, valueIsPercent: true, null, 2);
-					foreach (ITooltipBrick item8 in enumerable6)
-					{
-						yield return item8;
-					}
-					foreach (ITooltipBrick item9 in CreateMultiplierBricks(rule.ResultParryRule.ChancesRule.ParryPercentMultiplierModifier.List, isPercentMultiplier: true))
-					{
-						yield return item9;
-					}
-					foreach (ITooltipBrick item10 in CreateMultiplierBricks(rule.ResultParryRule.ChancesRule.ParryValueMultipliers.List, isPercentMultiplier: false))
+					IEnumerable<ITooltipBrick> enumerable8 = LogThreadBase.CreateBrickModifiers(rule.ResultParryRule.ChancesRule.AllModifiersList, valueIsPercent: true, null, 2);
+					foreach (ITooltipBrick item10 in enumerable8)
 					{
 						yield return item10;
+					}
+					foreach (ITooltipBrick item11 in CreateMultiplierBricks(rule.ResultParryRule.ChancesRule.ParryPercentMultiplierModifier.List, isPercentMultiplier: true))
+					{
+						yield return item11;
+					}
+					foreach (ITooltipBrick item12 in CreateMultiplierBricks(rule.ResultParryRule.ChancesRule.ParryValueMultipliers.List, isPercentMultiplier: false))
+					{
+						yield return item12;
 					}
 					yield return LogThreadBase.MinMaxChanceBorder(rule.ResultParryRule.ChancesRule.RawResult, BlueprintRoot.Instance.WarhammerRoot.CombatRoot.HitChanceOverkillBorder);
 				}
@@ -347,9 +360,9 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 		if (GameLogContext.BlockD100.Value != null && rule.ResultBlockRule != null)
 		{
 			isBlockSuccess = rule.ResultBlockRule.Result;
-			int sufficientValue4 = rule.ResultBlockRule.RollChanceRule.RerollChance ?? GameLogContext.BlockChance.Value;
-			int value4 = ((rule.ResultBlockRule.RollChanceRule.RollHistory.Count > 1) ? rule.ResultBlockRule.RollChanceRule.RollHistory.LastOrDefault() : GameLogContext.BlockD100.Value.Result);
-			yield return new TooltipBrickChance(UIStrings.Instance.BlockStrings.Block, sufficientValue4, value4, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+			int sufficientValue5 = rule.ResultBlockRule.RollChanceRule.RerollChance ?? GameLogContext.BlockChance.Value;
+			int value6 = ((rule.ResultBlockRule.RollChanceRule.RollHistory.Count > 1) ? rule.ResultBlockRule.RollChanceRule.RollHistory.LastOrDefault() : GameLogContext.BlockD100.Value.Result);
+			yield return new TooltipBrickChance(UIStrings.Instance.BlockStrings.Block, sufficientValue5, value6, 2, isResultValue: false, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 			if (rule.ResultBlockRule.ChancesRule.IsAutoBlock && rule.TargetUnit != null)
 			{
 				List<FeatureCountableFlag.BuffList.Element> list6 = evt.GetAutoBlockAssociatedBuffs().ToList();
@@ -366,10 +379,10 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			{
 				if (rule.ResultBlockRule.RollChanceRule.RollHistory.Count > 1)
 				{
-					IEnumerable<ITooltipBrick> enumerable7 = LogThreadBase.ShowReroll(rule.ResultBlockRule.RollChanceRule, GameLogContext.BlockChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
-					foreach (ITooltipBrick item11 in enumerable7)
+					IEnumerable<ITooltipBrick> enumerable9 = LogThreadBase.ShowReroll(rule.ResultBlockRule.RollChanceRule, GameLogContext.BlockChance.Value, isTargetHitIcon: false, isProtectionIcon: true);
+					foreach (ITooltipBrick item13 in enumerable9)
 					{
-						yield return item11;
+						yield return item13;
 					}
 				}
 				yield return new TooltipBrickTextValue(UIStrings.Instance.BlockStrings.BaseBlock, UIUtilityTexts.GetPercentString(0f), 2);
@@ -378,14 +391,14 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 					int shieldBlockChance = rule.ResultBlockRule.ChancesRule.ShieldBlockChance;
 					yield return new TooltipBrickTextValue(UIStrings.Instance.BlockStrings.BaseBlockChance, "+" + UIUtilityTexts.GetPercentString(shieldBlockChance), 2);
 				}
-				IEnumerable<ITooltipBrick> enumerable8 = LogThreadBase.CreateBrickModifiers(rule.ResultBlockRule.ChancesRule.AllModifiersList, valueIsPercent: true, null, 2);
-				foreach (ITooltipBrick item12 in enumerable8)
+				IEnumerable<ITooltipBrick> enumerable10 = LogThreadBase.CreateBrickModifiers(rule.ResultBlockRule.ChancesRule.AllModifiersList, valueIsPercent: true, null, 2);
+				foreach (ITooltipBrick item14 in enumerable10)
 				{
-					yield return item12;
+					yield return item14;
 				}
-				foreach (ITooltipBrick item13 in CreateMultiplierBricks(rule.ResultBlockRule.ChancesRule.BlockValueMultipliers.List, isPercentMultiplier: false))
+				foreach (ITooltipBrick item15 in CreateMultiplierBricks(rule.ResultBlockRule.ChancesRule.BlockValueMultipliers.List, isPercentMultiplier: false))
 				{
-					yield return item13;
+					yield return item15;
 				}
 				yield return LogThreadBase.MinMaxChanceBorder(rule.ResultBlockRule.ChancesRule.RawResult, BlueprintRoot.Instance.WarhammerRoot.CombatRoot.HitChanceOverkillBorder);
 			}
@@ -412,18 +425,18 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				}
 				else if (rule.RollPerformAttackRule.HitChanceRule.IsMelee)
 				{
-					IEnumerable<ITooltipBrick> enumerable9 = CreateMeleeCritHitModifiers(evt.InitiatorWeaponSkillModifierValues, evt.TargetWeaponSkillModifierValues, rule.RollPerformAttackRule.HitChanceRule, criticalNestedLevel + 1);
-					foreach (ITooltipBrick item14 in enumerable9)
+					IEnumerable<ITooltipBrick> enumerable11 = CreateMeleeCritHitModifiers(evt.InitiatorWeaponSkillModifierValues, evt.TargetWeaponSkillModifierValues, rule.RollPerformAttackRule.HitChanceRule, criticalNestedLevel + 1);
+					foreach (ITooltipBrick item16 in enumerable11)
 					{
-						yield return item14;
+						yield return item16;
 					}
 				}
 				else
 				{
-					IEnumerable<ITooltipBrick> enumerable10 = LogThreadBase.CreateBrickModifiers(rule.RollPerformAttackRule.HitChanceRule.RighteousFuryChanceRule.AllModifiersList, valueIsPercent: true, null, criticalNestedLevel, isResultValue: false, isFirstWithoutPlus: true);
-					foreach (ITooltipBrick item15 in enumerable10)
+					IEnumerable<ITooltipBrick> enumerable12 = LogThreadBase.CreateBrickModifiers(rule.RollPerformAttackRule.HitChanceRule.RighteousFuryChanceRule.AllModifiersList, valueIsPercent: true, null, criticalNestedLevel, isResultValue: false, isFirstWithoutPlus: true);
+					foreach (ITooltipBrick item17 in enumerable12)
 					{
-						yield return item15;
+						yield return item17;
 					}
 					yield return LogThreadBase.MinMaxChanceBorder(rule.RollPerformAttackRule.HitChanceRule.RighteousFuryChanceRule.RawResult, 100, criticalNestedLevel);
 				}
@@ -444,21 +457,21 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			if (isInfotip && minMaxModifiers.Any())
 			{
 				yield return new TooltipBrickTextValue(s.BaseModifier.Text, damage.MinValueBase + " — " + damage.MaxValueBase, 2, isResultValue: true);
-				foreach (ITooltipBrick item16 in minMaxModifiers)
+				foreach (ITooltipBrick item18 in minMaxModifiers)
 				{
-					yield return item16;
+					yield return item18;
 				}
 			}
 			if (!damage.CalculatedValue.HasValue && damage.IsCritical)
 			{
-				int num2 = damage.BaseRolledValue + damage.CriticalRolledValue;
-				yield return new TooltipBrickIconTextValue(s.CriticalDamageModifier.Text, "<b>+" + damage.CriticalRolledValue + "</b>", 2, isResultValue: true, "=" + num2, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
+				int num = damage.BaseRolledValue + damage.CriticalRolledValue;
+				yield return new TooltipBrickIconTextValue(s.CriticalDamageModifier.Text, "<b>+" + damage.CriticalRolledValue + "</b>", 2, isResultValue: true, "=" + num, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
 				if (isInfotip)
 				{
-					IEnumerable<ITooltipBrick> enumerable11 = LogThreadBase.CreateBrickModifiers(damage.CriticalDamageModifiers.AllModifiersList, valueIsPercent: false, null, 2, isResultValue: true);
-					foreach (ITooltipBrick item17 in enumerable11)
+					IEnumerable<ITooltipBrick> enumerable13 = LogThreadBase.CreateBrickModifiers(damage.CriticalDamageModifiers.AllModifiersList, valueIsPercent: false, null, 2, isResultValue: true);
+					foreach (ITooltipBrick item19 in enumerable13)
 					{
-						yield return item17;
+						yield return item19;
 					}
 				}
 			}
@@ -466,13 +479,13 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			IEnumerable<ITooltipBrick> initialDamageModifiers = LogThreadBase.GetDamageModifiers(resultDamage.Damage, 2, minMax: false, common: true);
 			if (initialDamageModifiers.Any())
 			{
-				int num3 = damage.InitialRolledValue - damage.BaseRolledValue;
-				yield return new TooltipBrickIconTextValue(s.AdditionalDamage.Text, "<b>" + UIUtility.AddSign(num3) + "</b>", 2, isResultValue: true, "=" + criticalNestedLevel, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
+				int num2 = damage.InitialRolledValue - damage.BaseRolledValue;
+				yield return new TooltipBrickIconTextValue(s.AdditionalDamage.Text, "<b>" + UIUtility.AddSign(num2) + "</b>", 2, isResultValue: true, "=" + criticalNestedLevel, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
 				if (isInfotip)
 				{
-					foreach (ITooltipBrick item18 in initialDamageModifiers)
+					foreach (ITooltipBrick item20 in initialDamageModifiers)
 					{
-						yield return item18;
+						yield return item20;
 					}
 				}
 			}
@@ -488,10 +501,10 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				yield return new TooltipBrickIconTextValue(UIStrings.Instance.CombatLog.Reflected, "<b>-" + resultReflected.ToString(CultureInfo.InvariantCulture) + "</b>", 2, isResultValue: true, "=" + criticalNestedLevel, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 				if (isInfotip)
 				{
-					IEnumerable<ITooltipBrick> enumerable12 = LogThreadBase.CreateBrickModifiers(resultDamage.RollDamageRule.AllReflectModifiersList, valueIsPercent: false, null, 2, isResultValue: true, isFirstWithoutPlus: true);
-					foreach (ITooltipBrick item19 in enumerable12)
+					IEnumerable<ITooltipBrick> enumerable14 = LogThreadBase.CreateBrickModifiers(resultDamage.RollDamageRule.AllReflectModifiersList, valueIsPercent: false, null, 2, isResultValue: true, isFirstWithoutPlus: true);
+					foreach (ITooltipBrick item21 in enumerable14)
 					{
-						yield return item19;
+						yield return item21;
 					}
 				}
 			}
@@ -505,14 +518,14 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 					yield return new TooltipBrickIconTextValue(s.DamageDeflection.Text, "<b>" + UIUtility.AddSign(deflectionValue) + "</b>", 2, isResultValue: true, "=" + criticalNestedLevel, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 					if (isInfotip)
 					{
-						IEnumerable<ITooltipBrick> enumerable13 = LogThreadBase.CreateBrickModifiers(damage.Deflection.AllModifiersList, valueIsPercent: false, null, 2, isResultValue: true, isFirstWithoutPlus: true);
-						foreach (ITooltipBrick item20 in enumerable13)
+						IEnumerable<ITooltipBrick> enumerable15 = LogThreadBase.CreateBrickModifiers(damage.Deflection.AllModifiersList, valueIsPercent: false, null, 2, isResultValue: true, isFirstWithoutPlus: true);
+						foreach (ITooltipBrick item22 in enumerable15)
 						{
-							yield return item20;
+							yield return item22;
 						}
-						foreach (ITooltipBrick item21 in LogThreadBase.CreateBrickArmorLimits(damage.ArmorStatLimits, isAbsorption: false, 2, damage.DeflectionBaseValue, damage.Deflection.Value))
+						foreach (ITooltipBrick item23 in LogThreadBase.CreateBrickArmorLimits(damage.ArmorStatLimits, isAbsorption: false, 2, damage.DeflectionBaseValue, damage.Deflection.Value))
 						{
-							yield return item21;
+							yield return item23;
 						}
 					}
 				}
@@ -521,34 +534,45 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			{
 				criticalNestedLevel = (int)((float)criticalNestedLevel * damage.AbsorptionFactorWithPenetration);
 				yield return new TooltipBrickIconTextValue(s.EffectiveArmour.Text, "<b>×" + damage.AbsorptionFactorWithPenetration.ToString(CultureInfo.InvariantCulture) + " (" + damage.AbsorptionFactorWithPenetration * 100f + "%)</b>", 2, isResultValue: true, "=" + criticalNestedLevel, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
-				if (isInfotip && (((rule.Ability.Weapon != null) ? rule.Ability.Weapon : evt.AbilityWeaponInfo) != null || isGrenade))
+				if (isInfotip)
 				{
-					yield return new TooltipBrickIconTextValue("<b>" + s.BaseModifier.Text + "</b>", "<b>100%</b>", 3, isResultValue: true, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
-					yield return new TooltipBrickIconTextValue("<b>" + s.Armor.Text + "</b>", "<b>-" + GameLogContext.Absorption.ToString() + "%</b>", 3, isResultValue: true, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
-					IEnumerable<ITooltipBrick> enumerable14 = LogThreadBase.CreateBrickModifiers(damage.Absorption.AllModifiersList, valueIsPercent: true, null, 3, isResultValue: true, isFirstWithoutPlus: true);
-					if (enumerable14.Count() > 1)
+					ItemEntityWeapon itemEntityWeapon = ((rule.Ability.Weapon != null) ? rule.Ability.Weapon : evt.AbilityWeaponInfo);
+					bool autoCritFail = itemEntityWeapon != null || isGrenade;
+					if (autoCritFail)
 					{
-						foreach (ITooltipBrick item22 in enumerable14)
+						yield return new TooltipBrickIconTextValue("<b>" + s.BaseModifier.Text + "</b>", "<b>100%</b>", 3, isResultValue: true, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
+						yield return new TooltipBrickIconTextValue("<b>" + s.Armor.Text + "</b>", "<b>-" + GameLogContext.Absorption.ToString() + "%</b>", 3, isResultValue: true, null, isProtectionIcon: true, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+						IEnumerable<ITooltipBrick> enumerable16 = LogThreadBase.CreateBrickModifiers(damage.Absorption.AllModifiersList, valueIsPercent: true, null, 3, isResultValue: true, isFirstWithoutPlus: true);
+						if (enumerable16.Count() > 1)
 						{
-							yield return item22;
+							foreach (ITooltipBrick item24 in enumerable16)
+							{
+								yield return item24;
+							}
+						}
+						foreach (ITooltipBrick item25 in LogThreadBase.CreateBrickArmorLimits(damage.ArmorStatLimits, isAbsorption: true, 3, damage.AbsorptionBaseValue, damage.Absorption.Value))
+						{
+							yield return item25;
 						}
 					}
-					foreach (ITooltipBrick item23 in LogThreadBase.CreateBrickArmorLimits(damage.ArmorStatLimits, isAbsorption: true, 3, damage.AbsorptionBaseValue, damage.Absorption.Value))
+					if (autoCritFail || GameLogContext.Penetration.Value != 0)
 					{
-						yield return item23;
-					}
-					yield return new TooltipBrickIconTextValue("<b>" + s.Penetration.Text + "</b>", "<b>+" + GameLogContext.Penetration.ToString() + "%</b>", 3, isResultValue: true, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
-					enumerable14 = LogThreadBase.CreateBrickModifiers(damage.Penetration.AllModifiersList, valueIsPercent: true, null, 3, isResultValue: true, isFirstWithoutPlus: true);
-					if (enumerable14.Count() > 1)
-					{
-						foreach (ITooltipBrick item24 in enumerable14)
+						yield return new TooltipBrickIconTextValue("<b>" + s.Penetration.Text + "</b>", "<b>+" + GameLogContext.Penetration.ToString() + "%</b>", 3, isResultValue: true, null, isProtectionIcon: false, isTargetHitIcon: true, isBorderChanceIcon: false, isGrayBackground: true);
+						IEnumerable<ITooltipBrick> enumerable17 = LogThreadBase.CreateBrickModifiers(damage.Penetration.AllModifiersList, valueIsPercent: true, null, 3, isResultValue: true, isFirstWithoutPlus: true);
+						if (enumerable17.Count() > 1)
 						{
-							yield return item24;
+							foreach (ITooltipBrick item26 in enumerable17)
+							{
+								yield return item26;
+							}
 						}
 					}
-					int num4 = 100 - (int)GameLogContext.Absorption + (int)GameLogContext.Penetration;
-					int minValue = 10;
-					yield return LogThreadBase.AddMinMaxValue(num4, 3, minValue, isResultValue: true);
+					if (autoCritFail)
+					{
+						int num3 = 100 - (int)GameLogContext.Absorption + (int)GameLogContext.Penetration;
+						int minValue = 10;
+						yield return LogThreadBase.AddMinMaxValue(num3, 3, minValue, isResultValue: true);
+					}
 				}
 			}
 		}
@@ -565,18 +589,18 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 		{
 			yield return new TooltipBrickMinimalAdmissibleDamage(resultDamage.Result, ">" + resultDamage.RollDamageRule.UIMinimumDamagePercent + "%");
 		}
-		string value5;
+		string value7;
 		if (nullifyInformation != null && nullifyInformation.HasDamageNullify)
 		{
-			value5 = GameLogStrings.Instance.TooltipBrickStrings.NullifierResultSuccess.Text;
+			value7 = GameLogStrings.Instance.TooltipBrickStrings.NullifierResultSuccess.Text;
 		}
 		else if (isDodgeSuccess && isParrySuccess)
 		{
-			value5 = LogThreadBase.Strings.AttackResultStrings.AttackResultDodgeParried;
+			value7 = LogThreadBase.Strings.AttackResultStrings.AttackResultDodgeParried;
 		}
 		else if (isBlockSuccess)
 		{
-			value5 = UIStrings.Instance.BlockStrings.Blocked;
+			value7 = UIStrings.Instance.BlockStrings.Blocked;
 		}
 		else
 		{
@@ -585,9 +609,9 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 			{
 				result2 = AttackResult.Hit;
 			}
-			value5 = LogThreadBase.Strings.AttackResultStrings.GetAttackResultText(result2);
+			value7 = LogThreadBase.Strings.AttackResultStrings.GetAttackResultText(result2);
 		}
-		yield return new TooltipBrickIconTextValue(s.Result.Text, value5, 1, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
+		yield return new TooltipBrickIconTextValue(s.Result.Text, value7, 1, isResultValue: false, null, isProtectionIcon: false, isTargetHitIcon: false, isBorderChanceIcon: false, isGrayBackground: true);
 	}
 
 	private static IEnumerable<ITooltipBrick> CreateHitChanceBorderBricks(RuleCalculateHitChances hitChanceRule)
@@ -718,6 +742,11 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				}
 				return LogThreadBase.Strings.WarhammerDealDamage;
 			}
+			RuleRollAttackRedirection resultAttackRedirectionRule = rule.ResultAttackRedirectionRule;
+			if (resultAttackRedirectionRule != null && resultAttackRedirectionRule.Result)
+			{
+				return LogThreadBase.Strings.WarhammerRedirect;
+			}
 			RulePerformDodge resultDodgeRule = rule.ResultDodgeRule;
 			if (resultDodgeRule != null && resultDodgeRule.Result)
 			{
@@ -757,6 +786,11 @@ public class PerformAttackLogThread : LogThreadBase, IGameLogEventHandler<GameLo
 				return LogThreadBase.Strings.WarhammerSourceDealDamage;
 			}
 			return LogThreadBase.Strings.WarhammerDealDamage;
+		}
+		RuleRollAttackRedirection resultAttackRedirectionRule2 = rule.ResultAttackRedirectionRule;
+		if (resultAttackRedirectionRule2 != null && resultAttackRedirectionRule2.Result)
+		{
+			return LogThreadBase.Strings.WarhammerRedirect;
 		}
 		RulePerformDodge resultDodgeRule2 = rule.ResultDodgeRule;
 		if (resultDodgeRule2 != null && resultDodgeRule2.Result)

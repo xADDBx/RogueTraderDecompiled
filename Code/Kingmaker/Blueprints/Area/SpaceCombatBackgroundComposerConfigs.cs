@@ -63,6 +63,10 @@ public class SpaceCombatBackgroundComposerConfigs : ScriptableObject
 	[Header("SkyDome")]
 	public MaterialLink SkyDomeMaterial;
 
+	[Tooltip("SkyDome scale in space combat. 0 = SystemRadius * 2")]
+	[Min(0f)]
+	public float SkyDomeScaleOverride;
+
 	[Space(10f)]
 	[Header("Star and Planets")]
 	[SerializeField]

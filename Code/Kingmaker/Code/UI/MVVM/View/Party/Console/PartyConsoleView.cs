@@ -168,7 +168,7 @@ public class PartyConsoleView : ViewBase<PartyVM>, IGameModeHandler, ISubscriber
 		{
 			HideAnimation(hide: true);
 		}
-		else if (RootUIContext.Instance.IsSpace)
+		else if (RootUIContext.Instance.IsSpace || RootUIContext.Instance.IsProcessionalMap)
 		{
 			HideAnimation(!m_WindowsWithParty.Contains(m_FullScreenUIType));
 		}

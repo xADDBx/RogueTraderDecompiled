@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints;
+using Kingmaker.Code.UI.MVVM.VM.ActionBar.Surface;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Templates;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.Controllers.Units;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
+using Kingmaker.Items;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UI.Models.UnitSettings.Blueprints;
@@ -263,7 +265,13 @@ public class MechanicActionBarSlotAbility : MechanicActionBarSlot, IHashable
 	{
 		if (base.Unit?.Commands?.Current is UnitUseAbility unitUseAbility)
 		{
-			if (unitUseAbility.Ability.Blueprint == Ability.Blueprint || unitUseAbility.Ability.Blueprint.Parent == Ability.Blueprint)
+			BlueprintAbility blueprintAbility = unitUseAbility.Ability?.Blueprint;
+			BlueprintAbility blueprintAbility2 = Ability?.Blueprint;
+			if (blueprintAbility == null || blueprintAbility2 == null)
+			{
+				return false;
+			}
+			if (blueprintAbility == blueprintAbility2 || blueprintAbility.Parent == blueprintAbility2)
 			{
 				return unitUseAbility.Result == AbstractUnitCommand.ResultType.None;
 			}
@@ -275,6 +283,18 @@ public class MechanicActionBarSlotAbility : MechanicActionBarSlot, IHashable
 	public override object GetContentData()
 	{
 		return Ability;
+	}
+
+	public override void TryShowWarning(Vector3 castPosition)
+	{
+		base.TryShowWarning(castPosition);
+		if (!IsPossibleActive && string.IsNullOrEmpty(base.WarningMessage(castPosition)) && GrenadeBeltHelper.IsStoppedByEmptyBelt(Ability))
+		{
+			EventBus.RaiseEvent(delegate(IActionBarPartConsumablesHandler h)
+			{
+				h.HandleNoGrenadesOnBelt(base.Unit);
+			});
+		}
 	}
 
 	protected override string WarningMessage(Vector3 castPosition)

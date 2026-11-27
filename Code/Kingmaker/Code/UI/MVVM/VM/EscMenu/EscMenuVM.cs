@@ -42,8 +42,8 @@ public class EscMenuVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposabl
 
 	public EscMenuVM(Action closeAction)
 	{
-		IsInSpace.Value = Game.Instance.IsModeActive(GameModeType.SpaceCombat) || Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap);
-		IsInCutscene.Value = Game.Instance.IsModeActive(GameModeType.Cutscene);
+		IsInSpace.Value = Game.Instance.IsModeActive(GameModeType.SpaceCombat) || Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap) || Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
+		IsInCutscene.Value = Game.Instance.IsModeActive(GameModeType.Cutscene) || Game.Instance.IsModeActive(GameModeType.CutsceneProcessionalMap);
 		IsOptionsAllowed = !IsInCutscene.Value;
 		IsFormationAllowed = !IsInCutscene.Value && !Game.Instance.IsModeActive(GameModeType.Dialog);
 		IsModsAllowed = !IsInCutscene.Value;
@@ -248,8 +248,8 @@ public class EscMenuVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposabl
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		IsInSpace.Value = Game.Instance.IsModeActive(GameModeType.SpaceCombat) || Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap);
-		IsInCutscene.Value = Game.Instance.IsModeActive(GameModeType.Cutscene);
+		IsInSpace.Value = Game.Instance.IsModeActive(GameModeType.SpaceCombat) || Game.Instance.IsModeActive(GameModeType.StarSystem) || Game.Instance.IsModeActive(GameModeType.GlobalMap) || Game.Instance.IsModeActive(GameModeType.ProcessionalMap);
+		IsInCutscene.Value = Game.Instance.IsModeActive(GameModeType.Cutscene) || Game.Instance.IsModeActive(GameModeType.CutsceneProcessionalMap);
 		IsOptionsAllowed = !IsInCutscene.Value;
 		IsFormationAllowed = !IsInCutscene.Value && !Game.Instance.IsModeActive(GameModeType.Dialog);
 		MainThreadDispatcher.StartCoroutine(UIUtilityCheckSaves.WaitForSaveUpdated(delegate

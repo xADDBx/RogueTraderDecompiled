@@ -47,6 +47,8 @@ public class DestructionStagesViewManager : MonoBehaviour, IDestructionStagesMan
 
 	public IEnumerable<DestructionStage> Stages => m_Stages.Select((StageSettings i) => i.Type);
 
+	public event Action StagesSwitched;
+
 	private void Awake()
 	{
 		if (Application.isPlaying)
@@ -76,20 +78,24 @@ public class DestructionStagesViewManager : MonoBehaviour, IDestructionStagesMan
 	public void ChangeStage(DestructionStage stage, bool onLoad)
 	{
 		StageSettings currentStage = m_CurrentStage;
-		if (currentStage == null || currentStage.Type != stage)
+		if (currentStage != null && currentStage.Type == stage)
 		{
-			StageSettings stageSettings = ChooseStageSettings(stage);
-			if (stageSettings != null)
-			{
-				m_SwitchStagesCancellation?.Cancel();
-				m_SwitchStagesCancellation = new CancellationTokenSource();
-				SwitchStages(m_MapObject, m_CurrentStage, stageSettings, onLoad, SwitchPrefabsDelaySeconds.Seconds(), m_SwitchStagesCancellation.Token);
-				m_CurrentStage = stageSettings;
-			}
+			this.StagesSwitched?.Invoke();
+			return;
 		}
+		StageSettings stageSettings = ChooseStageSettings(stage);
+		if (stageSettings == null)
+		{
+			this.StagesSwitched?.Invoke();
+			return;
+		}
+		m_SwitchStagesCancellation?.Cancel();
+		m_SwitchStagesCancellation = new CancellationTokenSource();
+		SwitchStages(m_MapObject, m_CurrentStage, stageSettings, onLoad, SwitchPrefabsDelaySeconds.Seconds(), m_SwitchStagesCancellation.Token);
+		m_CurrentStage = stageSettings;
 	}
 
-	private static async void SwitchStages(MapObjectView mapObject, [CanBeNull] StageSettings prevStage, StageSettings newStage, bool onLoad, TimeSpan switchPrefabDelay, CancellationToken ct)
+	private async void SwitchStages(MapObjectView mapObject, [CanBeNull] StageSettings prevStage, StageSettings newStage, bool onLoad, TimeSpan switchPrefabDelay, CancellationToken ct)
 	{
 		if (!onLoad)
 		{
@@ -128,6 +134,10 @@ public class DestructionStagesViewManager : MonoBehaviour, IDestructionStagesMan
 			newStage.StaticPrefab.SetActive(value: true);
 		}
 		mapObject.Or(null)?.ReinitHighlighterMaterials();
+		if (this != null)
+		{
+			this.StagesSwitched?.Invoke();
+		}
 	}
 
 	private StageSettings ChooseStageSettings(DestructionStage desiredStage)

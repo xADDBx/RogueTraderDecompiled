@@ -16,13 +16,14 @@ public class DialogueNodeConditionTemplate : TextTemplate
 
 	public override string Generate(bool capitalized, List<string> parameters)
 	{
-		DialogueNodeTagConditionsChecker component = ((ContextData<AnswerDataContext>.Current != null) ? ((BlueprintScriptableObject)ContextData<AnswerDataContext>.Current.Blueprint) : ((BlueprintScriptableObject)Game.Instance.DialogController.CurrentCue)).GetComponent<DialogueNodeTagConditionsChecker>();
-		if (component == null)
+		BlueprintScriptableObject blueprintScriptableObject = ContextData<DialogNodeDataContext>.Current?.NodeBlueprint ?? Game.Instance.DialogController.CurrentCue;
+		DialogueNodeTagConditionsChecker dialogueNodeTagConditionsChecker = blueprintScriptableObject?.GetComponent<DialogueNodeTagConditionsChecker>();
+		if (dialogueNodeTagConditionsChecker == null)
 		{
-			PFLog.Default.Error("Dialogue node contains tag {nc} but node itself doesn't contains DialogueNodeTagConditionsChecker component!");
+			PFLog.Default.Error("Dialogue node contains tag {nc} but node " + blueprintScriptableObject.NameSafe() + " itself doesn't contains DialogueNodeTagConditionsChecker component!");
 			return "";
 		}
-		int index = ((!component.CheckConditions()) ? 1 : 0);
+		int index = ((!dialogueNodeTagConditionsChecker.CheckConditions()) ? 1 : 0);
 		return parameters[index];
 	}
 }

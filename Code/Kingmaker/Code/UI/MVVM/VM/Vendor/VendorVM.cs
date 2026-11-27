@@ -53,12 +53,12 @@ public class VendorVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 
 	public VendorVM()
 	{
+		AddDisposable(StashVM = new InventoryStashVM(inventory: true));
 		AddDisposable(EventBus.Subscribe(this));
 		EventBus.RaiseEvent(delegate(IFullScreenUIHandler h)
 		{
 			h.HandleFullScreenUiChanged(state: true, FullScreenUIType.Vendor);
 		});
-		AddDisposable(StashVM = new InventoryStashVM(inventory: true));
 		AddDisposable(InventoryCargoVM = new InventoryCargoVM(InventoryCargoViewType.Vendor, null, null, fromPointOfInterest: false, fromVendor: true));
 		AddDisposable(VendorTabNavigationVM = new VendorTabNavigationVM());
 		AddDisposable(VendorTabNavigationVM.ActiveTab.Subscribe(delegate(VendorWindowsTab val)

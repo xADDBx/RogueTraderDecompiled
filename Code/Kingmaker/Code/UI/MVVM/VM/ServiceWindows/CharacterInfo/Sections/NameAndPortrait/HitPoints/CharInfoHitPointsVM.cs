@@ -50,7 +50,7 @@ public class CharInfoHitPointsVM : CharInfoComponentVM
 	{
 		if (Unit.Value != null)
 		{
-			ModifiableValue modifiableValue = UnitUIWrapper.Stats?.GetStat(StatType.HitPoints);
+			ModifiableValue modifiableValue = UnitUIWrapper.Stats?.GetStatRaw(StatType.HitPoints);
 			if (modifiableValue != null)
 			{
 				Tooltip.Value = new TooltipTemplateStat(new StatTooltipData(modifiableValue));

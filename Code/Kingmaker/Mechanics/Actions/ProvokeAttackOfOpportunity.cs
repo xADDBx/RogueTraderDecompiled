@@ -59,7 +59,7 @@ public class ProvokeAttackOfOpportunity : ContextAction
 		case Type.TargetFromCaster:
 			if (targetUnit != null && casterUnit != null)
 			{
-				attackOfOpportunityController.Provoke(targetUnit, casterUnit, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true);
+				attackOfOpportunityController.ProvokeAsync(targetUnit, casterUnit, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true);
 			}
 			break;
 		case Type.CasterFromAnyone:
@@ -71,7 +71,7 @@ public class ProvokeAttackOfOpportunity : ContextAction
 		case Type.CasterFromTarget:
 			if (targetUnit != null && casterUnit != null)
 			{
-				attackOfOpportunityController.Provoke(casterUnit, targetUnit, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true);
+				attackOfOpportunityController.ProvokeAsync(casterUnit, targetUnit, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true);
 			}
 			break;
 		case Type.TargetFromAlliesAdjacentToCaster:
@@ -88,8 +88,10 @@ public class ProvokeAttackOfOpportunity : ContextAction
 					{
 						if (ConditionsOnOpportunityAttacker.Check())
 						{
-							attackOfOpportunityController.Provoke(targetUnit, item, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true);
-							ActionsOnOpportunityAttacker.Run();
+							attackOfOpportunityController.ProvokeAsync(targetUnit, item, base.Context.AssociatedBlueprint as BlueprintFact, canUseInRange: false, canMove: true, null, delegate
+							{
+								ActionsOnOpportunityAttacker.Run();
+							});
 						}
 					}
 				}

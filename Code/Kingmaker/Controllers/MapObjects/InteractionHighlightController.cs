@@ -29,7 +29,7 @@ public class InteractionHighlightController : IControllerEnable, IController, IC
 		m_Inactive = false;
 	}
 
-	[Cheat(Name = "switch_highlight_covers", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "switch_highlight_covers", Description = "Toggles debug highlighting of cover objects.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Debug")]
 	public static void SwitchHighlightCovers()
 	{
 		Instance.DebugHighlightCovers = !Instance.DebugHighlightCovers;

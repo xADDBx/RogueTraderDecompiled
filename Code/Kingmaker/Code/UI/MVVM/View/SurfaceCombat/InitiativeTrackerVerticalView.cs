@@ -61,7 +61,10 @@ public abstract class InitiativeTrackerVerticalView : InitiativeTrackerView, IHi
 	{
 		base.BindViewImplementation();
 		m_HasScroll.Value = false;
-		AddDisposable(base.ViewModel.NeedShowEtudeCounter.Subscribe(m_CombatConditionContainer.SetActive));
+		if (m_CombatConditionContainer != null)
+		{
+			AddDisposable(base.ViewModel.NeedShowEtudeCounter.Subscribe(m_CombatConditionContainer.SetActive));
+		}
 	}
 
 	protected override void OnUnitHovered()

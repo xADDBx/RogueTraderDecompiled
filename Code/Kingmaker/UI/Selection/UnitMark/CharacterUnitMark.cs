@@ -82,6 +82,7 @@ public class CharacterUnitMark : BaseSurfaceUnitMark, INetRoleSetHandler, ISubsc
 		SetUnitSize(unit.SizeRect.Width > 1);
 		bool isSelected = Game.Instance.SelectionCharacter.SelectedUnits.HasItem((BaseUnitEntity i) => i == unit);
 		Selected(isSelected);
+		SetGamepadSelected(Game.Instance.IsControllerGamepad && Game.Instance.SelectionCharacter.SelectedUnit.Value == unit);
 		m_PingTarget?.SetActive(state: false);
 	}
 

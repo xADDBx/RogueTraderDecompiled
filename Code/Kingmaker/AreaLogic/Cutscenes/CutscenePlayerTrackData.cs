@@ -4,6 +4,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities.Base;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.StateHasher.Hashers;
 using Kingmaker.Utility.CodeTimer;
@@ -43,6 +44,8 @@ public class CutscenePlayerTrackData : IHashable
 	public List<EntityRef> ControlledUnits;
 
 	private bool m_Terminated;
+
+	private bool m_WaitForLoadingBeforeNextCommand;
 
 	public Track Track => StartGate.Gate.StartedTracks[TrackIndex];
 
@@ -116,6 +119,7 @@ public class CutscenePlayerTrackData : IHashable
 				{
 					commandBase.Stop(player);
 					IsPlaying = false;
+					m_WaitForLoadingBeforeNextCommand = commandBase.WaitForLoadingBeforeNextCommand(player);
 				}
 			}
 			catch (Exception e)
@@ -129,7 +133,7 @@ public class CutscenePlayerTrackData : IHashable
 			}
 		}
 		int commandIndex = CommandIndex;
-		while (!IsPlaying)
+		while (!IsPlaying && (!m_WaitForLoadingBeforeNextCommand || !LoadingProcess.Instance.IsLoadingInProcess))
 		{
 			StartNextCommand(skipping, flag);
 			if (IsFinished)
@@ -151,6 +155,7 @@ public class CutscenePlayerTrackData : IHashable
 	public void Restart()
 	{
 		CommandIndex = -1;
+		m_WaitForLoadingBeforeNextCommand = false;
 		if (SignalSent && EndGate.Gate != null && EndGate.Gate.Op == Operation.And && !EndGate.Activated)
 		{
 			SignalSent = false;
@@ -159,6 +164,7 @@ public class CutscenePlayerTrackData : IHashable
 
 	private void StartNextCommand(bool skipping, bool isCutsceneSkippable)
 	{
+		m_WaitForLoadingBeforeNextCommand = false;
 		CommandIndex++;
 		if (IsFinished)
 		{
@@ -213,6 +219,7 @@ public class CutscenePlayerTrackData : IHashable
 			if (!IsPlaying)
 			{
 				command.Stop(StartGate.Player);
+				m_WaitForLoadingBeforeNextCommand = command.WaitForLoadingBeforeNextCommand(StartGate.Player);
 			}
 		}
 		catch (Exception e)

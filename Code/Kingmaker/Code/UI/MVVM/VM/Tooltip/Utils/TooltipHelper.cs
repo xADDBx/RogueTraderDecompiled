@@ -310,7 +310,7 @@ public static class TooltipHelper
 		component.ShowLinkTooltip(UIUtility.GetKeysFromLink(key), skillCheckDcs, skillCheckResults, config);
 	}
 
-	public static IDisposable SetLinkTooltip(this TextMeshProUGUI text, List<SkillCheckDC> skillCheckDcs = null, List<SkillCheckResult> skillCheckResults = null, TooltipConfig config = default(TooltipConfig), MechanicEntity mechanicEntity = null)
+	public static IDisposable SetLinkTooltip(this TextMeshProUGUI text, List<SkillCheckDC> skillCheckDcs = null, List<SkillCheckResult> skillCheckResults = null, TooltipConfig config = default(TooltipConfig), MechanicEntity mechanicEntity = null, bool previewFormulas = false)
 	{
 		if (text == null)
 		{
@@ -346,7 +346,7 @@ public static class TooltipHelper
 			{
 				linkIndex = num2;
 				linkKeys = UIUtility.GetKeysFromLink(text.textInfo.linkInfo[linkIndex.Value].GetLinkID());
-				TooltipBaseTemplate template = GetLinkTooltipTemplate(linkKeys, skillCheckDcs, skillCheckResults, config.IsEncyclopedia, mechanicEntity);
+				TooltipBaseTemplate template = GetLinkTooltipTemplate(linkKeys, skillCheckDcs, skillCheckResults, config.IsEncyclopedia, mechanicEntity, previewFormulas);
 				if (template != null)
 				{
 					ref RectTransform tooltipPlace = ref config.TooltipPlace;
@@ -390,7 +390,7 @@ public static class TooltipHelper
 					}
 					else if (flag)
 					{
-						TooltipBaseTemplate linkTooltipTemplate = GetLinkTooltipTemplate(linkKeys, skillCheckDcs, skillCheckResults);
+						TooltipBaseTemplate linkTooltipTemplate = GetLinkTooltipTemplate(linkKeys, skillCheckDcs, skillCheckResults, isEncyclopedia: false, mechanicEntity, previewFormulas);
 						if (linkTooltipTemplate is TooltipTemplateGlossary template)
 						{
 							ShowGlossaryInfo(template);
@@ -435,7 +435,12 @@ public static class TooltipHelper
 		return GetLinkTooltipTemplate(UIUtility.GetKeysFromLink(key));
 	}
 
-	private static TooltipBaseTemplate GetLinkTooltipTemplate(string[] keys, List<SkillCheckDC> skillCheckDcs = null, List<SkillCheckResult> skillCheckResults = null, bool isEncyclopedia = false, MechanicEntity mechanicEntity = null)
+	public static TooltipBaseTemplate GetLinkTooltipTemplate(string key, MechanicEntity mechanicEntity, bool previewFormulas = false)
+	{
+		return GetLinkTooltipTemplate(UIUtility.GetKeysFromLink(key), null, null, isEncyclopedia: false, mechanicEntity, previewFormulas);
+	}
+
+	private static TooltipBaseTemplate GetLinkTooltipTemplate(string[] keys, List<SkillCheckDC> skillCheckDcs = null, List<SkillCheckResult> skillCheckResults = null, bool isEncyclopedia = false, MechanicEntity mechanicEntity = null, bool previewFormulas = false)
 	{
 		if (keys.Empty())
 		{
@@ -478,7 +483,7 @@ public static class TooltipHelper
 				}
 				return new TooltipTemplateAbility(blueprintAbility, null, mechanicEntity);
 			}
-			return new TooltipTemplateFeature(feature, withVariants: false, mechanicEntity);
+			return new TooltipTemplateFeature(feature, withVariants: false, mechanicEntity, previewFormulas);
 		}
 		case EntityLink.Type.GroupAbility:
 			return new TooltipTemplateAbility(LinksHelper.GetPartyAbility(keys[1]));

@@ -37,11 +37,11 @@ public class RestrictedFiringAreaComponent : MechanicEntityFactComponentDelegate
 		{
 		case RestrictedFiringArc.Port:
 			dir = Quaternion.AngleAxis(-90f, Vector3.up) * dir;
-			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(directionId);
+			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(directionId, checkConnectivity: false);
 			break;
 		case RestrictedFiringArc.Starboard:
 			dir = Quaternion.AngleAxis(90f, Vector3.up) * dir;
-			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(directionId);
+			customGridNodeBase = customGridNodeBase.GetNeighbourAlongDirection(directionId, checkConnectivity: false);
 			break;
 		case RestrictedFiringArc.Aft:
 			dir = Quaternion.AngleAxis(180f, Vector3.up) * dir;

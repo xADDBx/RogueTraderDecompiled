@@ -10,6 +10,7 @@ using Kingmaker.Enums;
 using Kingmaker.Mechanics.Actions;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
 using UnityEngine;
 
@@ -34,9 +35,9 @@ public class ContextActionIncinerate : ContextAction
 
 	protected override void RunAction()
 	{
-		MechanicEntity maybeCaster = base.Context.MaybeCaster;
+		MechanicEntity caster = base.Context.MaybeCaster;
 		MechanicEntity entity = base.Target.Entity;
-		if (maybeCaster == null || entity == null)
+		if (caster == null || entity == null)
 		{
 			return;
 		}
@@ -46,7 +47,7 @@ public class ContextActionIncinerate : ContextAction
 		{
 			buffs.Add(ContextActionApplyDOT.SelectBuff(type));
 		}
-		List<BaseUnitEntity> list = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && p.Facts.List.Any((EntityFact fact) => buffs.Contains(fact.Blueprint))).ToList();
+		List<BaseUnitEntity> list = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.IsUntargetableFor(caster) && !p.LifeState.IsDead && p.IsInCombat && p.Facts.List.Any((EntityFact fact) => buffs.Contains(fact.Blueprint))).ToList();
 		int count = list.Count;
 		base.Context[ContextPropertyName] = 0;
 		if (count <= 0 || base.Context.DisableFx)

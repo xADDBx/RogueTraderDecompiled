@@ -70,7 +70,7 @@ public class UnitAnimationActionMicroIdle : UnitAnimationAction
 			handle.Release();
 			return;
 		}
-		handle.Variant = handle.Manager.StatefulRandom.Range(0, clipList.ClipWrappers.Length);
+		handle.Variant = handle.Manager.IdleStatefulRandom.Range(0, clipList.ClipWrappers.Length);
 		AnimationClipWrapper animationClipWrapper = clipList.ClipWrappers[handle.Variant];
 		if (animationClipWrapper == null)
 		{

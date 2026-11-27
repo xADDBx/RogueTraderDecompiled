@@ -15,6 +15,8 @@ public static class CustomGraphHelper
 
 	public static readonly int[] OppositeDirections = new int[8] { 2, 3, 0, 1, 6, 7, 4, 5 };
 
+	private const int FirstDiagonalDirection = 4;
+
 	private static readonly float Cos45div2 = Mathf.Cos(MathF.PI / 8f);
 
 	private static readonly float CosRest = 1f - Cos45div2;
@@ -191,5 +193,23 @@ public static class CustomGraphHelper
 		int num3 = 0;
 		num3 = ((num > 0) ? ((num2 > 0) ? 5 : ((num2 >= 0) ? 1 : 4)) : ((num >= 0) ? ((num2 > 0) ? 2 : 0) : ((num2 > 0) ? 6 : ((num2 < 0) ? 7 : 3))));
 		return ((CustomGridNode)nodeFrom).HasConnectionInDirection(num3);
+	}
+
+	public static bool IsDiagonalDirection(int direction)
+	{
+		return direction >= 4;
+	}
+
+	public static CustomGridNodeBase GetNodeAlongDirection(this CustomGridNodeBase node, int direction, int cellCount, bool checkConnectivity)
+	{
+		for (int i = 0; i < cellCount; i++)
+		{
+			node = node.GetNeighbourAlongDirection(direction, checkConnectivity);
+			if (node == null)
+			{
+				return null;
+			}
+		}
+		return node;
 	}
 }

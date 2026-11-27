@@ -1,7 +1,8 @@
 using System;
-using System.Collections.Generic;
-using Kingmaker.UI.Common;
 using Kingmaker.Utility.Random;
+using Unity.Collections;
+using Unity.Jobs;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace Kingmaker.Visual.Trails;
@@ -9,11 +10,36 @@ namespace Kingmaker.Visual.Trails;
 [Serializable]
 public class TrailEmitter
 {
-	private List<TrailPoint> m_ControlPoints = new List<TrailPoint> { TrailPoint.Pop() };
+	internal struct PointsUpdatePrologue
+	{
+		public float3 CameraPos;
+
+		public bool HasCamera;
+
+		public bool IsDollroom;
+
+		public bool ViewAlignment;
+
+		public float MaxLength;
+
+		public float MinVertexDistance;
+
+		public float ScaledDeltaTime;
+
+		public float UnscaledDeltaTime;
+	}
+
+	private const float DollroomDeltaTimeClamp = 0.0167f;
+
+	private NativeList<TrailPointData> m_Points;
+
+	private NativeReference<float> m_LengthRef;
+
+	private NativeReference<int> m_SpacedCountRef;
 
 	private float m_Length;
 
-	private int m_PointsCount;
+	private int m_SpacedCount;
 
 	private float m_Time;
 
@@ -56,16 +82,67 @@ public class TrailEmitter
 
 	internal bool RandomInitialized { get; private set; }
 
-	internal void Update(CompositeTrailRenderer context, bool instancing)
+	public int PointsCount
 	{
+		get
+		{
+			if (!m_Points.IsCreated)
+			{
+				return 0;
+			}
+			return m_Points.Length;
+		}
+	}
+
+	internal int SpacedPointCount => m_SpacedCount;
+
+	internal NativeList<TrailPointData> Points => m_Points;
+
+	public void DisposePoints()
+	{
+		if (m_Points.IsCreated)
+		{
+			m_Points.Dispose();
+		}
+		if (m_LengthRef.IsCreated)
+		{
+			m_LengthRef.Dispose();
+		}
+		if (m_SpacedCountRef.IsCreated)
+		{
+			m_SpacedCountRef.Dispose();
+		}
+	}
+
+	private void EnsureCreated()
+	{
+		if (!m_Points.IsCreated)
+		{
+			m_Points = new NativeList<TrailPointData>(Allocator.Persistent);
+			ref NativeList<TrailPointData> points = ref m_Points;
+			TrailPointData value = default(TrailPointData);
+			points.Add(in value);
+		}
+		if (!m_LengthRef.IsCreated)
+		{
+			m_LengthRef = new NativeReference<float>(Allocator.Persistent);
+		}
+		if (!m_SpacedCountRef.IsCreated)
+		{
+			m_SpacedCountRef = new NativeReference<int>(Allocator.Persistent);
+		}
+	}
+
+	internal void UpdateManaged(CompositeTrailRenderer context, bool instancing)
+	{
+		EnsureCreated();
 		m_Time += (UseUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime);
-		TrailPoint trailPoint = m_ControlPoints[0];
 		bool flag = false;
 		SpawnType spawnType = GetSpawnType(instancing);
 		if (spawnType != 0 && !instancing && !UseUnscaledTime)
 		{
-			TrailPoint trailPoint2 = m_ControlPoints[m_ControlPoints.Count - 1];
-			flag = GameCameraCulling.IsCulled(GetPosition(context)) && GameCameraCulling.IsCulled(trailPoint2.Position);
+			Vector3 p = m_Points[m_Points.Length - 1].Position;
+			flag = GameCameraCulling.IsCulled(GetPosition(context)) && GameCameraCulling.IsCulled(p);
 		}
 		if (flag || !Enabled || m_Time < Delay || spawnType == SpawnType.Invalid || (spawnType & SpawnType.Disabled) != 0)
 		{
@@ -75,8 +152,7 @@ public class TrailEmitter
 			}
 			if (DontDestroyOnDisable)
 			{
-				trailPoint.Velocity = GetVelocity(context);
-				UpdatePoints(context);
+				m_Points.ElementAt(0).Velocity = GetVelocity(context);
 			}
 			else
 			{
@@ -84,57 +160,61 @@ public class TrailEmitter
 			}
 			return;
 		}
-		TrailPoint trailPoint3 = ((m_ControlPoints.Count > 1) ? m_ControlPoints[1] : null);
+		bool num = m_Points.Length > 1;
+		TrailPointData trailPointData = (num ? m_Points[1] : default(TrailPointData));
 		Vector3 value = GetPosition(context);
 		Vector3 right = GetRight(context.Width, context);
-		trailPoint.Position = value;
-		trailPoint.Right = right;
-		trailPoint.Lifetime = context.Lifetime;
-		trailPoint.PositionInTrail = 0f;
-		trailPoint.Velocity = default(Vector3);
-		if (trailPoint3 != null)
+		ref TrailPointData reference = ref m_Points.ElementAt(0);
+		reference.Position = value;
+		reference.Right = right;
+		reference.Lifetime = context.Lifetime;
+		reference.PositionInTrail = 0f;
+		reference.Velocity = default(Vector3);
+		if (num)
 		{
-			MathHelper.Vector3Distance(ref trailPoint3.Position, ref value, out trailPoint.PositionFromStart);
-			trailPoint.PositionFromStart += trailPoint3.PositionFromStart;
-		}
-		else
-		{
-			trailPoint.PositionFromStart = 0f;
-		}
-		TrailPoint trailPoint4 = null;
-		if (trailPoint3 == null)
-		{
-			trailPoint4 = TrailPoint.Pop();
-			trailPoint4.Position = value;
-		}
-		else
-		{
-			Vector3 value2 = trailPoint3.Position;
+			Vector3 value2 = trailPointData.Position;
 			MathHelper.Vector3Distance(ref value2, ref value, out var result);
-			if (result > context.MinVertexDistance)
+			reference.PositionFromStart = result + trailPointData.PositionFromStart;
+		}
+		else
+		{
+			reference.PositionFromStart = 0f;
+		}
+		bool flag2 = false;
+		TrailPointData value3 = default(TrailPointData);
+		if (!num)
+		{
+			flag2 = true;
+			value3.Position = value;
+		}
+		else
+		{
+			Vector3 value4 = trailPointData.Position;
+			MathHelper.Vector3Distance(ref value4, ref value, out var result2);
+			if (result2 > context.MinVertexDistance)
 			{
-				trailPoint4 = TrailPoint.Pop();
-				MathHelper.Vector3Lerp(ref value2, ref value, 0.99f, out trailPoint4.Position);
-				MathHelper.Vector3Distance(ref value2, ref value, out trailPoint4.PositionFromStart);
-				trailPoint4.PositionFromStart += trailPoint3.PositionFromStart;
+				flag2 = true;
+				MathHelper.Vector3Lerp(ref value4, ref value, 0.99f, out var result3);
+				value3.Position = result3;
+				MathHelper.Vector3Distance(ref value4, ref value, out var result4);
+				value3.PositionFromStart = result4 + trailPointData.PositionFromStart;
 			}
 		}
-		if (trailPoint4 != null)
+		if (flag2)
 		{
-			trailPoint4.Right = right;
-			trailPoint4.Lifetime = context.Lifetime;
-			trailPoint4.Velocity = GetVelocity(context);
-			m_ControlPoints.Insert(1, trailPoint4);
+			value3.Right = right;
+			value3.Lifetime = context.Lifetime;
+			value3.Velocity = GetVelocity(context);
+			InsertAt(ref m_Points, 1, value3);
 		}
-		UpdatePoints(context);
 	}
 
 	internal void Clear()
 	{
-		while (m_ControlPoints.Count > 1)
+		EnsureCreated();
+		while (m_Points.Length > 1)
 		{
-			TrailPoint.Push(m_ControlPoints[0]);
-			m_ControlPoints.RemoveAt(0);
+			m_Points.RemoveAt(0);
 		}
 	}
 
@@ -143,256 +223,68 @@ public class TrailEmitter
 		m_UvOffsetByRandomOffset = PFStatefulRandom.Visuals.Fx.Range(0f, RandomUvOffset);
 	}
 
-	private void UpdatePoints(CompositeTrailRenderer context)
+	internal JobHandle ScheduleUpdatePoints(in PointsUpdatePrologue prologue)
 	{
-		Camera camera = null;
-		UIDollRooms instance = UIDollRooms.Instance;
-		bool flag = (object)instance != null && instance.CharacterDollRoom?.IsVisible == true;
-		if (flag)
+		EnsureCreated();
+		float num = (UseUnscaledTime ? prologue.UnscaledDeltaTime : prologue.ScaledDeltaTime);
+		if (prologue.IsDollroom && UseUnscaledTime)
 		{
-			camera = UIDollRooms.Instance.CharacterDollRoom.GetComponentInChildren<Camera>();
+			num = Mathf.Min(num, 0.0167f);
 		}
-		if (camera == null)
-		{
-			camera = Game.GetCamera();
-		}
-		bool flag2 = camera != null;
-		Vector3 value = default(Vector3);
-		if (flag2)
-		{
-			value = camera.transform.position;
-		}
-		float num = 0f;
-		Vector3 result = Vector3.forward;
-		for (int i = 0; i < m_ControlPoints.Count; i++)
-		{
-			TrailPoint trailPoint = m_ControlPoints[i];
-			float num2 = (UseUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime);
-			if (flag && UseUnscaledTime)
-			{
-				num2 = Mathf.Min(num2, 0.0167f);
-			}
-			MathHelper.Vector3Multiply(ref trailPoint.Velocity, num2, out var result2);
-			MathHelper.Vector3Add(ref trailPoint.Position, ref result2, out trailPoint.Position);
-			trailPoint.Lifetime -= num2;
-			if (trailPoint.Lifetime <= 0f)
-			{
-				trailPoint.Lifetime = 0f;
-				if (i > 0)
-				{
-					m_ControlPoints.RemoveAt(i);
-					TrailPoint.Push(trailPoint);
-					i--;
-					continue;
-				}
-			}
-			if (i > 0)
-			{
-				MathHelper.Vector3Subtract(ref trailPoint.Position, ref m_ControlPoints[i - 1].Position, out result);
-			}
-			else if (m_ControlPoints.Count > 1)
-			{
-				MathHelper.Vector3Subtract(ref m_ControlPoints[i + 1].Position, ref trailPoint.Position, out result);
-			}
-			MathHelper.Vector3Length(ref result, out var result3);
-			if (i > 0)
-			{
-				num = (trailPoint.PositionInTrail = num + result3);
-				if (context.MaxLength > 0f && trailPoint.PositionInTrail >= context.MaxLength)
-				{
-					m_ControlPoints.RemoveAt(i);
-					TrailPoint.Push(trailPoint);
-					i--;
-					continue;
-				}
-			}
-			else
-			{
-				trailPoint.PositionInTrail = 0f;
-				num = 0f;
-			}
-			if (float.IsNaN(result3) || Mathf.Approximately(result3, 0f))
-			{
-				result = Vector3.forward;
-			}
-			else
-			{
-				result.x /= result3;
-				result.y /= result3;
-				result.z /= result3;
-			}
-			if (context.GetEffectiveAlignment() == CompositeTrailRenderer.TrailAlignment.View && flag2)
-			{
-				MathHelper.Vector3Subtract(ref value, ref trailPoint.Position, out trailPoint.Normal);
-				MathHelper.Vector3Normalize(ref trailPoint.Normal, out trailPoint.Normal);
-				MathHelper.Vector3Cross(ref trailPoint.Normal, ref result, out trailPoint.ViewRight);
-				MathHelper.Vector3Normalize(ref trailPoint.ViewRight, out trailPoint.ViewRight);
-				MathHelper.Vector3Cross(ref result, ref trailPoint.ViewRight, out trailPoint.Normal);
-				trailPoint.ViewRight *= trailPoint.Right.magnitude;
-			}
-			else
-			{
-				MathHelper.Vector3Normalize(ref trailPoint.Right, out var result4);
-				MathHelper.Vector3Cross(ref result, ref result4, out trailPoint.Normal);
-			}
-		}
-		m_Length = num;
+		TrailUpdatePointsJob jobData = default(TrailUpdatePointsJob);
+		jobData.Points = m_Points;
+		jobData.DeltaTime = num;
+		jobData.CameraPos = prologue.CameraPos;
+		jobData.HasCamera = prologue.HasCamera;
+		jobData.ViewAlignment = prologue.ViewAlignment;
+		jobData.MaxLength = prologue.MaxLength;
+		jobData.LengthOut = m_LengthRef;
+		jobData.Smooth = Smooth;
+		jobData.MinVertexDistance = prologue.MinVertexDistance;
+		jobData.SpacedCountOut = m_SpacedCountRef;
+		return jobData.Schedule();
 	}
 
-	internal int CalculatePointsCount(float minDistance)
+	internal void ApplyPointsJobResults()
 	{
-		int num = 0;
-		if (Smooth)
-		{
-			for (int i = 0; i < m_ControlPoints.Count - 1; i++)
-			{
-				float num2 = 0f;
-				MathHelper.Vector3Distance(ref m_ControlPoints[i].Position, ref m_ControlPoints[i + 1].Position, out var result);
-				while (num2 < result)
-				{
-					num2 += minDistance;
-					num++;
-				}
-			}
-		}
-		else
-		{
-			num = m_ControlPoints.Count;
-		}
-		return num;
+		m_Length = m_LengthRef.Value;
+		m_SpacedCount = m_SpacedCountRef.Value;
 	}
 
-	public void UpdateGeometry(CompositeTrailRenderer context)
+	private static void InsertAt(ref NativeList<TrailPointData> points, int index, TrailPointData value)
 	{
-		if (m_ControlPoints.Count < 2)
+		TrailPointData value2 = default(TrailPointData);
+		points.Add(in value2);
+		for (int num = points.Length - 1; num > index; num--)
 		{
-			return;
+			points[num] = points[num - 1];
 		}
-		m_PointsCount = 0;
-		int vertexOffset = context.VertexOffset;
-		int indexOffset = context.IndexOffset;
-		for (int i = 0; i < m_ControlPoints.Count; i++)
-		{
-			TrailPoint trailPoint = m_ControlPoints[i];
-			if (Smooth)
-			{
-				TrailPoint prevPoint = GetPrevPoint(i);
-				TrailPoint nextPoint = GetNextPoint(i);
-				TrailPoint nextPoint2 = GetNextPoint(i + 1);
-				float num = 0f;
-				MathHelper.Vector3Distance(ref trailPoint.Position, ref nextPoint.Position, out var result);
-				for (; num < result; num += context.MinVertexDistance)
-				{
-					float num2 = num / result;
-					MathHelper.Vector3CatmullRom(ref prevPoint.Position, ref trailPoint.Position, ref nextPoint.Position, ref nextPoint2.Position, num2, out var result2);
-					Vector3 result3;
-					if (context.GetEffectiveAlignment() == CompositeTrailRenderer.TrailAlignment.View)
-					{
-						MathHelper.Vector3CatmullRom(ref prevPoint.ViewRight, ref trailPoint.ViewRight, ref nextPoint.ViewRight, ref nextPoint2.ViewRight, num2, out result3);
-					}
-					else
-					{
-						MathHelper.Vector3CatmullRom(ref prevPoint.Right, ref trailPoint.Right, ref nextPoint.Right, ref nextPoint2.Right, num2, out result3);
-					}
-					float posFromStart = Mathf.Lerp(trailPoint.PositionFromStart, nextPoint.PositionFromStart, num2);
-					float num3 = Mathf.Lerp(trailPoint.Lifetime, nextPoint.Lifetime, num2);
-					num3 /= context.Lifetime;
-					float num4 = Mathf.Lerp(trailPoint.PositionInTrail, nextPoint.PositionInTrail, num2);
-					float normPos = ((m_Length > 0f) ? (num4 / m_Length) : 0f);
-					float num5 = context.CalculateWidthScale(num3, normPos, num4) * WidthFactor;
-					if (UseSpawnerScale)
-					{
-						GameObject singleSpawner = GetSingleSpawner();
-						if (singleSpawner != null)
-						{
-							num5 *= singleSpawner.transform.localScale.x;
-						}
-					}
-					result3 *= num5;
-					MathHelper.Vector3Lerp(ref trailPoint.Normal, ref nextPoint.Normal, num2, out var result4);
-					UpdateGeometryByPoint(context, m_PointsCount, indexOffset, vertexOffset, ref result2, ref result3, ref result4, num3, normPos, num4, posFromStart);
-				}
-				continue;
-			}
-			Vector3 pos = trailPoint.Position;
-			Vector3 right = ((context.GetEffectiveAlignment() == CompositeTrailRenderer.TrailAlignment.View) ? trailPoint.ViewRight : trailPoint.Right);
-			float positionFromStart = trailPoint.PositionFromStart;
-			float normLifetime = trailPoint.Lifetime / context.Lifetime;
-			float normPos2 = ((m_Length > 0f) ? (trailPoint.PositionInTrail / m_Length) : 0f);
-			float num6 = context.CalculateWidthScale(normLifetime, normPos2, trailPoint.PositionInTrail) * WidthFactor;
-			if (UseSpawnerScale)
-			{
-				GameObject singleSpawner2 = GetSingleSpawner();
-				if (singleSpawner2 != null)
-				{
-					num6 *= singleSpawner2.transform.localScale.x;
-				}
-			}
-			right *= num6;
-			UpdateGeometryByPoint(context, i, indexOffset, vertexOffset, ref pos, ref right, ref trailPoint.Normal, normLifetime, normPos2, trailPoint.PositionInTrail, positionFromStart);
-		}
-		context.VertexOffset = vertexOffset + m_PointsCount * 2;
-		context.IndexOffset = indexOffset + (m_PointsCount - 1) * 6;
+		points[index] = value;
 	}
 
-	private void UpdateGeometryByPoint(CompositeTrailRenderer context, int pointIndex, int indexOffset, int vertexOffset, ref Vector3 pos, ref Vector3 right, ref Vector3 vertexNormal, float normLifetime, float normPos, float posInTrail, float posFromStart)
+	internal TrailGeometryJob.EmitterParams BuildGeometryParams()
 	{
-		m_PointsCount++;
-		int num = vertexOffset + pointIndex * 2;
-		int num2 = num + 1;
-		Vector3 value = context.CalculateOffset(ref right, normLifetime, normPos, m_OffsetCurveRandom);
-		MathHelper.Vector3Add(ref pos, ref value, out pos);
-		SpawnType spawnType = GetSpawnType();
-		if ((spawnType & SpawnType.Single) != 0)
+		float spawnerScale = 1f;
+		if (UseSpawnerScale)
 		{
-			switch (WidthOffset)
+			GameObject singleSpawner = GetSingleSpawner();
+			if (singleSpawner != null)
 			{
-			case WidthOffset.Center:
-				right *= 0.5f;
-				MathHelper.Vector3Add(ref pos, ref right, out context.Vertices[num2]);
-				MathHelper.Vector3Subtract(ref pos, ref right, out context.Vertices[num]);
-				break;
-			case WidthOffset.Right:
-				MathHelper.Vector3Add(ref pos, ref right, out context.Vertices[num2]);
-				context.Vertices[num] = pos;
-				break;
-			case WidthOffset.Left:
-				context.Vertices[num2] = pos;
-				MathHelper.Vector3Subtract(ref pos, ref right, out context.Vertices[num]);
-				break;
+				spawnerScale = singleSpawner.transform.localScale.x;
 			}
 		}
-		else if ((spawnType & SpawnType.Double) != 0)
-		{
-			MathHelper.Vector3Add(ref pos, ref right, out context.Vertices[num2]);
-			MathHelper.Vector3Subtract(ref pos, ref right, out context.Vertices[num]);
-		}
-		float x = context.CalculateUv(normPos, posFromStart) + UvOffset + m_UvOffsetByRandomOffset;
-		context.Uv[num] = new Vector2(x, 0f);
-		context.Uv[num2] = new Vector2(x, 1f);
-		context.Normals[num] = vertexNormal;
-		context.Normals[num2] = vertexNormal;
-		Color color = context.CalculateColor(normLifetime, normPos, posInTrail);
-		context.Colors[num] = color;
-		context.Colors[num2] = color;
-		context.Indices[indexOffset + pointIndex * 6] = vertexOffset + pointIndex * 2;
-		context.Indices[indexOffset + pointIndex * 6 + 1] = vertexOffset + (pointIndex + 1) * 2;
-		context.Indices[indexOffset + pointIndex * 6 + 2] = vertexOffset + pointIndex * 2 + 1;
-		context.Indices[indexOffset + pointIndex * 6 + 3] = vertexOffset + pointIndex * 2 + 1;
-		context.Indices[indexOffset + pointIndex * 6 + 4] = vertexOffset + (pointIndex + 1) * 2;
-		context.Indices[indexOffset + pointIndex * 6 + 5] = vertexOffset + (pointIndex + 1) * 2 + 1;
-	}
-
-	private TrailPoint GetNextPoint(int i)
-	{
-		i = Mathf.Min(m_ControlPoints.Count - 1, i + 1);
-		return m_ControlPoints[i];
-	}
-
-	private TrailPoint GetPrevPoint(int i)
-	{
-		i = Mathf.Max(0, i - 1);
-		return m_ControlPoints[i];
+		OffsetEntryData offsetRandom = ((m_OffsetCurveRandom != null) ? OffsetEntryData.From(m_OffsetCurveRandom) : default(OffsetEntryData));
+		TrailGeometryJob.EmitterParams result = default(TrailGeometryJob.EmitterParams);
+		result.Smooth = Smooth;
+		result.WidthFactor = WidthFactor;
+		result.SpawnerScale = spawnerScale;
+		result.WidthOffset = (int)WidthOffset;
+		result.UvOffset = UvOffset;
+		result.UvOffsetByRandomOffset = m_UvOffsetByRandomOffset;
+		result.SpawnType = (int)GetSpawnType();
+		result.Length = m_Length;
+		result.OffsetRandom = offsetRandom;
+		return result;
 	}
 
 	private Vector3 GetRight(float width, CompositeTrailRenderer context = null)
@@ -460,20 +352,22 @@ public class TrailEmitter
 
 	public void DrawGizmos()
 	{
-		if (m_ControlPoints.Count < 2)
+		if (!m_Points.IsCreated || m_Points.Length < 2)
 		{
 			return;
 		}
 		int num = 0;
-		for (int i = 0; i < m_ControlPoints.Count; i++)
+		for (int i = 0; i < m_Points.Length; i++)
 		{
 			Gizmos.color = ((num > 0) ? Color.black : Color.white);
 			num = 1 - num;
-			if (i < m_ControlPoints.Count - 1)
+			Vector3 vector = m_Points[i].Position;
+			if (i < m_Points.Length - 1)
 			{
-				Gizmos.DrawLine(m_ControlPoints[i].Position, m_ControlPoints[i + 1].Position);
+				Vector3 to = m_Points[i + 1].Position;
+				Gizmos.DrawLine(vector, to);
 			}
-			Gizmos.DrawWireSphere(m_ControlPoints[i].Position, 0.1f);
+			Gizmos.DrawWireSphere(vector, 0.1f);
 		}
 	}
 

@@ -238,6 +238,8 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 
 	public static string LabelsDisposableString => "m_LabelsDisposable";
 
+	protected virtual bool IsGamepadNavigationEnabled => true;
+
 	public void Initialize()
 	{
 		base.gameObject.SetActive(value: false);
@@ -359,7 +361,7 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 		m_InputLayer = m_NavigationBehaviour.GetInputLayer(new InputLayer
 		{
 			ContextName = InputLayerContextName
-		});
+		}, new BoolReactiveProperty(IsGamepadNavigationEnabled));
 		CreateInputImpl(m_InputLayer);
 		AddDisposable(GamePad.Instance.PushLayer(m_InputLayer));
 	}

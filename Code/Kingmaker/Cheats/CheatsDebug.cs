@@ -99,35 +99,34 @@ internal class CheatsDebug
 			{
 				CheatsHelper.Run("change_ui_prev_platform");
 			});
-			SmartConsole.RegisterCommand("mainmenu", MainMenu);
-			SmartConsole.RegisterCommand("heap_dump", HeapDump);
-			SmartConsole.RegisterCommand("sleep_every_frame", SleepEveryFrame);
-			SmartConsole.RegisterCommand("log_graphics_hardware", LogGraphicsHardware);
-			SmartConsole.RegisterCommand("unity_analytics", UnityAnalytics);
-			SmartConsole.RegisterCommand("measure_next_roll", MeasureNextRoll);
-			SmartConsole.RegisterCommand("entity_dump", DumpState);
-			SmartConsole.RegisterCommand("set_fov", SetCameraFov);
-			SmartConsole.RegisterCommand("set_fov_min_max", SetCameraFovMinMax);
-			SmartConsole.RegisterCommand("unscene", UnloadScene);
-			SmartConsole.RegisterCommand("reload", ReloadLastSave);
-			SmartConsole.RegisterCommand("check_build_removal", CheckBuildRemoval);
-			SmartConsole.RegisterCommand("tex_dump", TexturesDumpBuild);
-			SmartConsole.RegisterCommand("tex_dump_csv", TexturesDumpCSVNoResolve);
-			SmartConsole.RegisterCommand("mesh_dump_csv", MeshesDumpCSVNoResolve);
-			SmartConsole.RegisterCommand("heap", delegate
+			SmartConsole.RegisterCommand("mainmenu", "Resets the game to the main menu.", MainMenu);
+			SmartConsole.RegisterCommand("heap_dump", "Takes a game heap snapshot.", HeapDump);
+			SmartConsole.RegisterCommand("sleep_every_frame", "Sleeps min[-max] ms every frame (0 disables) to simulate low FPS.", SleepEveryFrame);
+			SmartConsole.RegisterCommand("log_graphics_hardware", "Logs graphics device and hardware info.", LogGraphicsHardware);
+			SmartConsole.RegisterCommand("unity_analytics", "Enables or disables Unity performance reporting (bool argument).", UnityAnalytics);
+			SmartConsole.RegisterCommand("measure_next_roll", "Logs a detailed breakdown of the next dice roll.", MeasureNextRoll);
+			SmartConsole.RegisterCommand("entity_dump", "Logs all cross-scene and loaded-area entity data (id, scene, view).", DumpState);
+			SmartConsole.RegisterCommand("set_fov", "Sets the camera FOV (locks min and max to the value).", SetCameraFov);
+			SmartConsole.RegisterCommand("set_fov_min_max", "Sets the camera FOV min and max.", SetCameraFovMinMax);
+			SmartConsole.RegisterCommand("unscene", "Unloads the scene with the given name.", UnloadScene);
+			SmartConsole.RegisterCommand("reload", "Reloads the latest save.", ReloadLastSave);
+			SmartConsole.RegisterCommand("check_build_removal", "Logs the count of RemoveOnBuild objects in the loaded scenes.", CheckBuildRemoval);
+			SmartConsole.RegisterCommand("tex_dump", "Dumps texture memory usage by prefix-guessed category (build-style).", TexturesDumpBuild);
+			SmartConsole.RegisterCommand("tex_dump_csv", "Dumps all textures to textures.csv (without resolving asset paths).", TexturesDumpCSVNoResolve);
+			SmartConsole.RegisterCommand("mesh_dump_csv", "Dumps all meshes to meshes.csv (without resolving asset paths).", MeshesDumpCSVNoResolve);
+			SmartConsole.RegisterCommand("heap", "Logs the current managed heap size (GC.GetTotalMemory).", delegate
 			{
 				PFLog.SmartConsole.Log($"Heap: {GC.GetTotalMemory(forceFullCollection: false)}");
 			});
-			SmartConsole.RegisterCommand("beta_status", BetaStatus);
-			SmartConsole.RegisterCommand("dump_static_colliders", DumpStaticColliders);
-			SmartConsole.RegisterCommand("raycast", Raycast);
-			SmartConsole.RegisterCommand("debug_pointer_controller", DebugPointerController);
-			SmartConsole.RegisterCommand("set_log_severity", SetLogSeverity);
-			SmartConsole.RegisterCommand("copy_build_info", ClipboardCopyBuildInfoCheat);
-			SmartConsole.RegisterCommand("open_gamelogfull", OpenGameLogFull);
-			SmartConsole.RegisterCommand("distance", ShowDistance);
-			SmartConsole.RegisterCommand("print_current_dialog", DebugCurrentDialog);
-			SmartConsole.RegisterCommand("debug_persistent_path", DebugPersistentPath);
+			SmartConsole.RegisterCommand("beta_status", "Logs the current beta status.", BetaStatus);
+			SmartConsole.RegisterCommand("dump_static_colliders", "Dumps all static colliders in the loaded scenes to static_colliders.txt.", DumpStaticColliders);
+			SmartConsole.RegisterCommand("raycast", "Raycasts under the cursor and logs every hit collider's GameObject details.", Raycast);
+			SmartConsole.RegisterCommand("debug_pointer_controller", "Enables one-frame pointer-controller debug logging.", DebugPointerController);
+			SmartConsole.RegisterCommand("set_log_severity", "Sets a log channel's severity (channel name, severity int); no args lists channels and severities.", SetLogSeverity);
+			SmartConsole.RegisterCommand("copy_build_info", "Copies the build info string to the clipboard.", ClipboardCopyBuildInfoCheat);
+			SmartConsole.RegisterCommand("open_gamelogfull", "Opens GameLogFull.txt from the persistent data folder.", OpenGameLogFull);
+			SmartConsole.RegisterCommand("print_current_dialog", "Logs the currently active dialogue's name.", DebugCurrentDialog);
+			SmartConsole.RegisterCommand("debug_persistent_path", "Logs the persistent data folder path.", DebugPersistentPath);
 		}
 	}
 
@@ -461,31 +460,31 @@ internal class CheatsDebug
 		}
 	}
 
-	[Cheat(Name = "reload_ui", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "reload_ui", Description = "Resets and rebuilds the UI.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ReloadUI()
 	{
 		Game.ResetUI();
 	}
 
-	[Cheat(Name = "reset_widget_stash", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "reset_widget_stash", Description = "Clears the pooled UI widget stash.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ResetWidgetStash()
 	{
 		WidgetFactoryStash.ResetStash();
 	}
 
-	[Cheat(Name = "change_ui_next_platform", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "change_ui_next_platform", Description = "Switches the UI to the next platform layout (PC/console).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChangeUINextPlatform()
 	{
 		Game.ChangeUIPlatform(nextPlatform: true);
 	}
 
-	[Cheat(Name = "change_ui_prev_platform", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "change_ui_prev_platform", Description = "Switches the UI to the previous platform layout (PC/console).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChangeUIPrevPlatform()
 	{
 		Game.ChangeUIPlatform(nextPlatform: false);
 	}
 
-	[Cheat(Name = "set_camera_pos", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "set_camera_pos", Description = "Moves the camera to the given position and rotation (formatted string).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void SetCameraPosition(string parameters)
 	{
 		if (Utilities.TryGetFormatedPositionAndRotation(parameters, out var position, out var eulerAngles))
@@ -782,10 +781,11 @@ internal class CheatsDebug
 		}
 	}
 
-	private static void ShowDistance(string parameters = null)
+	[Cheat(Name = "distance", Description = "Logs the distance from each selected party member to the picked unit (empty = unit under the cursor).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void ShowDistance(BaseUnitEntity target = null)
 	{
-		BaseUnitEntity unitUnderMouse = Utilities.GetUnitUnderMouse();
-		if (unitUnderMouse == null)
+		BaseUnitEntity baseUnitEntity = target ?? Utilities.GetUnitUnderMouse();
+		if (baseUnitEntity == null)
 		{
 			SmartConsole.Print("Cant get unit under mouse!");
 			return;
@@ -794,24 +794,24 @@ internal class CheatsDebug
 		{
 			if (UIAccess.SelectionManager.IsSelected(partyAndPet))
 			{
-				SmartConsole.Print($"{partyAndPet.CharacterName}<->{unitUnderMouse.CharacterName}: {partyAndPet.DistanceTo(unitUnderMouse)}");
+				SmartConsole.Print($"{partyAndPet.CharacterName}<->{baseUnitEntity.CharacterName}: {partyAndPet.DistanceTo(baseUnitEntity)}");
 			}
 		}
 	}
 
-	[Cheat(Name = "debug_crash")]
+	[Cheat(Name = "debug_crash", Description = "Force-crashes the game (fatal error) to test crash handling.")]
 	public static void CrashGame()
 	{
 		UnityEngine.Diagnostics.Utils.ForceCrash(ForcedCrashCategory.FatalError);
 	}
 
-	[Cheat(Name = "debug_exception")]
+	[Cheat(Name = "debug_exception", Description = "Reports a test exception to the runner.")]
 	public static void ExceptionGame()
 	{
 		Runner.ReportException(new Exception("DEBUG EXCEPTION"));
 	}
 
-	[Cheat(Name = "test_exception_dbz")]
+	[Cheat(Name = "test_exception_dbz", Description = "Triggers a divide-by-zero, then force-crashes (exception test).")]
 	public static void ExceptionDBZ()
 	{
 		int num = 0;
@@ -819,13 +819,13 @@ internal class CheatsDebug
 		UnityEngine.Diagnostics.Utils.ForceCrash(ForcedCrashCategory.FatalError);
 	}
 
-	[Cheat(Name = "test_exception_nre")]
+	[Cheat(Name = "test_exception_nre", Description = "Triggers a null-reference exception (exception test).")]
 	public static void ExceptionNRE()
 	{
 		_ = ((SimpleBlueprint)null).name;
 	}
 
-	[Cheat(Name = "test_exception_aiob")]
+	[Cheat(Name = "test_exception_aiob", Description = "Triggers an array-index-out-of-bounds exception (exception test).")]
 	public static void ExceptionAIOB()
 	{
 		IntermediateMethod();
@@ -873,13 +873,13 @@ internal class CheatsDebug
 		SmartConsole.Print("Removal objects found : " + array.Length);
 	}
 
-	[Cheat(Name = "return_to_main_menu")]
+	[Cheat(Name = "return_to_main_menu", Description = "Returns to the main menu.")]
 	public static void ReturnToMainMenu()
 	{
 		Game.Instance.ResetToMainMenu();
 	}
 
-	[Cheat(Name = "log_disposables")]
+	[Cheat(Name = "log_disposables", Description = "Logs all undisposed BaseDisposable instances.")]
 	public static void LogDisposables()
 	{
 		BaseDisposable.LogAllUndisposed(new LogChannelLoggerWrapper(PFLog.UI, "Undisposed"));
@@ -897,31 +897,31 @@ internal class CheatsDebug
 		}, captureFlags);
 	}
 
-	[Cheat(Name = "snapshot")]
+	[Cheat(Name = "snapshot", Description = "Takes a memory-profiler snapshot (managed + native objects + native allocations).")]
 	public static void TakeSnapshot(string name = null)
 	{
 		TakeSnapshotInternal(CaptureFlags.ManagedObjects | CaptureFlags.NativeObjects | CaptureFlags.NativeAllocations, name);
 	}
 
-	[Cheat(Name = "snapshot_full")]
+	[Cheat(Name = "snapshot_full", Description = "Takes a full memory-profiler snapshot (adds native allocation sites and stack traces).")]
 	public static void TakeSnapshotFull(string name = null)
 	{
 		TakeSnapshotInternal(CaptureFlags.ManagedObjects | CaptureFlags.NativeObjects | CaptureFlags.NativeAllocations | CaptureFlags.NativeAllocationSites | CaptureFlags.NativeStackTraces, name);
 	}
 
-	[Cheat(Name = "snapshot_objects")]
+	[Cheat(Name = "snapshot_objects", Description = "Takes a memory-profiler snapshot of native objects only.")]
 	public static void TakeSnapshotNativeOnly(string name = null)
 	{
 		TakeSnapshotInternal(CaptureFlags.NativeObjects, name);
 	}
 
-	[Cheat(Name = "debug_spam_start", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_spam_start", Description = "Starts log spam of the given type (exceptions/...) at an interval (ms) and inner-exception depth.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DebugSpamStart(string spamType = "exceptions", int intervalMs = 10, int depth = 10)
 	{
 		DebugStartSpam(spamType, intervalMs, depth);
 	}
 
-	[Cheat(Name = "debug_spam_exceptions", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_spam_exceptions", Description = "Starts exception log spam (count, inner-exception depth, interval ms).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DebugExceptionSpam(int count = 5, int depth = 10, int interval = 10)
 	{
 		GameObject gameObject = GameObject.Find("SpamGenerator");
@@ -934,7 +934,7 @@ internal class CheatsDebug
 		gameObject.GetComponent<LogsSpammer>().SetExceptionSpam(count, depth, interval);
 	}
 
-	[Cheat(Name = "debug_spam_start_in_outer_thread", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_spam_start_in_outer_thread", Description = "Logs errors from a background thread (logging thread-safety test).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DebugOffThread()
 	{
 		new Thread((ParameterizedThreadStart)delegate
@@ -945,7 +945,7 @@ internal class CheatsDebug
 		}).Start();
 	}
 
-	[Cheat(Name = "debug_start_spam", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_start_spam", Description = "Starts log spam of the given type at an interval (ms) and depth (same as debug_spam_start).", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DebugStartSpam(string spamType = "exceptions", int intervalMs = 10, int depth = 10)
 	{
 		GameObject gameObject = GameObject.Find("SpamGenerator");
@@ -963,7 +963,7 @@ internal class CheatsDebug
 		component.StartSpam(result, intervalMs, depth);
 	}
 
-	[Cheat(Name = "debug_stop_spam", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "debug_stop_spam", Description = "Stops the running log spam.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DebugStopSpam()
 	{
 		GameObject gameObject = GameObject.Find("SpamGenerator");
@@ -974,19 +974,19 @@ internal class CheatsDebug
 		}
 	}
 
-	[Cheat(Name = "disable_logging", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "disable_logging", Description = "Disables the Owlcat logger.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void DisableLogging()
 	{
 		Owlcat.Runtime.Core.Logging.Logger.Instance.Enabled = false;
 	}
 
-	[Cheat(Name = "enable_logging", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "enable_logging", Description = "Enables the Owlcat logger.", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void EnableLogging()
 	{
 		Owlcat.Runtime.Core.Logging.Logger.Instance.Enabled = true;
 	}
 
-	[Cheat(Name = "reset_bugreport_prefs", Description = "to make a call BugReport`s tutor")]
+	[Cheat(Name = "reset_bugreport_prefs", Description = "Resets the bug-report tutorial flag so the bug-report tutor shows again.")]
 	public static void ClearBugReportPrefs()
 	{
 		PlayerPrefs.SetInt("BugReportMessageWasShown", 0);

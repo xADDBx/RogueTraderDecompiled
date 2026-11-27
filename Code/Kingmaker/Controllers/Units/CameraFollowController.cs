@@ -80,8 +80,13 @@ public class CameraFollowController : IControllerTick, IController, IControllerS
 		{
 			m_SpaceTasksProvider.Dispose();
 			m_SpaceTasksProvider = null;
+			return;
 		}
-		else
+		try
+		{
+			m_TasksProvider.FlushTurnStartFocus();
+		}
+		finally
 		{
 			m_TasksProvider.Dispose();
 			m_TasksProvider = null;
@@ -123,6 +128,7 @@ public class CameraFollowController : IControllerTick, IController, IControllerS
 				return;
 			}
 		}
+		m_TasksProvider?.FlushTurnStartFocus();
 		if (m_DelayedTask != null && Game.Instance.TimeController.RealTime > m_DelayStarted + m_DelayTime)
 		{
 			TryAddTask(m_DelayedTask);
@@ -260,6 +266,7 @@ public class CameraFollowController : IControllerTick, IController, IControllerS
 		m_IsTurnBased = isTurnBased;
 		if (!isTurnBased)
 		{
+			m_TasksProvider?.ClearTurnStartFocus();
 			UIAccess.SelectionManager.SelectAll();
 			SetTimescale(1f, force: true);
 		}
@@ -479,7 +486,7 @@ public class CameraFollowController : IControllerTick, IController, IControllerS
 
 	public void OnGameModeStart(GameModeType gameMode)
 	{
-		m_IsCutscene = gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap;
+		m_IsCutscene = gameMode == GameModeType.Cutscene || gameMode == GameModeType.CutsceneGlobalMap || gameMode == GameModeType.CutsceneProcessionalMap;
 	}
 
 	public void OnGameModeStop(GameModeType gameMode)

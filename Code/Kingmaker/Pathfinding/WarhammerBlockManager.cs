@@ -129,7 +129,7 @@ public class WarhammerBlockManager : MonoBehaviour
 			{
 				foreach (WarhammerSingleNodeBlocker item in hashSet)
 				{
-					if (item != blocker && !item.IsBlockerSoftUnit)
+					if (item != blocker && !item.IsBlockerSoftUnit && !item.CanBePassedBy(blocker))
 					{
 						return true;
 					}
@@ -187,13 +187,28 @@ public class WarhammerBlockManager : MonoBehaviour
 		}
 	}
 
-	public bool NodeContainsAnyExcept(IEnumerable<GraphNode> nodes, WarhammerSingleNodeBlocker blocker)
+	public bool NodeContainsAnyExcept(in NodeList nodes, WarhammerSingleNodeBlocker blocker)
 	{
 		lock (m_Blocked)
 		{
-			foreach (GraphNode node in nodes)
+			foreach (CustomGridNodeBase node in nodes)
 			{
-				if (NodeContainsAnyExcept(node, blocker))
+				if (NodeContainsAnyExcept((GraphNode)node, blocker))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+	}
+
+	public bool NodeContainsAnyExcept<T>(T nodes, WarhammerSingleNodeBlocker blocker) where T : IEnumerable<GraphNode>
+	{
+		lock (m_Blocked)
+		{
+			foreach (GraphNode item in nodes)
+			{
+				if (NodeContainsAnyExcept(item, blocker))
 				{
 					return true;
 				}
@@ -220,7 +235,7 @@ public class WarhammerBlockManager : MonoBehaviour
 				return false;
 			}
 		}
-		if (unit.SizeRect.Height == unit.SizeRect.Width && !GridAreaHelper.AllNodesConnectedToNeighbours(unit.SizeRect, targetNode))
+		if (unit.SizeRect.Height == unit.SizeRect.Width && !GridAreaHelper.AllNodesConnectedToNeighbours(unit.SizeRect, targetNode, unit))
 		{
 			return false;
 		}
@@ -238,7 +253,7 @@ public class WarhammerBlockManager : MonoBehaviour
 					return false;
 				}
 			}
-			else if (NodeContainsAnyExcept(node, exceptBlocker))
+			else if (NodeContainsAnyExcept((GraphNode)node, exceptBlocker))
 			{
 				return false;
 			}

@@ -105,6 +105,9 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 	public int ActionPointsYellow { get; private set; }
 
 	[JsonProperty]
+	public int ActionPointsYellowMax { get; set; }
+
+	[JsonProperty]
 	public int AttacksOfOpportunityMadeThisTurnCount { get; set; }
 
 	[JsonProperty]
@@ -243,15 +246,15 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 
 	public bool CanActInCombat => m_InCombat;
 
-	public int MaxAttacksOfOpportunityPerRound => Math.Max(1, StatsContainer.GetStat(StatType.AttackOfOpportunityCount));
+	public int MaxAttacksOfOpportunityPerRound => Math.Max(1, StatsContainer.GetStatRaw(StatType.AttackOfOpportunityCount));
 
 	private StatsContainer StatsContainer => base.Owner.GetRequired<PartStatsContainer>().Container;
 
-	public ModifiableValue WarhammerInitialAPBlue => StatsContainer.GetStat(StatType.WarhammerInitialAPBlue);
+	public ModifiableValue WarhammerInitialAPBlue => StatsContainer.GetStatRaw(StatType.WarhammerInitialAPBlue);
 
-	public ModifiableValue WarhammerInitialAPYellow => StatsContainer.GetStat(StatType.WarhammerInitialAPYellow);
+	public ModifiableValue WarhammerInitialAPYellow => StatsContainer.GetStatRaw(StatType.WarhammerInitialAPYellow);
 
-	public ModifiableValue InitiativeBonus => StatsContainer.GetStat(StatType.Initiative);
+	public ModifiableValue InitiativeBonus => StatsContainer.GetStatRaw(StatType.Initiative);
 
 	public bool CanAttackOfOpportunity(bool canUseInRange, bool isSpell)
 	{
@@ -292,7 +295,7 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 
 	public void JoinCombat(bool surprised = false)
 	{
-		if (m_InCombat)
+		if (m_InCombat || !base.Owner.IsInGame)
 		{
 			return;
 		}
@@ -300,7 +303,7 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 		base.Owner.CombatGroup.IsInCombat.Retain();
 		m_InCombat = true;
 		m_LastCombatLeaveIgnoreLeaveTimer = false;
-		ResetActionPointsAll();
+		ResetActionPointsAllSilent();
 		AbstractUnitCommand current = base.Owner.Commands.Current;
 		if (current != null && !SettingsRoot.Game.TurnBased.EnableTurnBasedMode && current.IsActed && !current.IsFinished)
 		{
@@ -407,11 +410,11 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 
 	public void ReturnToStartingPositionIfNeeded()
 	{
-		if (base.Owner.Blueprint.IsStayOnSameSpotAfterCombat || base.Owner.Commands.CurrentMoveTo != null || !ReturnPosition.HasValue || !(Vector3.Distance(ReturnPosition.Value, base.Owner.Position) > 0.1f))
+		if (base.Owner.Blueprint.IsStayOnSameSpotAfterCombat || base.Owner.MaybeMovementAgent == null || base.Owner.Commands.CurrentMoveTo != null || !ReturnPosition.HasValue || !(Vector3.Distance(ReturnPosition.Value, base.Owner.Position) > 0.1f))
 		{
 			return;
 		}
-		PathfindingService.Instance.FindPathRT_Delayed(base.Owner.MovementAgent, ReturnPosition.Value, 0.3f, 1, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT_Delayed(base.Owner.MovementAgent, ReturnPosition.Value, 0.3f, 1, delegate(ForcedPath path)
 		{
 			if (path.error)
 			{
@@ -467,7 +470,8 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 		{
 			int result = Rulebook.Trigger(new RuleCalculateActionPoints(base.Owner, isTurnBased: true)).Result;
 			int result2 = Rulebook.Trigger(new RuleCalculateMovementPoints(base.Owner)).Result;
-			ActionPointsYellow = result;
+			int actionPointsYellowMax = (ActionPointsYellow = result);
+			ActionPointsYellowMax = actionPointsYellowMax;
 			float actionPointsBlueMax = (ActionPointsBlue = result2);
 			ActionPointsBlueMax = actionPointsBlueMax;
 		}
@@ -570,15 +574,24 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 	public void ResetActionPointsAll()
 	{
 		ActionPointsBlueMax = (int)WarhammerInitialAPBlue;
-		ActionPointsYellow = WarhammerInitialAPYellow;
-		ActionPointsBlue = (int)WarhammerInitialAPBlue;
+		ActionPointsYellowMax = WarhammerInitialAPYellow;
+		SetActionPoints(WarhammerInitialAPYellow, (int)WarhammerInitialAPBlue);
+	}
+
+	public void ResetActionPointsAllSilent()
+	{
+		float actionPointsBlueMax = (ActionPointsBlue = (int)WarhammerInitialAPBlue);
+		ActionPointsBlueMax = actionPointsBlueMax;
+		int actionPointsYellowMax = (ActionPointsYellow = WarhammerInitialAPYellow);
+		ActionPointsYellowMax = actionPointsYellowMax;
 	}
 
 	public void ResetActionPointsBlueCheat()
 	{
 		ActionPointsBlueSpentThisTurn = 0f;
 		MovedCellsThisTurn = 0f;
-		ActionPointsBlue = 100f;
+		float? blue = 100f;
+		SetActionPoints(null, blue);
 	}
 
 	public void SpendActionPoints(int? yellow = null, float? blue = null)
@@ -756,41 +769,43 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 		result.Append(ref val13);
 		int val14 = ActionPointsYellow;
 		result.Append(ref val14);
-		int val15 = AttacksOfOpportunityMadeThisTurnCount;
+		int val15 = ActionPointsYellowMax;
 		result.Append(ref val15);
-		int val16 = ForceMovedDistanceInCells;
+		int val16 = AttacksOfOpportunityMadeThisTurnCount;
 		result.Append(ref val16);
-		int val17 = LastStraightMoveLength;
+		int val17 = ForceMovedDistanceInCells;
 		result.Append(ref val17);
-		int val18 = LastDiagonalCount;
+		int val18 = LastStraightMoveLength;
 		result.Append(ref val18);
+		int val19 = LastDiagonalCount;
+		result.Append(ref val19);
 		if (m_OverrideInitiative.HasValue)
 		{
-			float val19 = m_OverrideInitiative.Value;
-			result.Append(ref val19);
+			float val20 = m_OverrideInitiative.Value;
+			result.Append(ref val20);
 		}
 		result.Append(ref DamageReceivedInCurrentFight);
-		Hash128 val20 = ClassHasher<MechanicEntity>.GetHash128(ManualTarget);
-		result.Append(ref val20);
-		SpellDescriptor val21 = StoryModeBuffImmunity;
+		Hash128 val21 = ClassHasher<MechanicEntity>.GetHash128(ManualTarget);
 		result.Append(ref val21);
-		bool val22 = StoryModeEnergyDrainImmunity;
+		SpellDescriptor val22 = StoryModeBuffImmunity;
 		result.Append(ref val22);
-		bool val23 = StartedCombatNearEnemy;
+		bool val23 = StoryModeEnergyDrainImmunity;
 		result.Append(ref val23);
-		EntityRef<MechanicEntity> obj = m_LastTarget;
-		Hash128 val24 = StructHasher<EntityRef<MechanicEntity>>.GetHash128(ref obj);
+		bool val24 = StartedCombatNearEnemy;
 		result.Append(ref val24);
-		EntityRef<ItemEntityWeapon> obj2 = m_LastAbilityWeapon;
-		Hash128 val25 = StructHasher<EntityRef<ItemEntityWeapon>>.GetHash128(ref obj2);
+		EntityRef<MechanicEntity> obj = m_LastTarget;
+		Hash128 val25 = StructHasher<EntityRef<MechanicEntity>>.GetHash128(ref obj);
 		result.Append(ref val25);
+		EntityRef<ItemEntityWeapon> obj2 = m_LastAbilityWeapon;
+		Hash128 val26 = StructHasher<EntityRef<ItemEntityWeapon>>.GetHash128(ref obj2);
+		result.Append(ref val26);
 		if (LastAttackPosition.HasValue)
 		{
-			Vector3 val26 = LastAttackPosition.Value;
-			result.Append(ref val26);
+			Vector3 val27 = LastAttackPosition.Value;
+			result.Append(ref val27);
 		}
-		bool val27 = WasFreezeOutsideCamera;
-		result.Append(ref val27);
+		bool val28 = WasFreezeOutsideCamera;
+		result.Append(ref val28);
 		return result;
 	}
 }

@@ -8,8 +8,10 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Blueprints;
+using Kingmaker.UnitLogic.Mechanics.Converters;
 using Kingmaker.UnitLogic.Mechanics.Facts;
 using Kingmaker.Utility.Attributes;
+using Newtonsoft.Json;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -30,18 +32,22 @@ public class WarhammerArmorBonus : MechanicEntityFactComponentDelegate, IInitiat
 	public bool ForceDeflectionMinimum;
 
 	[ShowIf("ForceDeflectionMinimum")]
-	public int PctDeflectionMinimum;
+	[JsonConverter(typeof(IntToContextValueConverter))]
+	public ContextValue PctDeflectionMinimum;
 
 	[ShowIf("ForceDeflectionMinimum")]
-	public int DeflectionMinimumValue;
+	[JsonConverter(typeof(IntToContextValueConverter))]
+	public ContextValue DeflectionMinimumValue;
 
 	public bool ForceAbsorptionMinimum;
 
 	[ShowIf("ForceAbsorptionMinimum")]
-	public int PctAbsorptionMinimum;
+	[JsonConverter(typeof(IntToContextValueConverter))]
+	public ContextValue PctAbsorptionMinimum;
 
 	[ShowIf("ForceAbsorptionMinimum")]
-	public int AbsorptionMinimumValue;
+	[JsonConverter(typeof(IntToContextValueConverter))]
+	public ContextValue AbsorptionMinimumValue;
 
 	[Space(4f)]
 	public bool ForcePctAbsorptionMaximum;
@@ -73,13 +79,13 @@ public class WarhammerArmorBonus : MechanicEntityFactComponentDelegate, IInitiat
 		{
 			if (ForceDeflectionMinimum)
 			{
-				evt.StatLimits.MinDeflectionFlat = new RuleCalculateStatsArmor.LimitEntry(base.Fact, DeflectionMinimumValue);
-				evt.StatLimits.MinDeflectionPct = new RuleCalculateStatsArmor.LimitEntry(base.Fact, PctDeflectionMinimum);
+				evt.StatLimits.MinDeflectionFlat = new RuleCalculateStatsArmor.LimitEntry(base.Fact, DeflectionMinimumValue.Calculate(base.Context));
+				evt.StatLimits.MinDeflectionPct = new RuleCalculateStatsArmor.LimitEntry(base.Fact, PctDeflectionMinimum.Calculate(base.Context));
 			}
 			if (ForceAbsorptionMinimum)
 			{
-				evt.StatLimits.MinAbsorptionFlat = new RuleCalculateStatsArmor.LimitEntry(base.Fact, AbsorptionMinimumValue);
-				evt.StatLimits.MinAbsorptionPct = new RuleCalculateStatsArmor.LimitEntry(base.Fact, PctAbsorptionMinimum);
+				evt.StatLimits.MinAbsorptionFlat = new RuleCalculateStatsArmor.LimitEntry(base.Fact, AbsorptionMinimumValue.Calculate(base.Context));
+				evt.StatLimits.MinAbsorptionPct = new RuleCalculateStatsArmor.LimitEntry(base.Fact, PctAbsorptionMinimum.Calculate(base.Context));
 			}
 			if (ForceDeflectionMaximum)
 			{

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Kingmaker.EntitySystem.Persistence;
 
@@ -53,8 +54,16 @@ public class GameHistoryFile
 	{
 		lock (m_Lock)
 		{
-			m_Writer?.Close();
+			StreamWriter writer = m_Writer;
 			m_Writer = null;
+			try
+			{
+				writer?.Close();
+			}
+			catch (Exception ex)
+			{
+				PFLog.Default.Exception(ex);
+			}
 		}
 	}
 

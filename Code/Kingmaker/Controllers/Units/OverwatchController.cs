@@ -3,19 +3,22 @@ using Kingmaker.Controllers.Interfaces;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
-using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
+using UnityEngine.Pool;
 
 namespace Kingmaker.Controllers.Units;
 
-public class OverwatchController : IControllerTick, IController, ITurnBasedModeHandler, ISubscriber, ITurnStartHandler, ISubscriber<IMechanicEntity>, IUnitCommandStartHandler, IUnitCommandActHandler, IEntityPositionChangedHandler, ISubscriber<IEntity>
+public class OverwatchController : IControllerTick, IController, ITurnBasedModeHandler, ISubscriber, IUnitCommandStartHandler, ISubscriber<IMechanicEntity>, IEntityPositionChangedHandler, ISubscriber<IEntity>
 {
 	private readonly HashSet<BaseUnitEntity> m_TriggersUpdateList = new HashSet<BaseUnitEntity>();
 
@@ -29,66 +32,48 @@ public class OverwatchController : IControllerTick, IController, ITurnBasedModeH
 		if (!TurnController.IsInTurnBasedCombat())
 		{
 			m_TriggersUpdateList.Clear();
+			return;
+		}
+		foreach (BaseUnitEntity allBaseAwakeUnit in Game.Instance.State.AllBaseAwakeUnits)
+		{
+			allBaseAwakeUnit.GetOptional<PartOverwatch>()?.ReconcileAimPose();
 		}
 		if (m_TriggersUpdateList.Empty())
 		{
 			return;
 		}
-		try
+		List<BaseUnitEntity> value;
+		using (CollectionPool<List<BaseUnitEntity>, BaseUnitEntity>.Get(out value))
 		{
-			foreach (BaseUnitEntity allBaseAwakeUnit in Game.Instance.State.AllBaseAwakeUnits)
+			value.AddRange(m_TriggersUpdateList);
+			m_TriggersUpdateList.Clear();
+			foreach (BaseUnitEntity allBaseAwakeUnit2 in Game.Instance.State.AllBaseAwakeUnits)
 			{
-				PartOverwatch optional = allBaseAwakeUnit.GetOptional<PartOverwatch>();
-				if (optional == null)
+				foreach (BaseUnitEntity item in value)
 				{
-					continue;
-				}
-				foreach (BaseUnitEntity triggersUpdate in m_TriggersUpdateList)
-				{
-					if (optional.IsStopped)
+					PartOverwatch optional = allBaseAwakeUnit2.GetOptional<PartOverwatch>();
+					if (optional == null)
 					{
 						break;
 					}
-					if (allBaseAwakeUnit.IsEnemy(triggersUpdate) && optional.Contains(triggersUpdate))
+					if (allBaseAwakeUnit2.IsEnemy(item) && optional.Contains(item))
 					{
-						optional.TryTriggerAttack(triggersUpdate);
+						optional.TryTriggerAttack(item);
 					}
 				}
 			}
 		}
-		finally
+	}
+
+	public void HandleTurnBasedModeSwitched(bool isTurnBased)
+	{
+		if (!isTurnBased)
 		{
 			m_TriggersUpdateList.Clear();
 		}
 	}
 
-	public void HandleUnitStartTurn(bool isTurnBased)
-	{
-		StopOverwatching(EventInvokerExtensions.MechanicEntity);
-	}
-
-	public void HandleTurnBasedModeSwitched(bool isTurnBased)
-	{
-		if (isTurnBased)
-		{
-			return;
-		}
-		foreach (AbstractUnitEntity allUnit in Game.Instance.State.AllUnits)
-		{
-			allUnit.GetOptional<PartOverwatch>()?.Stop();
-		}
-		m_TriggersUpdateList.Clear();
-	}
-
 	public void HandleUnitCommandDidStart(AbstractUnitCommand command)
-	{
-		if (!(command is UnitOverwatchAttack))
-		{
-			StopOverwatching(command.Executor);
-		}
-	}
-
-	public void HandleUnitCommandDidAct(AbstractUnitCommand command)
 	{
 		if (IsTriggersOverwatch(command) && command.Executor is BaseUnitEntity item)
 		{
@@ -98,24 +83,19 @@ public class OverwatchController : IControllerTick, IController, ITurnBasedModeH
 
 	public void HandleEntityPositionChanged()
 	{
-		if (EventInvokerExtensions.Entity is BaseUnitEntity item)
+		if (EventInvokerExtensions.Entity is BaseUnitEntity baseUnitEntity && !baseUnitEntity.HasMechanicFeature(MechanicsFeatureType.DoNotTriggerOverwatch))
 		{
-			m_TriggersUpdateList.Add(item);
+			m_TriggersUpdateList.Add(baseUnitEntity);
 		}
 	}
 
 	private static bool IsTriggersOverwatch(AbstractUnitCommand cmd)
 	{
-		UnitUseAbility obj = cmd as UnitUseAbility;
-		if (obj == null)
+		AbilityData abilityData = ((cmd is UnitUseAbility unitUseAbility) ? unitUseAbility.Ability : ((!(cmd is UnitAttackOfOpportunity unitAttackOfOpportunity)) ? null : unitAttackOfOpportunity.Ability));
+		if ((object)abilityData == null)
 		{
 			return false;
 		}
-		return obj.Ability.Blueprint.UsingInOverwatchArea == BlueprintAbility.UsingInOverwatchAreaType.WillCauseAttack;
-	}
-
-	private static void StopOverwatching(MechanicEntity unit)
-	{
-		unit.Parts.GetOptional<PartOverwatch>()?.Stop();
+		return abilityData.Blueprint.UsingInOverwatchArea == BlueprintAbility.UsingInOverwatchAreaType.WillCauseAttack;
 	}
 }

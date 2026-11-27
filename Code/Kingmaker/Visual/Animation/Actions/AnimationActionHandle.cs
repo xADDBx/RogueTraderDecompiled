@@ -66,6 +66,8 @@ public class AnimationActionHandle
 
 	public bool DontReleaseOnInterrupt => Action.DontReleaseOnInterrupt;
 
+	public bool IsExclusive { get; set; }
+
 	public bool IsReleased { get; private set; }
 
 	public int ActEventsCounter

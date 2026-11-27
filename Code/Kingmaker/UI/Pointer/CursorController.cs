@@ -53,6 +53,18 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 
 	public bool CastMode => SelectedAbility != null;
 
+	private bool SelectedAbilityCanFlipZone
+	{
+		get
+		{
+			if (SelectedAbility.Blueprint.GetComponent<IsFlipZoneAbility>() != null)
+			{
+				return SelectedAbility.IsAvailable;
+			}
+			return false;
+		}
+	}
+
 	private static BaseCursor CurrentCursor
 	{
 		get
@@ -99,11 +111,11 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 		}
 	}
 
-	public void SetCursor(CursorType type, bool force = false)
+	public void SetCursor(CursorType type, bool force = false, bool canFlipZone = false)
 	{
 		if ((!m_Locked && !m_OnGui) || force)
 		{
-			ObjectExtensions.Or(CurrentCursor, null)?.SetCursor(type);
+			ObjectExtensions.Or(CurrentCursor, null)?.SetCursor(type, canFlipZone);
 		}
 	}
 
@@ -155,8 +167,7 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 		{
 			return;
 		}
-		bool canFlipZone = SelectedAbility.Blueprint.GetComponent<IsFlipZoneAbility>() != null && SelectedAbility.IsAvailable;
-		ObjectExtensions.Or(CurrentCursor, null)?.SetAbilityCursor(SelectedAbility.Icon, canFlipZone);
+		ObjectExtensions.Or(CurrentCursor, null)?.SetAbilityCursor(SelectedAbility.Icon, SelectedAbilityCanFlipZone);
 		if (UIConfig.Instance.IsManipulusMagnarail(SelectedAbility.Blueprint) && Game.Instance.SelectedAbilityHandler.MultiTargetHandler.IsMultiTargetSelected && Game.Instance.SelectedAbilityHandler.MultiTargetHandler.AbilityMultiTarget != null)
 		{
 			if (Game.Instance.SelectedAbilityHandler.MultiTargetHandler.Targets.Count + 1 == 1)
@@ -320,7 +331,7 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 			{
 				if (interactionSkillCheckPart.InteractThroughVariants)
 				{
-					goto IL_00af;
+					goto IL_00b1;
 				}
 			}
 			else if (!(interactionPart2 is InteractionDevicePart))
@@ -361,8 +372,8 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 			}
 			return;
 		}
-		goto IL_00af;
-		IL_00af:
+		goto IL_00b1;
+		IL_00b1:
 		if ((bool)mapObjectView.Data.GetOptional<TechUseRestrictionPart>() || (bool)mapObjectView.Data.GetOptional<LoreXenosRestrictionPart>())
 		{
 			if (interactionPart.AlreadyUnlocked || interactionPart is InteractionDoorPart { IsOpen: not false })
@@ -437,6 +448,10 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 		{
 			OnGuiChanged(PointerController.InGui);
 		}
+		if (m_PortraitHover && (!PointerController.InGui || !Game.Instance.IsControllerMouse || m_PortraitHoveredUnit?.View == null))
+		{
+			m_PortraitHover = false;
+		}
 		if (SelectedAbility == null)
 		{
 			return;
@@ -460,7 +475,7 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 			}
 			else
 			{
-				SetCursor(CursorType.CastRestricted, force: true);
+				SetCursor(CursorType.CastRestricted, force: true, SelectedAbilityCanFlipZone);
 			}
 		}
 	}
@@ -508,7 +523,7 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 		}
 		m_OnGui = false;
 		ClearCursor();
-		goto IL_006e;
+		goto IL_006f;
 		IL_0046:
 		if (flag)
 		{
@@ -516,8 +531,8 @@ public class CursorController : IFocusHandler, ISubscriber, IAbilityTargetSelect
 			ClearComponents();
 		}
 		m_OnGui = true;
-		goto IL_006e;
-		IL_006e:
+		goto IL_006f;
+		IL_006f:
 		ObjectExtensions.Or(CurrentCursor, null)?.OnGuiChanged(m_OnGui);
 	}
 

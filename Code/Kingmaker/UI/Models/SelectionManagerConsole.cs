@@ -1,8 +1,11 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -12,6 +15,7 @@ using Kingmaker.UI.Selection.UnitMark;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.View;
+using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UniRx;
 using UniRx;
 using UnityEngine;
@@ -20,7 +24,11 @@ namespace Kingmaker.UI.Models;
 
 public sealed class SelectionManagerConsole : SelectionManagerBase, IPartyHandler, ISubscriber<IBaseUnitEntity>, ISubscriber, IAreaLoadingStagesHandler
 {
+	private const int SelectAllRetryFrames = 30;
+
 	private readonly List<BaseUnitEntity> m_LinkedUnits = new List<BaseUnitEntity>();
+
+	private Coroutine m_SelectAllRetry;
 
 	public bool StopMoveFlag;
 
@@ -135,6 +143,11 @@ public sealed class SelectionManagerConsole : SelectionManagerBase, IPartyHandle
 			base.SelectedUnit.Value = null;
 		}
 		UpdateLinkedUnits(flag);
+		if (flag && base.SelectedUnits.Count > 0 && !TurnController.IsInTurnBasedCombat())
+		{
+			base.SelectedUnit.Value = base.SelectedUnits[0];
+			UpdateGamepadSelected();
+		}
 		if (data != null)
 		{
 			EventBus.RaiseEvent((IBaseUnitEntity)data, (Action<ISelectionHandler>)delegate(ISelectionHandler h)
@@ -147,10 +160,11 @@ public sealed class SelectionManagerConsole : SelectionManagerBase, IPartyHandle
 
 	private void UpdateLinkedUnits(bool force = false)
 	{
-		if (Game.Instance.State.AllBaseUnits.Count((BaseUnitEntity u) => u.IsDirectlyControllable() && u.IsLink) != m_LinkedUnits.Count || force)
+		List<BaseUnitEntity> list = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity u) => u.IsDirectlyControllable() && u.IsLink).ToTempList();
+		if (force || list.Count != m_LinkedUnits.Count || Enumerable.Any(list, (BaseUnitEntity unit) => !m_LinkedUnits.Contains(unit)))
 		{
 			m_LinkedUnits.Clear();
-			m_LinkedUnits.AddRange(Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity u) => u.IsDirectlyControllable() && u.IsLink));
+			m_LinkedUnits.AddRange(list);
 			SetSelectedUnitsToController();
 			UpdateUnitMarks();
 			m_UnitMarks.ForEach(delegate(BaseUnitMark m)
@@ -208,7 +222,7 @@ public sealed class SelectionManagerConsole : SelectionManagerBase, IPartyHandle
 
 	private void OnAddCompanion(BaseUnitEntity unit)
 	{
-		if (unit != null && unit.IsLink)
+		if (unit != null && (unit.IsLink || !Game.Instance.Player.IsInCombat))
 		{
 			LinkUnit(unit);
 		}
@@ -351,7 +365,34 @@ public sealed class SelectionManagerConsole : SelectionManagerBase, IPartyHandle
 			});
 			UpdateLinkedUnits();
 			SelectAll();
+			if (base.SelectedUnits.Count == 0 && base.isActiveAndEnabled)
+			{
+				RestartSelectAllRetry();
+			}
 		}
+	}
+
+	private void RestartSelectAllRetry()
+	{
+		if (m_SelectAllRetry != null)
+		{
+			StopCoroutine(m_SelectAllRetry);
+		}
+		m_SelectAllRetry = StartCoroutine(SelectAllRetry());
+	}
+
+	private IEnumerator SelectAllRetry()
+	{
+		for (int i = 0; i < 30; i++)
+		{
+			yield return null;
+			if (LoadingProcess.Instance.IsLoadingInProcess || Game.Instance.Player == null || Game.Instance.CurrentlyLoadedArea == null || Game.Instance.Player.IsInCombat || base.SelectedUnits.Count > 0)
+			{
+				break;
+			}
+			SelectAll();
+		}
+		m_SelectAllRetry = null;
 	}
 
 	public override void HandleTurnBasedModeResumed()

@@ -24,12 +24,12 @@ public class AddStatBonusAbilityValue : UnitBuffComponentDelegate, IHashable
 
 	protected override void OnActivateOrPostLoad()
 	{
-		base.Owner.Stats.GetStat(Stat)?.AddModifier(Value.Calculate(base.Context), base.Runtime, Descriptor);
+		base.Owner.Stats.GetStatRaw(Stat)?.AddModifier(Value.Calculate(base.Context), base.Runtime, Descriptor);
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat)?.RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat)?.RemoveModifiersFrom(base.Runtime);
 	}
 
 	public override Hash128 GetHash128()

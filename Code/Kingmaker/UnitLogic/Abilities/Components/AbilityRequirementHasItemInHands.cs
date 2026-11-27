@@ -34,10 +34,11 @@ public class AbilityRequirementHasItemInHands : BlueprintComponent, IAbilityRest
 
 	public string GetAbilityRestrictionUIText()
 	{
-		if (m_Type == RequirementType.HasMeleeWeapon)
+		return m_Type switch
 		{
-			return LocalizedTexts.Instance.Reasons.MeleeWeaponRequired;
-		}
-		return "<some weapon required>";
+			RequirementType.HasMeleeWeapon => LocalizedTexts.Instance.Reasons.MeleeWeaponRequired, 
+			RequirementType.HasRangedWeapon => LocalizedTexts.Instance.Reasons.RangedWeaponRequired, 
+			_ => "<some weapon required>", 
+		};
 	}
 }

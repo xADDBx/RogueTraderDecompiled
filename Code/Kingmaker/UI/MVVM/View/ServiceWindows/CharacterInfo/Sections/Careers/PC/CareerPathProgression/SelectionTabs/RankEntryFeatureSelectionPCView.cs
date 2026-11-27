@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Abilities;
+using Kingmaker.Code.UI.MVVM.View.Slots;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -56,6 +57,10 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 	[SerializeField]
 	private TextMeshProUGUI m_NoFeaturesText;
 
+	[Header("Search")]
+	[SerializeField]
+	private ItemsFilterSearchPCView m_SearchView;
+
 	[Header("Selector")]
 	[SerializeField]
 	private VirtualListVertical m_VirtualList;
@@ -92,6 +97,7 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 		base.Initialize();
 		m_VirtualList.Initialize(new VirtualListElementTemplate<RankEntrySelectionFeatureVM>(m_RankEntryFeatureItemCommonView, 0), new VirtualListElementTemplate<RankEntrySelectionFeatureVM>(m_RankEntryUltimateFeatureUpgradeItemCommonView, 1), new VirtualListElementTemplate<RankEntrySelectionStatVM>(m_RankEntryStatItemCommonView, 0), new VirtualListElementTemplate<SeparatorElementVM>(m_SeparatorElementView), new VirtualListElementTemplate<AvailableTalentsDropDownVM>(m_AvailableTalentsDropDown), new VirtualListElementTemplate<RankEntryDescriptionVM>(m_RankEntryDescriptionView));
 		m_FeaturesFilter.Or(null)?.Initialize();
+		m_SearchView.Or(null)?.Initialize();
 	}
 
 	protected override void BindViewImplementation()
@@ -153,6 +159,13 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 				}
 			}));
 		}
+		bool showSearch = base.ViewModel.ShowSearch;
+		if (showSearch)
+		{
+			base.ViewModel.SearchText.Value = string.Empty;
+			m_SearchView.Or(null)?.Bind(base.ViewModel.SearchVM);
+		}
+		m_SearchView.Or(null)?.gameObject.SetActive(showSearch);
 		AddDisposable(ObservableExtensions.Subscribe(base.ViewModel.OnFilterChange, delegate
 		{
 			UpdateCollection();
@@ -194,8 +207,17 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 		}
 		m_VMCollection.Clear();
 		m_FeaturesFilter.Or(null)?.Unbind();
+		m_SearchView.Or(null)?.Unbind();
 		m_HintsDisposables?.Dispose();
 		m_HighlightButton.Or(null)?.gameObject.SetActive(value: false);
+		m_FeaturesFilter.gameObject.SetActive(value: false);
+		m_GroupByTypeButton.gameObject.SetActive(value: false);
+		m_GroupBySourceButton.gameObject.SetActive(value: false);
+		if (m_FavouriteGroupingButton != null)
+		{
+			m_FavouriteGroupingButton.gameObject.SetActive(value: false);
+		}
+		m_SearchView.Or(null)?.gameObject.SetActive(value: false);
 	}
 
 	private void UpdateCollection()

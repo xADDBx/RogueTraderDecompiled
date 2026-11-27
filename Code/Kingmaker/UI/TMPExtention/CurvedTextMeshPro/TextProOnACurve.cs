@@ -35,6 +35,20 @@ public abstract class TextProOnACurve : MonoBehaviour
 		m_forceUpdate = true;
 	}
 
+	public Vector3 CurvePoint(Vector2 flatPoint, int charIdx)
+	{
+		if (m_TextComponent == null)
+		{
+			m_TextComponent = GetComponent<TMP_Text>();
+		}
+		TMP_TextInfo textInfo = m_TextComponent.textInfo;
+		float x = m_TextComponent.bounds.min.x;
+		float x2 = m_TextComponent.bounds.max.x;
+		Vector3 charMidBaselinePos = new Vector3(flatPoint.x, textInfo.characterInfo[charIdx].baseLine, 0f);
+		float zeroToOnePos = (charMidBaselinePos.x - x) / Mathf.Max(x2 - x, 1E-05f);
+		return ComputeTransformationMatrix(charMidBaselinePos, zeroToOnePos, textInfo, charIdx).MultiplyPoint3x4(new Vector3(0f, flatPoint.y - charMidBaselinePos.y, 0f));
+	}
+
 	protected void Update()
 	{
 		if (!m_forceUpdate && !m_TextComponent.havePropertiesChanged)

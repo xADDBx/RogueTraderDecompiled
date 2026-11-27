@@ -21,7 +21,7 @@ internal static class CheatsSaves
 		if (BuildModeUtility.CheatsEnabled)
 		{
 			keyboard.Bind("PersistantQuickSave", PersistantQuickSave);
-			SmartConsole.RegisterCommand("save_remote", RemoteSaveGame);
+			SmartConsole.RegisterCommand("save_remote", "Saves a remote (uploaded) save with the given name (optional wrap bool + description text).", RemoteSaveGame);
 		}
 	}
 
@@ -33,7 +33,7 @@ internal static class CheatsSaves
 		}
 	}
 
-	[Cheat(Name = "list_saves")]
+	[Cheat(Name = "list_saves", Description = "Logs all saves (type, name, area).")]
 	public static string ListSaves()
 	{
 		Game.Instance.SaveManager.UpdateSaveListIfNeeded(force: true);
@@ -60,26 +60,26 @@ internal static class CheatsSaves
 		CheatSaveLogic.SaveAndUpload(paramString, description, SaveInfo.SaveType.Remote, mode);
 	}
 
-	[Cheat(Name = "load_remote")]
+	[Cheat(Name = "load_remote", Description = "Loads a remote save from the given path.")]
 	public static void RemoteLoadGame(string path)
 	{
 		SavesStorageAccess.Load(path);
 	}
 
-	[Cheat(Name = "save")]
+	[Cheat(Name = "save", Description = "Creates and writes a new save with the given name.")]
 	public static void SaveGame(string name)
 	{
 		SaveInfo saveInfo = Game.Instance.SaveManager.CreateNewSave(name);
 		Game.Instance.GameCommandQueue.SaveGame(saveInfo);
 	}
 
-	[Cheat(Name = "save_auto")]
+	[Cheat(Name = "save_auto", Description = "Writes an autosave to the next autosave slot.")]
 	public static void SaveGameAuto()
 	{
 		Game.Instance.SaveGame(Game.Instance.SaveManager.GetNextAutoslot());
 	}
 
-	[Cheat(Name = "load")]
+	[Cheat(Name = "load", Description = "Loads the save with the given name.")]
 	public static void LoadGame(string name)
 	{
 		SaveInfo saveInfo = Game.Instance.SaveManager.FirstOrDefault((SaveInfo s) => s.Name == name);
@@ -89,7 +89,7 @@ internal static class CheatsSaves
 		}
 	}
 
-	[Cheat(Name = "delSave")]
+	[Cheat(Name = "delSave", Description = "Deletes the save with the given name.")]
 	public static void DeleteSaveGame(string name)
 	{
 		SaveInfo saveInfo = Game.Instance.SaveManager.FirstOrDefault((SaveInfo s) => s.Name == name);
@@ -104,7 +104,7 @@ internal static class CheatsSaves
 		}
 	}
 
-	[Cheat(Name = "copy_saves")]
+	[Cheat(Name = "copy_saves", Description = "Copies matching saves (exact name or *substring; empty = all) to the dev data 'saves' folder.")]
 	public static void CopySaves(string filter)
 	{
 		string text = Path.Combine(ApplicationPaths.DevelopmentDataPath, "saves");
@@ -144,7 +144,7 @@ internal static class CheatsSaves
 		}
 	}
 
-	[Cheat(Name = "import_saves")]
+	[Cheat(Name = "import_saves", Description = "Imports saves from the given folder (default: the saves folder) into the game.")]
 	public static async void ImportSaves(string folder = null)
 	{
 		if (folder.IsNullOrEmpty())

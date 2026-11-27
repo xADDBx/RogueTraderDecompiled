@@ -6,6 +6,7 @@ using Kingmaker.Blueprints.Camera;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.View.LoadingScreen;
+using Kingmaker.Enums;
 using Kingmaker.GameModes;
 using Kingmaker.Localization;
 using Kingmaker.Settings;
@@ -44,6 +45,8 @@ public class BlueprintArea : BlueprintAreaPart
 	public CampingSettings CampingSettings;
 
 	public RandomEncounterSettings RandomEncounterSettings;
+
+	public Authors AreaDesigner = Authors.AlexeyPolezhaev;
 
 	[HideInInspector]
 	public SettingType ArtSetting;
@@ -131,9 +134,9 @@ public class BlueprintArea : BlueprintAreaPart
 	{
 		get
 		{
-			if (AreaStatGameMode != GameModeType.StarSystem)
+			if (AreaStatGameMode != GameModeType.StarSystem && AreaStatGameMode != GameModeType.GlobalMap)
 			{
-				return AreaStatGameMode != GameModeType.GlobalMap;
+				return AreaStatGameMode != GameModeType.ProcessionalMap;
 			}
 			return false;
 		}
@@ -143,9 +146,9 @@ public class BlueprintArea : BlueprintAreaPart
 	{
 		get
 		{
-			if (!(AreaStatGameMode == GameModeType.StarSystem) && !(AreaStatGameMode == GameModeType.SpaceCombat))
+			if (!(AreaStatGameMode == GameModeType.StarSystem) && !(AreaStatGameMode == GameModeType.SpaceCombat) && !(AreaStatGameMode == GameModeType.GlobalMap))
 			{
-				return AreaStatGameMode == GameModeType.GlobalMap;
+				return AreaStatGameMode == GameModeType.ProcessionalMap;
 			}
 			return true;
 		}
@@ -159,7 +162,7 @@ public class BlueprintArea : BlueprintAreaPart
 	{
 		get
 		{
-			if (!(AreaStatGameMode == GameModeType.GlobalMap) && !(AreaStatGameMode == GameModeType.StarSystem))
+			if (!(AreaStatGameMode == GameModeType.GlobalMap) && !(AreaStatGameMode == GameModeType.StarSystem) && !(AreaStatGameMode == GameModeType.ProcessionalMap))
 			{
 				return name == "VoidshipBridge";
 			}

@@ -31,25 +31,25 @@ public class CopyStatsFromCompanion : UnitBuffComponentDelegate, IHashable
 		{
 			return;
 		}
-		int? num = baseUnitEntity.Stats.GetStat(Stat)?.ModifiedValue;
+		int? num = baseUnitEntity.Stats.GetStatRaw(Stat)?.ModifiedValue;
 		if (!num.HasValue)
 		{
 			return;
 		}
-		ModifiableValue stat = base.Owner.Stats.GetStat(Stat);
-		if (stat != null)
+		ModifiableValue statRaw = base.Owner.Stats.GetStatRaw(Stat);
+		if (statRaw != null)
 		{
-			int num2 = num.Value - stat.ModifiedValue;
+			int num2 = num.Value - statRaw.ModifiedValue;
 			if (num2 != 0)
 			{
-				stat.AddModifier(num2, base.Runtime, ModifierDescriptor.Polymorph);
+				statRaw.AddModifier(num2, base.Runtime, ModifierDescriptor.Polymorph);
 			}
 		}
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat)?.RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat)?.RemoveModifiersFrom(base.Runtime);
 	}
 
 	public override Hash128 GetHash128()

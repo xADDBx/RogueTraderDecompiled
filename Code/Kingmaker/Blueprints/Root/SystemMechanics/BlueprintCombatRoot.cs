@@ -84,6 +84,16 @@ public class BlueprintCombatRoot : BlueprintScriptableObject
 	[Header("Combat Log")]
 	public BlueprintFeatureReference MedicineFeature;
 
+	[Header("Attack Interception")]
+	[Tooltip("Ceiling on the interceptor's run-in speed, as a multiple of his own speed. The run-in times itself to the attacker's wind-up, so this only bounds how fast a long detour may be taken.")]
+	public float InterceptRunInSpeedCoeff = 3.5f;
+
+	[Tooltip("Time scale of the attacker's wind-up while the interceptor runs in. The wind-up slows further on its own when the run-in is late, so this is the fastest it goes.")]
+	public float InterceptAttackerWindupTimeScale = 0.7f;
+
+	[Tooltip("Run-in timeout in real (unscaled) seconds. On expiry the interceptor is teleported onto the intercept cell when it is still legal, otherwise the interception is cancelled; either way an error is logged.")]
+	public float InterceptRunInTimeoutRealSeconds = 10f;
+
 	[Header("Misc")]
 	public BlueprintAbilityGroupReference DamageOverTimeAbilityGroup;
 

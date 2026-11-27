@@ -87,10 +87,10 @@ public class TutorialTriggerCanBuffApply : TutorialTrigger, IAreaHandler, ISubsc
 				{
 					MechanicsContext mechanicsContext = current.CreateExecutionContext(tank).CloneFor(blueprintBuff, tank);
 					mechanicsContext.Recalculate();
-					ModifiableValue stat = tank.Stats.GetStat(addContextStatBonus.Stat);
+					ModifiableValue statRaw = tank.Stats.GetStatRaw(addContextStatBonus.Stat);
 					int num = addContextStatBonus.CalculateValue(mechanicsContext);
 					int num2 = 0;
-					foreach (ModifiableValue.Modifier modifier in stat.GetModifiers(addContextStatBonus.Descriptor))
+					foreach (ModifiableValue.Modifier modifier in statRaw.GetModifiers(addContextStatBonus.Descriptor))
 					{
 						if (!modifier.Stacks && num2 < modifier.ModValue)
 						{

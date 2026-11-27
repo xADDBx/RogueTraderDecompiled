@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
@@ -7,6 +8,7 @@ using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using UnityEngine;
@@ -35,9 +37,12 @@ public class ContextRandomTargetWithinCellsFromCasterPositionEvaluator : Positio
 			throw new FailToEvaluateException(this);
 		}
 		int range = Range.Calculate(context);
-		return Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.Features.IsUntargetable && !p.LifeState.IsDead && p.IsInCombat && IsConditionPassed(context, p) && caster.InRangeInCells(p, range)).Cast<MechanicEntity>().ToList()
-			.Random(PFStatefulRandom.Mechanics)
-			.Position;
+		List<MechanicEntity> list = Game.Instance.State.AllBaseUnits.Where((BaseUnitEntity p) => !p.IsUntargetableFor(caster) && !p.LifeState.IsDead && p.IsInCombat && IsConditionPassed(context, p) && caster.InRangeInCells(p, range)).Cast<MechanicEntity>().ToList();
+		if (list.Count == 0)
+		{
+			throw new FailToEvaluateException(this);
+		}
+		return list.Random(PFStatefulRandom.Mechanics).Position;
 	}
 
 	private bool IsConditionPassed(MechanicsContext context, BaseUnitEntity unit)

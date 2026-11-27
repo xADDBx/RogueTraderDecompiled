@@ -3,6 +3,7 @@ using Kingmaker.AI;
 using Kingmaker.Blueprints.Camera;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Controllers.TurnBased;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.Mechanics.Entities;
@@ -31,6 +32,8 @@ public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, 
 	private readonly Action<ICameraFollowTask, bool, float> m_AddTask;
 
 	private bool m_IsCommandInAction;
+
+	private bool m_TurnStartFocusPending;
 
 	private uint m_AttackCooldownHandle;
 
@@ -63,43 +66,68 @@ public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, 
 	{
 		if ((!(EventInvokerExtensions.MechanicEntity?.HasMechanicFeature(MechanicsFeatureType.HasNoStandardTurn))) ?? true)
 		{
-			HandleUnitStartTurnInternal();
+			RequestTurnStartFocus();
 		}
 	}
 
 	public void HandleUnitContinueTurn(bool isTurnBased)
 	{
-		HandleUnitStartTurnInternal();
+		RequestTurnStartFocus();
 	}
 
 	public void HandleUnitStartInterruptTurn(InterruptionData interruptionData)
 	{
-		HandleUnitStartTurnInternal();
+		RequestTurnStartFocus();
 	}
 
 	void IInterruptTurnContinueHandler.HandleUnitContinueInterruptTurn()
 	{
-		HandleUnitStartTurnInternal();
+		RequestTurnStartFocus();
 	}
 
-	private void HandleUnitStartTurnInternal()
+	private void RequestTurnStartFocus()
+	{
+		if (IsTurnBased)
+		{
+			m_TurnStartFocusPending = true;
+		}
+	}
+
+	public void FlushTurnStartFocus()
+	{
+		if (m_TurnStartFocusPending)
+		{
+			m_TurnStartFocusPending = false;
+			MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
+			if (currentUnit != null)
+			{
+				HandleUnitStartTurnInternal(currentUnit);
+			}
+		}
+	}
+
+	public void ClearTurnStartFocus()
+	{
+		m_TurnStartFocusPending = false;
+	}
+
+	private void HandleUnitStartTurnInternal(MechanicEntity entity)
 	{
 		if (!IsTurnBased)
 		{
 			return;
 		}
 		Game.Instance.CameraController?.Follower?.Release();
-		MechanicEntity mechanicEntity = EventInvokerExtensions.MechanicEntity;
 		CameraFollowTaskContext cameraFollowTaskContext = default(CameraFollowTaskContext);
-		cameraFollowTaskContext.Owner = mechanicEntity;
+		cameraFollowTaskContext.Owner = entity;
 		CameraFollowTaskContext cameraFollowTaskContext2 = cameraFollowTaskContext;
-		if (CameraScrollToCurrentUnit && mechanicEntity.IsInPlayerParty && mechanicEntity is BaseUnitEntity baseUnitEntity && !mechanicEntity.IsDead && baseUnitEntity.LifeState.IsConscious)
+		if (CameraScrollToCurrentUnit && entity.IsInPlayerParty && entity is BaseUnitEntity baseUnitEntity && !entity.IsDead && baseUnitEntity.LifeState.IsConscious)
 		{
 			UIAccess.SelectionManager.SelectUnit(baseUnitEntity.View);
 			cameraFollowTaskContext2.Params = CameraFollowSettings.NewTurn;
 			AddTask(CameraFollowTaskFactory.GetScrollToTask(cameraFollowTaskContext2), checkOnScreen: false);
 		}
-		else if (CameraFollowUnit && mechanicEntity is UnitSquad squad)
+		else if (CameraFollowUnit && entity is UnitSquad squad)
 		{
 			BaseUnitEntity baseUnitEntity2 = squad.SelectLeader();
 			if (baseUnitEntity2 != null && baseUnitEntity2.IsRevealed && !baseUnitEntity2.IsInvisible())
@@ -113,7 +141,7 @@ public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, 
 		}
 		else
 		{
-			AddTask(HandleStartNonPartyMemberTurn(mechanicEntity, cameraFollowTaskContext2), checkOnScreen: true);
+			AddTask(HandleStartNonPartyMemberTurn(entity, cameraFollowTaskContext2), checkOnScreen: true);
 		}
 	}
 
@@ -244,7 +272,7 @@ public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, 
 
 	public void HandleUnitDeath(AbstractUnitEntity unitEntity)
 	{
-		if (CameraScrollToCurrentUnit && m_IsCommandInAction && unitEntity is BaseUnitEntity baseUnitEntity)
+		if (CameraScrollToCurrentUnit && !ContextData<DeathCameraFollowDisabled>.Current && m_IsCommandInAction && unitEntity is BaseUnitEntity baseUnitEntity)
 		{
 			CameraFollowTaskContext cameraFollowTaskContext = default(CameraFollowTaskContext);
 			cameraFollowTaskContext.Owner = baseUnitEntity;

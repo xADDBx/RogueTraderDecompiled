@@ -27,14 +27,20 @@ public class StatTooltipData
 
 	public string TotalValueLabel;
 
-	public StatTooltipData(ModifiableValue stat)
+	public StatTooltipData(StatType type)
 	{
 		TotalValueLabel = UIStrings.Instance.Tooltips.TotalValue;
+		Group = StatGroup.Common;
+		Type = type;
+		KeyWord = type.ToString();
+		Breakdown = StatModifiersBreakdown.Build();
+	}
+
+	public StatTooltipData(ModifiableValue stat)
+		: this(stat.Type)
+	{
 		BaseValue = stat.BaseValue;
 		ModifiedValue = stat.ModifiedValue;
-		Group = StatGroup.Common;
-		Type = stat.Type;
-		KeyWord = stat.Type.ToString();
 		StatModifiersBreakdown.AddStatModifiers(stat);
 		Breakdown = StatModifiersBreakdown.Build();
 	}

@@ -124,7 +124,7 @@ public abstract class TrapObjectData : MapObjectEntity, IHashable
 		BaseUnitEntity baseUnitEntity = null;
 		foreach (BaseUnitEntity item in units)
 		{
-			if ((units.Count <= 1 || !item.IsPet) && (baseUnitEntity == null || (int)item.Stats.GetStat(DisarmSkill) > (int)baseUnitEntity.Stats.GetStat(DisarmSkill)))
+			if ((units.Count <= 1 || !item.IsPet) && (baseUnitEntity == null || (int)item.Stats.GetStatRaw(DisarmSkill) > (int)baseUnitEntity.Stats.GetStatRaw(DisarmSkill)))
 			{
 				baseUnitEntity = item;
 			}

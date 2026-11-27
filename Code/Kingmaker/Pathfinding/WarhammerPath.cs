@@ -48,6 +48,8 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 
 	private int m_SearchedNodes;
 
+	private bool m_CheckConnectivity = true;
+
 	private PathNode m_Initial;
 
 	private PathNode m_Current;
@@ -111,6 +113,7 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 		m_OpenNodes = null;
 		m_TraversalCostProvider = null;
 		m_SearchedNodes = 0;
+		m_CheckConnectivity = true;
 	}
 
 	protected override void Prepare()
@@ -120,6 +123,8 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 			FailWithError("Traversal Provider does not match the type WarhammerTraversalProvider");
 			return;
 		}
+		IWarhammerTraversalProvider obj = traversalProvider as IWarhammerTraversalProvider;
+		m_CheckConnectivity = obj == null || !obj.CanTraverseCutConnections();
 		nnConstraint.tags = enabledTags;
 		CustomGridNode customGridNode = (CustomGridNode)AstarPath.active.GetNearest(m_StartPoint).node;
 		if (customGridNode == null)
@@ -204,6 +209,7 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 		list.Reverse();
 		path = ((IEnumerable<PathNode>)list).Select((Func<PathNode, GraphNode>)((PathNode v) => v.Node)).ToList();
 		vectorPath = list.Select((PathNode v) => v.Node.Vector3Position).ToList();
+		DestructibleCoverPassabilityUtils.GroundPassableCoverCellsHeight(path, vectorPath, m_StartPoint.y);
 		m_Path = list.Select(delegate(PathNode v)
 		{
 			ITraversalCostProvider<TIntermediateMetric, TFinalMetric> traversalCostProvider = m_TraversalCostProvider;
@@ -248,10 +254,11 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 		using (ProfileScope.NewScope("Open"))
 		{
 			CustomGridNodeBase node = pathNode.Node;
+			IWarhammerTraversalProvider warhammerTraversalProvider = (IWarhammerTraversalProvider)traversalProvider;
 			for (int i = 0; i < 8; i++)
 			{
-				CustomGridNodeBase neighbourAlongDirection = node.GetNeighbourAlongDirection(i);
-				if (neighbourAlongDirection != null && ((IWarhammerTraversalProvider)traversalProvider).CanTraverseAlongDirection(this, node, i))
+				CustomGridNodeBase neighbourAlongDirection = node.GetNeighbourAlongDirection(i, m_CheckConnectivity);
+				if (neighbourAlongDirection != null && warhammerTraversalProvider.CanTraverseAlongDirection(this, node, i))
 				{
 					ProcessOtherNode(neighbourAlongDirection, in pathNode);
 				}
@@ -304,7 +311,7 @@ public abstract class WarhammerPath<TIntermediateMetric, TFinalMetric> : Path, I
 		}
 		for (int i = 0; i < 8; i++)
 		{
-			CustomGridNodeBase neighbourAlongDirection = node.GetNeighbourAlongDirection(i);
+			CustomGridNodeBase neighbourAlongDirection = node.GetNeighbourAlongDirection(i, m_CheckConnectivity);
 			if (neighbourAlongDirection != null && m_ClosedNodes.TryGetValue(neighbourAlongDirection.NodeIndex, out var value) && value.Parent == node)
 			{
 				InvalidateRecursive(neighbourAlongDirection);

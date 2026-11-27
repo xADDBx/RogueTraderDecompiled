@@ -122,7 +122,7 @@ public class QuestNotificatorVM : VMBase, INewServiceWindowUIHandler, ISubscribe
 		if (!silentStart && objective.IsVisible && !objective.Blueprint.IsSilentQuestNotification(state) && objective.Quest != null && objective.Quest.State != 0 && (!objective.Blueprint.IsAddendum || (objective.ParentObjective != null && objective.ParentObjective.State != 0)) && !IsAlreadyQueued(objective, state))
 		{
 			QuestNotificationEntityVM questNotificationEntityVM = new QuestNotificationEntityVM(objective, state);
-			QuestNotificationEntityVM questNotificationEntityVM2 = ObjectiveEntities.FirstOrDefault((QuestNotificationEntityVM o) => !o.IsAddendum && o.Quest == objective.Quest);
+			QuestNotificationEntityVM questNotificationEntityVM2 = ObjectiveEntities.FirstOrDefault((QuestNotificationEntityVM o) => !o.IsAddendum && o.Quest == objective.Quest && o.AdditionalObjective.Value == null);
 			if (questNotificationEntityVM2 != null && !objective.Blueprint.IsAddendum)
 			{
 				questNotificationEntityVM2.AddObjective(questNotificationEntityVM);

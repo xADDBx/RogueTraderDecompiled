@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Core.Cheats;
 using Kingmaker.Blueprints.Root;
+using Kingmaker.GameCommands;
 using Kingmaker.Networking;
+using Kingmaker.Networking.Serialization;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Settings.Difficulty;
@@ -24,7 +26,11 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 	public static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("AchievementsManager");
 
 	[JsonProperty]
+	[GameStateIgnore]
 	private readonly List<AchievementEntity> m_Achievements = new List<AchievementEntity>();
+
+	[GameStateInclude]
+	private readonly UnlockedGameAchievements m_CurrentGameAchievements = new UnlockedGameAchievements();
 
 	private readonly List<AchievementLogic> m_Logics = new List<AchievementLogic>();
 
@@ -32,7 +38,7 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 
 	public int Count => m_Achievements.Count;
 
-	[Cheat(Name = "list_achievements")]
+	[Cheat(Name = "list_achievements", Description = "Logs all achievements and their unlock state.", Category = "Achievements")]
 	public static void ListAchievements(string param = "")
 	{
 		foreach (AchievementEntity achievement in Game.Instance.Player.Achievements.m_Achievements)
@@ -48,7 +54,7 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 		}
 	}
 
-	[Cheat(Name = "add_achievement")]
+	[Cheat(Name = "add_achievement", Description = "Unlocks the achievement whose data name matches the argument.", Category = "Achievements")]
 	public static void AddAchievement(string param = "")
 	{
 		Game.Instance.Player.Achievements.m_Achievements.Where((AchievementEntity ach) => ach.Data.name == param).Single().Unlock();
@@ -56,6 +62,7 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 
 	public void Activate()
 	{
+		m_CurrentGameAchievements.Initialize(m_Achievements);
 		if (NetworkingManager.IsMultiplayer && !NetworkingManager.IsGameOwner)
 		{
 			m_Achievements.Clear();
@@ -161,6 +168,7 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 				Logger.Error(ex);
 			}
 		}
+		RequestGameAchievementUnlock(ach.Data);
 	}
 
 	public void OnAchievementProgressUpdated(AchievementEntity ach)
@@ -185,6 +193,11 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 				Logger.Error(ex);
 			}
 		}
+	}
+
+	public void UnlockGameAchievement(AchievementData achData)
+	{
+		m_CurrentGameAchievements.Add(achData);
 	}
 
 	public void Unlock(AchievementData achData)
@@ -249,25 +262,29 @@ public class AchievementsManager : IReadOnlyCollection<AchievementEntity>, IEnum
 
 	public bool IsAchievementUnlocked(AchievementData achData)
 	{
-		if (achData != null)
+		return m_CurrentGameAchievements.Contains(achData);
+	}
+
+	private void RequestGameAchievementUnlock(AchievementData achData)
+	{
+		if (achData != null && !m_CurrentGameAchievements.Contains(achData))
 		{
-			return m_Achievements.FirstItem((AchievementEntity a) => a.Data == achData)?.IsUnlocked ?? false;
+			if (!NetworkingManager.IsMultiplayer)
+			{
+				UnlockGameAchievement(achData);
+			}
+			else if (NetworkingManager.IsGameOwner)
+			{
+				Game.Instance.GameCommandQueue.AddCommand(new UnlockGameAchievementGameCommand(achData));
+			}
 		}
-		return false;
 	}
 
 	public virtual Hash128 GetHash128()
 	{
 		Hash128 result = default(Hash128);
-		List<AchievementEntity> achievements = m_Achievements;
-		if (achievements != null)
-		{
-			for (int i = 0; i < achievements.Count; i++)
-			{
-				Hash128 val = ClassHasher<AchievementEntity>.GetHash128(achievements[i]);
-				result.Append(ref val);
-			}
-		}
+		Hash128 val = ClassHasher<UnlockedGameAchievements>.GetHash128(m_CurrentGameAchievements);
+		result.Append(ref val);
 		return result;
 	}
 }

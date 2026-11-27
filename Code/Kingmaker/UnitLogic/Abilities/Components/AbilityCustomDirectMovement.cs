@@ -22,6 +22,7 @@ using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
@@ -136,7 +137,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 			yield break;
 		}
 		CustomGridNodeBase nearestNode = clickedTarget.NearestNode;
-		if (!CalculatePathAndTargets(context.Ability, nearestNode, caster.CurrentUnwalkableNode, ignoreInvisibleInCombat: false, out var pathNodes, out var targets))
+		if (!CalculatePathAndTargets(context.Ability, nearestNode, clickedTarget.Entity, caster.CurrentUnwalkableNode, ignoreInvisibleInCombat: false, out var pathNodes, out var targets))
 		{
 			PFLog.Ability.ErrorWithReport($"{context.Ability}: can't find path for custom movement");
 			yield break;
@@ -168,7 +169,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		}
 	}
 
-	private bool CalculatePathAndTargets(AbilityData ability, CustomGridNodeBase targetNode, CustomGridNodeBase casterNode, bool ignoreInvisibleInCombat, out List<CustomGridNodeBase> pathNodes, out MechanicEntity[] targets)
+	private bool CalculatePathAndTargets(AbilityData ability, CustomGridNodeBase targetNode, [CanBeNull] MechanicEntity targetEntity, CustomGridNodeBase casterNode, bool ignoreInvisibleInCombat, out List<CustomGridNodeBase> pathNodes, out MechanicEntity[] targets)
 	{
 		MechanicEntity caster = ability.Caster;
 		(OrientedPatternData Pattern, List<CustomGridNodeBase> Path) orientedPatternAndPath = GetOrientedPatternAndPath(ability, casterNode, targetNode, coveredTargetsOnly: false, ignoreInvisibleInCombat);
@@ -176,7 +177,8 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		List<CustomGridNodeBase> item2 = orientedPatternAndPath.Path;
 		pathNodes = item2;
 		int limit = (DamageAllUnitsInLine ? int.MaxValue : caster.Size.GetLesserSide());
-		targets = GetAllTargetUnits(item, caster, limit, ignoreInvisibleInCombat);
+		MechanicEntity chargedCover = ((IsCharge && targetEntity.IsTargetableCover(ability)) ? targetEntity : null);
+		targets = GetAllTargets(item, caster, limit, ignoreInvisibleInCombat, chargedCover);
 		return pathNodes.HasItem((CustomGridNodeBase i) => i != casterNode);
 	}
 
@@ -221,7 +223,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		while (!failedToStartPath && movementAgent.IsReallyMoving)
 		{
 			yield return null;
-			IEnumerable<MechanicEntity> enumerable = HandleNecessaryTargets(context, targets, handledTargets, distanceToHandle);
+			IEnumerable<MechanicEntity> enumerable = HandleNecessaryTargets(context, targets, handledTargets, distanceToHandle, isMoving: true);
 			foreach (MechanicEntity item in enumerable)
 			{
 				yield return new AbilityDeliveryTarget(item);
@@ -263,7 +265,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 				casterUnit.LookAt(SizePathfindingHelper.FromMechanicsToViewPosition(mechanicEntity, mechanicEntity.Position));
 			}
 		}
-		IEnumerable<MechanicEntity> enumerable2 = HandleNecessaryTargets(context, targets, handledTargets, distanceToHandle);
+		IEnumerable<MechanicEntity> enumerable2 = HandleNecessaryTargets(context, targets, handledTargets, distanceToHandle, isMoving: false);
 		foreach (MechanicEntity item2 in enumerable2)
 		{
 			yield return new AbilityDeliveryTarget(item2);
@@ -274,7 +276,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		}
 	}
 
-	private IEnumerable<MechanicEntity> HandleNecessaryTargets(AbilityExecutionContext context, MechanicEntity[] targets, HashSet<MechanicEntity> handledTargets, float distanceToHandle)
+	private IEnumerable<MechanicEntity> HandleNecessaryTargets(AbilityExecutionContext context, MechanicEntity[] targets, HashSet<MechanicEntity> handledTargets, float distanceToHandle, bool isMoving)
 	{
 		if (targets.Empty())
 		{
@@ -284,7 +286,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		MechanicEntity caster = context.Caster;
 		foreach (MechanicEntity mechanicEntity in targets)
 		{
-			if (handledTargets.Contains(mechanicEntity))
+			if (handledTargets.Contains(mechanicEntity) || (isMoving && mechanicEntity is DestructibleEntity))
 			{
 				continue;
 			}
@@ -317,23 +319,29 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 
 	[NotNull]
 	[ItemNotNull]
-	private MechanicEntity[] GetAllTargetUnits(OrientedPatternData pattern, MechanicEntity caster, int limit, bool ignoreInvisibleInCombat)
+	private MechanicEntity[] GetAllTargets(OrientedPatternData pattern, MechanicEntity caster, int limit, bool ignoreInvisibleInCombat, [CanBeNull] MechanicEntity chargedCover)
 	{
-		List<CustomGridNodeBase> source = pattern.Nodes.ToTempList();
 		List<MechanicEntity> list = TempList.Get<MechanicEntity>();
-		using (HashSet<CustomGridNodeBase>.Enumerator enumerator = source.SelectMany((CustomGridNodeBase @base) => caster.GetOccupiedNodes(@base)).ToTempHashSet().GetEnumerator())
+		foreach (CustomGridNodeBase node in pattern.Nodes)
 		{
-			BaseUnitEntity unit;
-			while (enumerator.MoveNext() && (!enumerator.Current.TryGetUnit(out unit) || unit == caster || !TryAddTarget(unit, caster, list, ignoreInvisibleInCombat) || --limit >= 1))
+			foreach (CustomGridNodeBase occupiedNode in caster.GetOccupiedNodes(node))
 			{
+				if (occupiedNode.TryGetUnit(out var unit) && unit != caster && TryAddTarget(unit, caster, list, ignoreInvisibleInCombat) && --limit < 1)
+				{
+					return list.ToArray();
+				}
 			}
+		}
+		if (chargedCover != null && (!StopOnFirstEncounter || list.Empty()))
+		{
+			list.Add(chargedCover);
 		}
 		return list.ToArray();
 	}
 
 	private bool TryAddTarget(BaseUnitEntity unit, MechanicEntity caster, List<MechanicEntity> targetUnits, bool ignoreInvisibleInCombat)
 	{
-		if (unit == null || unit.IsDeadOrUnconscious || (bool)unit.Features.IsUntargetable || targetUnits.Contains(unit))
+		if (unit == null || unit.IsDeadOrUnconscious || unit.IsUntargetableFor(caster) || targetUnits.Contains(unit))
 		{
 			return false;
 		}
@@ -472,7 +480,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 	{
 		CustomGridNodeBase nearestNode = target.NearestNode;
 		CustomGridNodeBase nearestNodeXZUnwalkable = casterPosition.GetNearestNodeXZUnwalkable();
-		if (!CalculatePathAndTargets(ability, target.NearestNode, nearestNodeXZUnwalkable, ignoreInvisibleInCombat: true, out var pathNodes, out var targets))
+		if (!CalculatePathAndTargets(ability, target.NearestNode, target.Entity, nearestNodeXZUnwalkable, ignoreInvisibleInCombat: true, out var pathNodes, out var targets))
 		{
 			failReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.CanNotReachTarget;
 			return false;
@@ -493,15 +501,15 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 					List<CustomGridNodeBase> list2 = pathNodes;
 					if (caster.CanStandHere(list2[list2.Count - 1]))
 					{
-						goto IL_00e4;
+						goto IL_00ea;
 					}
 				}
 			}
 			failReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetIsInvalid;
 			return false;
 		}
-		goto IL_00e4;
-		IL_00e4:
+		goto IL_00ea;
+		IL_00ea:
 		if (!StepThroughTarget && !IsPathToTargetReachDestination(ability.Caster, nearestNode, pathNodes))
 		{
 			failReason = BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetIsTooFar;
@@ -538,7 +546,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 		{
 			baseUnitEntity = null;
 		}
-		return PathfindingService.Instance.FindPathChargeTB_Blocking(abilityData.Caster.MaybeMovementAgent, casterNode.Vector3Position, targetNode.Vector3Position, !StopOnFirstEncounter || IgnoreEnemies || IgnoreAllies, baseUnitEntity).path.Cast<CustomGridNodeBase>().ToTempList();
+		return TurnBasedPathfindingService.Instance.FindPathChargeTB_Blocking(abilityData.Caster.MaybeMovementAgent, casterNode.Vector3Position, targetNode.Vector3Position, !StopOnFirstEncounter || IgnoreEnemies || IgnoreAllies, baseUnitEntity).path.Cast<CustomGridNodeBase>().ToTempList();
 	}
 
 	private bool IsPathToTargetReachDestination(MechanicEntity caster, CustomGridNodeBase targetNode, List<CustomGridNodeBase> path)
@@ -574,7 +582,7 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 			if (result.Any())
 			{
 				List<CustomGridNodeBase> list = result;
-				if (!CustomGraphHelper.HasConnectionBetweenNodes(list[list.Count - 1], item))
+				if (!CustomGraphHelper.HasConnectionBetweenNodes(list[list.Count - 1], item) && !TryAddCornerBridge(caster, result, item))
 				{
 					ComeBack(2, out var comeBackNode2);
 					if (comeBackNode2 != casterNode)
@@ -623,5 +631,28 @@ public class AbilityCustomDirectMovement : AbilityCustomLogic, IAbilityAoEPatter
 			comeBackNode = customGridNodeBase;
 			result.Add(comeBackNode);
 		}
+	}
+
+	private static bool TryAddCornerBridge(MechanicEntity caster, List<CustomGridNodeBase> path, CustomGridNodeBase next)
+	{
+		if (path.Count != 1)
+		{
+			return false;
+		}
+		CustomGridNodeBase customGridNodeBase = LineAreaHelper.FindBridge(path[0], next);
+		if (customGridNodeBase == null)
+		{
+			return false;
+		}
+		foreach (CustomGridNodeBase occupiedNode in caster.GetOccupiedNodes(customGridNodeBase.Vector3Position))
+		{
+			BaseUnitEntity unit = occupiedNode.GetUnit();
+			if (unit != null && unit != caster)
+			{
+				return false;
+			}
+		}
+		path.Add(customGridNodeBase);
+		return true;
 	}
 }

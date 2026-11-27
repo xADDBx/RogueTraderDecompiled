@@ -414,8 +414,18 @@ public class DollState : ICanConvertPropertiesToReactive
 		}
 		foreach (EquipmentEntityLink clothe in Clothes)
 		{
-			character.SetPrimaryRampIndex(clothe.Load(), EquipmentRampIndex);
-			character.SetSecondaryRampIndex(clothe.Load(), EquipmentRampIndexSecondary);
+			EquipmentEntity equipmentEntity = clothe.Load();
+			if (!(equipmentEntity == null))
+			{
+				if (EquipmentRampIndex >= 0)
+				{
+					character.SetPrimaryRampIndex(equipmentEntity, EquipmentRampIndex);
+				}
+				if (EquipmentRampIndexSecondary >= 0)
+				{
+					character.SetSecondaryRampIndex(equipmentEntity, EquipmentRampIndexSecondary);
+				}
+			}
 		}
 	}
 

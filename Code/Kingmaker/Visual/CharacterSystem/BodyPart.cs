@@ -57,7 +57,7 @@ public class BodyPart
 
 	public static string GetPrefix(BodyPartType Type)
 	{
-		if (Type <= BodyPartType.UpperLegs)
+		if (Type <= BodyPartType.MaskTop)
 		{
 			if (Type <= BodyPartType.LowerLegs)
 			{
@@ -77,7 +77,7 @@ public class BodyPart
 							case BodyPartType.Belt | BodyPartType.Brows:
 								return "CF";
 							case BodyPartType.Brows:
-								goto IL_03a3;
+								goto IL_03d0;
 							}
 						}
 						if (Type == BodyPartType.Eyes)
@@ -135,6 +135,8 @@ public class BodyPart
 					return "UA";
 				case BodyPartType.UpperLegs:
 					return "UL";
+				case BodyPartType.MaskTop:
+					return "MA";
 				}
 			}
 		}
@@ -142,8 +144,6 @@ public class BodyPart
 		{
 			switch (Type)
 			{
-			case BodyPartType.MaskTop:
-				return "MA";
 			case BodyPartType.LowerLegsExtra:
 				return "LE";
 			case BodyPartType.TorsoExtra:
@@ -180,10 +180,14 @@ public class BodyPart
 				return "HNR";
 			case BodyPartType.UpperArmsAugRight:
 				return "UAR";
+			case BodyPartType.ShimmerShield:
+				return "SHS";
+			case BodyPartType.ShimmerHands:
+				return "SHH";
 			}
 		}
-		goto IL_03a3;
-		IL_03a3:
+		goto IL_03d0;
+		IL_03d0:
 		return "BT";
 	}
 }

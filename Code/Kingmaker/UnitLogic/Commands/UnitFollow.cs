@@ -91,6 +91,10 @@ public sealed class UnitFollow : UnitCommand<UnitFollowParams>
 			return;
 		}
 		base.Params.MovementType = ((!((base.Executor.Position - Destination).sqrMagnitude > 20f)) ? WalkSpeedType.Run : WalkSpeedType.Sprint);
+		if (base.Executor.Commands.IsTraversingLink)
+		{
+			return;
+		}
 		if (ShouldMatchTargetMovement(targetData))
 		{
 			if (targetData.IsPositionChanged)
@@ -158,20 +162,23 @@ public sealed class UnitFollow : UnitCommand<UnitFollowParams>
 			base.Executor.View.StopMoving();
 		}
 		BaseUnitEntity executor = base.Executor;
-		PathfindingService.Instance.FindPathRT_Delayed(base.Executor.MovementAgent, Destination, 0f, 1, delegate(ForcedPath path)
+		RealTimePathfindingService.Instance.FindPathRT_Delayed(base.Executor.MovementAgent, Destination, 0f, 1, delegate(ForcedPath path)
 		{
-			if (path.error)
+			if (!base.IsFinished)
 			{
-				PFLog.Pathfinding.Error("An error path was returned. Ignoring");
-			}
-			else if (path.path == null || path.path.Count == 0)
-			{
-				PFLog.Pathfinding.Error(((path.path == null) ? "Path is null" : "Path is empty") + ". Ignoring");
-			}
-			else
-			{
-				Vector3 destination = ((ObstacleAnalyzer.GetArea(Destination) == path.path[0].Area) ? Destination : TrimPathToCurrentArea(path));
-				executor.View.MoveTo(path, destination, 0.2f);
+				if (path.error)
+				{
+					PFLog.Pathfinding.Error("An error path was returned. Ignoring");
+				}
+				else if (path.path == null || path.path.Count == 0)
+				{
+					PFLog.Pathfinding.Error(((path.path == null) ? "Path is null" : "Path is empty") + ". Ignoring");
+				}
+				else
+				{
+					Vector3 destination = ((ObstacleAnalyzer.GetArea(Destination) == path.path[0].Area) ? Destination : TrimPathToCurrentArea(path));
+					executor.View.MoveTo(path, destination, 0.2f);
+				}
 			}
 		});
 		m_RepathedOnce = true;

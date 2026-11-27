@@ -15,6 +15,7 @@ using Kingmaker.UI.InputSystems;
 using Kingmaker.UI.Sound;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.Patterns;
 using Kingmaker.UnitLogic.Abilities.Components.TargetCheckers;
@@ -68,6 +69,11 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 
 	public bool IsSelected => Ability != null;
 
+	public bool IsAutoSelected { get; private set; }
+
+	[CanBeNull]
+	public GameObject AutoSelectedOn { get; private set; }
+
 	public PointerMode GetMode()
 	{
 		return PointerMode.Ability;
@@ -110,48 +116,57 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 		if (targetForDesiredPosition?.Entity != null && Ability.CanTargetFromDesiredPosition(targetForDesiredPosition))
 		{
 			float result = (Ability.CanTargetPoint ? 1f : 0f);
-			bool isDeadOrUnconscious = targetForDesiredPosition.Entity.IsDeadOrUnconscious;
-			if (isDeadOrUnconscious && Ability.Blueprint.CanCastToAliveTarget())
+			if (!IsAcceptedTargetEntity(Ability, targetForDesiredPosition.Entity))
 			{
 				return result;
-			}
-			if (!isDeadOrUnconscious && Ability.Blueprint.CanCastToDeadTarget)
-			{
-				return result;
-			}
-			if (targetForDesiredPosition.Entity.IsEnemy(Ability.Caster) && !Ability.CanTargetEnemies)
-			{
-				return result;
-			}
-			if (!targetForDesiredPosition.Entity.IsEnemy(Ability.Caster) && !Ability.CanTargetFriends && !Ability.CanRedirectFromTarget(targetForDesiredPosition.Entity))
-			{
-				return result;
-			}
-			AbilityCanTargetOnlyPetUnits canTargetOnlyPetUnitsComponent = Ability.Blueprint.CanTargetOnlyPetUnitsComponent;
-			if (canTargetOnlyPetUnitsComponent != null)
-			{
-				if (canTargetOnlyPetUnitsComponent.Inverted)
-				{
-					if (targetForDesiredPosition.Entity is BaseUnitEntity { IsPet: not false })
-					{
-						return result;
-					}
-				}
-				else
-				{
-					if (!(targetForDesiredPosition.Entity is BaseUnitEntity { IsPet: not false } baseUnitEntity2))
-					{
-						return result;
-					}
-					if (canTargetOnlyPetUnitsComponent.CanTargetOnlyOwnersPet && baseUnitEntity2.Master != Ability.Caster)
-					{
-						return result;
-					}
-				}
 			}
 			return 2f;
 		}
 		return 1f;
+	}
+
+	public static bool IsAcceptedTargetEntity([NotNull] AbilityData ability, [NotNull] MechanicEntity entity)
+	{
+		bool isDeadOrUnconscious = entity.IsDeadOrUnconscious;
+		if (isDeadOrUnconscious && ability.Blueprint.CanCastToAliveTarget())
+		{
+			return false;
+		}
+		if (!isDeadOrUnconscious && ability.Blueprint.CanCastToDeadTarget)
+		{
+			return false;
+		}
+		if (entity.IsEnemy(ability.Caster) && !ability.CanTargetEnemies)
+		{
+			return false;
+		}
+		if (!entity.IsEnemy(ability.Caster) && !ability.CanTargetFriends && !ability.CanRedirectFromTarget(entity) && !entity.IsTargetableCover(ability))
+		{
+			return false;
+		}
+		AbilityCanTargetOnlyPetUnits canTargetOnlyPetUnitsComponent = ability.Blueprint.CanTargetOnlyPetUnitsComponent;
+		if (canTargetOnlyPetUnitsComponent != null)
+		{
+			if (canTargetOnlyPetUnitsComponent.Inverted)
+			{
+				if (entity is BaseUnitEntity { IsPet: not false })
+				{
+					return false;
+				}
+			}
+			else
+			{
+				if (!(entity is BaseUnitEntity { IsPet: not false } baseUnitEntity2))
+				{
+					return false;
+				}
+				if (canTargetOnlyPetUnitsComponent.CanTargetOnlyOwnersPet && baseUnitEntity2.Master != ability.Caster)
+				{
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	public TargetWrapper GetTargetForDesiredPosition(GameObject gameObject, Vector3 worldPosition)
@@ -176,16 +191,25 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 				mechanicEntity = baseUnitEntity;
 			}
 		}
+		CustomGridNodeBase nearestNodeXZUnwalkable = worldPosition.GetNearestNodeXZUnwalkable();
 		if (mechanicEntity == null)
 		{
-			mechanicEntity = worldPosition.GetNearestNodeXZUnwalkable()?.GetUnit();
+			mechanicEntity = nearestNodeXZUnwalkable?.GetUnit();
+		}
+		if (mechanicEntity == null)
+		{
+			AbilityTargetAnchor targetAnchor = ability.TargetAnchor;
+			if (targetAnchor == AbilityTargetAnchor.Unit || targetAnchor == AbilityTargetAnchor.Point)
+			{
+				mechanicEntity = ResolveCoverTarget(nearestNodeXZUnwalkable, ability);
+			}
 		}
 		switch (ability.TargetAnchor)
 		{
 		case AbilityTargetAnchor.Owner:
 			return ability.Caster;
 		case AbilityTargetAnchor.Unit:
-			if (mechanicEntity == null || !mechanicEntity.CanBeAttackedDirectly)
+			if ((mechanicEntity == null || !mechanicEntity.CanBeAttackedDirectly) && !mechanicEntity.IsTargetableCover(ability))
 			{
 				return null;
 			}
@@ -198,15 +222,44 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 				customGridNodeBase = node;
 			}
 			Vector3 vector = worldPosition;
-			vector = ((ability.GetPatternSettings() == null) ? AoEPatternHelper.GetGridAdjustedPosition(vector) : AoEPatternHelper.GetActualCastPosition(ability.Caster, customGridNodeBase, vector, ability.MinRangeCells, ability.RangeCells));
+			IAbilityAoEPatternProvider patternSettings = ability.GetPatternSettings();
+			bool flag = patternSettings == null && ability.SnapTargetPointToRange;
+			if (patternSettings != null || flag)
+			{
+				CustomGridNodeBase actualCastNode = AoEPatternHelper.GetActualCastNode(ability.Caster, customGridNodeBase, vector, ability.MinRangeCells, ability.RangeCells);
+				vector = actualCastNode.Vector3Position;
+				if (actualCastNode != nearestNodeXZUnwalkable && (flag || mechanicEntity.IsTargetableCover(ability)))
+				{
+					mechanicEntity = actualCastNode.GetUnit() ?? ResolveCoverTarget(actualCastNode, ability);
+				}
+			}
+			else
+			{
+				vector = AoEPatternHelper.GetGridAdjustedPosition(vector, (ability.Caster.CanPassCovers() && ability.CanTargetPointWithDestructibleCovers()) ? ability.Caster : null);
+				if (mechanicEntity.IsTargetableCover(ability) && nearestNodeXZUnwalkable != null)
+				{
+					vector = nearestNodeXZUnwalkable.Vector3Position;
+				}
+			}
 			Vector3 vector2 = vector - customGridNodeBase.Vector3Position;
 			Quaternion quaternion = ((vector2 != Vector3.zero) ? Quaternion.LookRotation(vector2) : Quaternion.identity);
-			MechanicEntity entity = ((mechanicEntity != null && mechanicEntity.CanBeAttackedDirectly && (ability.IsCharge || !ability.CanTargetPoint)) ? mechanicEntity : null);
+			MechanicEntity entity = ((mechanicEntity.IsTargetableCover(ability) || (mechanicEntity != null && mechanicEntity.CanBeAttackedDirectly && (ability.IsCharge || !ability.CanTargetPoint || ability.KeepTargetEntityOnPointCast))) ? mechanicEntity : null);
 			return new TargetWrapper(vector, quaternion.eulerAngles.y, entity);
 		}
 		default:
 			throw new ArgumentOutOfRangeException();
 		}
+	}
+
+	[CanBeNull]
+	private static MechanicEntity ResolveCoverTarget([CanBeNull] CustomGridNodeBase node, [CanBeNull] AbilityData ability)
+	{
+		DestructibleEntity destructibleCover = node.GetDestructibleCover();
+		if (!destructibleCover.IsTargetableCover(ability))
+		{
+			return null;
+		}
+		return destructibleCover;
 	}
 
 	public bool OnClick(GameObject gameObject, Vector3 worldPosition, int button, bool simulate = false, bool muteEvents = false)
@@ -295,6 +348,21 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 
 	public void SetAbility([NotNull] AbilityData ability)
 	{
+		if (IsAutoSelected)
+		{
+			bool num = ability == RootAbility;
+			ResetAutoSelection();
+			if (num)
+			{
+				SetCurrentTargetAbility(Ability);
+				return;
+			}
+		}
+		SelectAbility(ability);
+	}
+
+	private void SelectAbility([NotNull] AbilityData ability)
+	{
 		if (RootAbility != null)
 		{
 			if (ability == RootAbility)
@@ -319,8 +387,26 @@ public class ClickWithSelectedAbilityHandler : IClickEventHandler
 		});
 	}
 
+	public void SetAutoAbility([NotNull] AbilityData ability, [NotNull] GameObject hoveredObject)
+	{
+		if (RootAbility != null)
+		{
+			DropAbility();
+		}
+		IsAutoSelected = true;
+		AutoSelectedOn = hoveredObject;
+		SelectAbility(ability);
+	}
+
+	private void ResetAutoSelection()
+	{
+		IsAutoSelected = false;
+		AutoSelectedOn = null;
+	}
+
 	public void DropAbility()
 	{
+		ResetAutoSelection();
 		if (!(RootAbility == null))
 		{
 			AbilityData rootAbility = (Ability = null);

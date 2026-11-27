@@ -66,12 +66,13 @@ public class AbilityCriticalHit : UnitFactComponentDelegate, IInitiatorRulebookH
 		{
 			return;
 		}
-		int bonusCriticalChance = Rulebook.Trigger(new RuleCalculateRighteousFuryChance(base.Owner, evt.TargetUnit, abilityData)).BonusCriticalChance;
+		int bonusCriticalChance = Rulebook.Trigger(new RuleCalculateRighteousFuryChance(base.Owner, evt.ConcreteTarget, abilityData)).BonusCriticalChance;
 		if (Rulebook.Trigger(new RuleRollD100(base.Owner)).Result <= bonusCriticalChance)
 		{
-			CalculateDamageParams calculateDamageParams = new CalculateDamageParams(base.Owner, evt.TargetUnit, abilityData);
+			CalculateDamageParams calculateDamageParams = new CalculateDamageParams(base.Owner, evt.ConcreteTarget, abilityData);
 			calculateDamageParams.FakeRule = true;
-			int value = calculateDamageParams.Trigger().CriticalDamageModifiers.AllModifiersList.Sum((Modifier p) => p.Value) + 50;
+			CalculateDamageParams calculateDamageParams2 = calculateDamageParams;
+			int value = calculateDamageParams2.Trigger().CriticalDamageModifiers.AllModifiersList.Sum((Modifier p) => p.Value) + 50;
 			evt.Damage.Modifiers.Add(ModifierType.PctAdd, value, base.Fact, ModifierDescriptor);
 			EventBus.RaiseEvent((IBaseUnitEntity)base.Owner, (Action<IFakeCriticalHandler>)delegate(IFakeCriticalHandler h)
 			{

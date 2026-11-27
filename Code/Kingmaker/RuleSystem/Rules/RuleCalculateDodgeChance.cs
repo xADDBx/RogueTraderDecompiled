@@ -126,19 +126,21 @@ public class RuleCalculateDodgeChance : RulebookOptionalTargetEvent<UnitEntity, 
 	public override void OnTrigger(RulebookEventContext context)
 	{
 		int num = CalculateDodgeArmorPercentPenalty(Defender, m_OverrideDodgeArmorPercentPenalty);
-		StatType statType = StatType.WarhammerAgility;
-		int modifiedValue = Defender.Stats.GetStat(statType).ModifiedValue;
+		ModifiableValue statOptional = Defender.Stats.GetStatOptional(StatType.WarhammerAgility);
+		StatType stat = statOptional?.Type ?? StatType.WarhammerAgility;
+		int num2 = statOptional?.ModifiedValue ?? 0;
 		foreach (StatType agilityReplacementStat in AgilityReplacementStats)
 		{
-			if (Defender.Stats.GetStat(agilityReplacementStat).ModifiedValue > modifiedValue)
+			int num3 = Defender.Stats.GetStatRaw(agilityReplacementStat)?.ModifiedValue ?? 0;
+			if (num3 > num2)
 			{
-				statType = agilityReplacementStat;
-				modifiedValue = Defender.Stats.GetStat(agilityReplacementStat).ModifiedValue;
+				stat = agilityReplacementStat;
+				num2 = num3;
 			}
 		}
-		if (modifiedValue > 0)
+		if (num2 > 0)
 		{
-			DodgeValueModifiers.Add(modifiedValue, this, statType);
+			DodgeValueModifiers.Add(num2, this, stat);
 		}
 		int valueOrDefault = (MaybeAttacker?.GetAttributeOptional(StatType.WarhammerPerception)?.ModifiedValue).GetValueOrDefault();
 		if (valueOrDefault > 0)
@@ -150,44 +152,44 @@ public class RuleCalculateDodgeChance : RulebookOptionalTargetEvent<UnitEntity, 
 			DodgePercentModifiers.Add(-num, Defender.Body.Armor.MaybeArmor, ModifierDescriptor.ArmorPenalty);
 		}
 		BlueprintWarhammerRoot warhammerRoot = Game.Instance.BlueprintRoot.WarhammerRoot;
-		int num2 = BurstIndex * warhammerRoot.CombatRoot.BurstNextBulletDodgePenalty;
-		if (num2 > 0)
+		int num4 = BurstIndex * warhammerRoot.CombatRoot.BurstNextBulletDodgePenalty;
+		if (num4 > 0)
 		{
-			DodgeValueModifiers.Add(-num2, this, ModifierDescriptor.BurstFirePenalty);
+			DodgeValueModifiers.Add(-num4, this, ModifierDescriptor.BurstFirePenalty);
 		}
 		CompositeModifiersManager compositeModifiersManager = Ability?.GetWeaponStats().DodgePenetrationModifiers;
-		int num3 = compositeModifiersManager?.Value ?? 0;
-		if (num3 != 0)
+		int num5 = compositeModifiersManager?.Value ?? 0;
+		if (num5 != 0)
 		{
 			WeaponDodgePenetrationModifiers = new CompositeModifiersManager();
 			WeaponDodgePenetrationModifiers.CopyFrom(compositeModifiersManager);
-			DodgeValueModifiers.Add(-num3, this, ModifierDescriptor.Weapon);
+			DodgeValueModifiers.Add(-num5, this, ModifierDescriptor.Weapon);
 		}
-		int num4 = TryAddAgilityBasedDodgePenetration();
-		if (num4 != 0)
+		int num6 = TryAddAgilityBasedDodgePenetration();
+		if (num6 != 0)
 		{
-			DodgeValueModifiers.Add(-num4, this, ModifierDescriptor.AttackerAgility);
+			DodgeValueModifiers.Add(-num6, this, ModifierDescriptor.AttackerAgility);
 		}
 		if (Defender.IsPlayerEnemy)
 		{
-			float num5 = SettingsHelper.CalculateCRModifier(SettingsRoot.Difficulty.EnemyDodgePercentModifier);
-			DodgeValueModifiers.Add((int)((float)(int)SettingsRoot.Difficulty.EnemyDodgePercentModifier * num5), this, ModifierDescriptor.Difficulty);
+			float num7 = SettingsHelper.CalculateCRModifier(SettingsRoot.Difficulty.EnemyDodgePercentModifier);
+			DodgeValueModifiers.Add((int)((float)(int)SettingsRoot.Difficulty.EnemyDodgePercentModifier * num7), this, ModifierDescriptor.Difficulty);
 		}
-		int num6 = BaseValue + DodgeValueModifiers.Value;
+		int num8 = BaseValue + DodgeValueModifiers.Value;
 		float value = DodgePercentModifiers.Value;
-		int num7 = (int)((float)num6 * value);
+		int num9 = (int)((float)num8 * value);
 		if (!DodgePercentMultiplierModifier.Empty)
 		{
-			num7 = (int)((float)num7 * DodgePercentMultiplierModifier.Value);
+			num9 = (int)((float)num9 * DodgePercentMultiplierModifier.Value);
 		}
-		UncappedResult = num7;
-		UncappedNegativesCount = ((num6 > 0) ? num7 : num6);
-		RawResult = num7;
-		if (num7 < MinimumDodgeValueModifier.Value)
+		UncappedResult = num9;
+		UncappedNegativesCount = ((num8 > 0) ? num9 : num8);
+		RawResult = num9;
+		if (num9 < MinimumDodgeValueModifier.Value)
 		{
-			num7 = MinimumDodgeValueModifier.Value;
+			num9 = MinimumDodgeValueModifier.Value;
 		}
-		Result = Math.Clamp(num7, 0, 95);
+		Result = Math.Clamp(num9, 0, 95);
 		SpecialOverrideWithFeatures();
 	}
 

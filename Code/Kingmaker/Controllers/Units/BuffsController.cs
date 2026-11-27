@@ -39,9 +39,15 @@ public class BuffsController : IControllerTick, IController, IControllerEnable, 
 		List<Buff> list = TempList.Get<Buff>();
 		foreach (Buff item in EntityFactService.Instance.Get<Buff>())
 		{
-			PartLifeState lifeStateOptional = item.Owner.GetLifeStateOptional();
+			BaseUnitEntity owner = item.Owner;
+			if (owner == null || owner.IsDisposed)
+			{
+				list.Add(item);
+				continue;
+			}
+			PartLifeState lifeStateOptional = owner.GetLifeStateOptional();
 			bool flag = lifeStateOptional != null && !lifeStateOptional.IsConscious;
-			if (item.IsExpired || (flag && !item.Blueprint.StayOnDeath))
+			if (item.IsExpired || (flag && !item.StayOnDeath))
 			{
 				list.Add(item);
 			}
@@ -91,7 +97,6 @@ public class BuffsController : IControllerTick, IController, IControllerEnable, 
 				}
 				if (buff.Active && buff.Initiative.ShouldActNow(isTurnBased, @event, out var actRound))
 				{
-					buff.Initiative.ShouldActNow(isTurnBased, @event, out var _);
 					buff.Initiative.LastTurn = actRound;
 					buff.NextRound();
 				}

@@ -66,7 +66,7 @@ public class TutorialVM : VMBase, IGameModeHandler, ISubscriber, INewTutorialUIH
 
 	private static bool CanShowBigWindow(GameModeType gameMode)
 	{
-		if (!Game.Instance.IsModeActive(GameModeType.Cutscene) && !Game.Instance.IsModeActive(GameModeType.CutsceneGlobalMap) && !Game.Instance.IsModeActive(GameModeType.Dialog))
+		if (!Game.Instance.IsModeActive(GameModeType.Cutscene) && !Game.Instance.IsModeActive(GameModeType.CutsceneGlobalMap) && !Game.Instance.IsModeActive(GameModeType.CutsceneProcessionalMap) && !Game.Instance.IsModeActive(GameModeType.Dialog))
 		{
 			if (!Game.IsInMainMenu)
 			{
@@ -79,9 +79,9 @@ public class TutorialVM : VMBase, IGameModeHandler, ISubscriber, INewTutorialUIH
 
 	private static bool CanShowSmallWindow(GameModeType gameMode)
 	{
-		if (!Game.Instance.IsModeActive(GameModeType.Cutscene))
+		if (!Game.Instance.IsModeActive(GameModeType.Cutscene) && !Game.Instance.IsModeActive(GameModeType.CutsceneGlobalMap))
 		{
-			return !Game.Instance.IsModeActive(GameModeType.CutsceneGlobalMap);
+			return !Game.Instance.IsModeActive(GameModeType.CutsceneProcessionalMap);
 		}
 		return false;
 	}

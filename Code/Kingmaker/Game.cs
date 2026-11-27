@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,6 +40,7 @@ using Kingmaker.Controllers.MapObjects;
 using Kingmaker.Controllers.MovePrediction;
 using Kingmaker.Controllers.Net;
 using Kingmaker.Controllers.Optimization;
+using Kingmaker.Controllers.ProcessionalMap;
 using Kingmaker.Controllers.Projectiles;
 using Kingmaker.Controllers.Rest;
 using Kingmaker.Controllers.SpaceCombat;
@@ -69,6 +71,7 @@ using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.ResourceLinks;
 using Kingmaker.RuleSystem;
 using Kingmaker.Settings;
+using Kingmaker.Settings.Graphics;
 using Kingmaker.Stores.DlcInterfaces;
 using Kingmaker.TextTools;
 using Kingmaker.TextTools.Core;
@@ -274,6 +277,10 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 
 	public readonly StarSystemMapController StarSystemMapController = new StarSystemMapController();
 
+	public readonly ProcessionalMapController ProcessionalMapController = new ProcessionalMapController();
+
+	public readonly ProcessionalMapTravelController ProcessionalMapTravelController = new ProcessionalMapTravelController();
+
 	public readonly UnitCommandBuffer UnitCommandBuffer = new UnitCommandBuffer();
 
 	public readonly GroupCommandsController GroupCommands = new GroupCommandsController();
@@ -354,7 +361,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 
 	public readonly PlayerInputInCombatController PlayerInputInCombatController = new PlayerInputInCombatController();
 
-	public readonly PointerController DefaultPointerController = new PointerController(new ClickWithSelectedAbilityHandler(), new ClickUnitHandler(), new ClickMapObjectHandler(), new SectorMapClickObjectHandler(), new ClickGroundHandler(), new ClickOnDetectClicksObjectHandler(), new ClickSurfaceDeploymentHandler());
+	public readonly PointerController DefaultPointerController = new PointerController(new ClickWithSelectedAbilityHandler(), new ClickUnitHandler(), new ClickDestructibleAutoAttackHandler(), new ClickMapObjectHandler(), new SectorMapClickObjectHandler(), new ClickGroundHandler(), new ClickOnDetectClicksObjectHandler(), new ClickSurfaceDeploymentHandler());
 
 	public readonly GpuCrowdController GpuCrowdController = new GpuCrowdController();
 
@@ -563,7 +570,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		}
 		set
 		{
-			if (value != IsPaused)
+			if (value != IsPaused && !LoadingProcess.Instance.IsAnyLoadingScreenActive)
 			{
 				GameCommandQueue.SetPauseManualState(value);
 			}
@@ -692,7 +699,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 
 	public void SetIsPauseForce(bool value)
 	{
-		if (value != IsPaused && !m_WillBePaused && !((LoadingProcess.Instance.IsManualLoadingScreenActive || LoadingProcess.Instance.IsLoadingScreenActive) && value))
+		if (value != IsPaused && !m_WillBePaused && !(LoadingProcess.Instance.IsAnyLoadingScreenActive && value))
 		{
 			if (value)
 			{
@@ -797,6 +804,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 				{
 					CheatsCommon.RegisterCheats(Keyboard);
 					CheatsRelease.RegisterCheats(Keyboard);
+					Type.GetType("Owlcat.Cheats.AutoForm.WH.CheatsFormBootstrap, WH.CheatsAutoForm")?.GetMethod("Init", BindingFlags.Static | BindingFlags.Public)?.Invoke(null, null);
 				}
 				CheatsManagerHolder.System.Database.SetExternals(SmartConsole.CommandNames);
 			}
@@ -894,6 +902,10 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		if (Services.GetInstance<DxtCompressorServiceNew>() == null)
 		{
 			Services.RegisterServiceInstance(new DxtCompressorServiceNew());
+		}
+		if (Services.GetInstance<LowMemoryModeService>() == null)
+		{
+			Services.RegisterServiceInstance(new LowMemoryModeService());
 		}
 		if (Services.GetInstance<CharacterAtlasService>() == null)
 		{
@@ -1096,7 +1108,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 			if (type == GameModeType.Pause)
 			{
 				GameModeType currentMode = CurrentMode;
-				if (currentMode != GameModeType.Default && currentMode != GameModeType.Cutscene && currentMode != GameModeType.GlobalMap)
+				if (currentMode != GameModeType.Default && currentMode != GameModeType.Cutscene && currentMode != GameModeType.GlobalMap && currentMode != GameModeType.ProcessionalMap)
 				{
 					PFLog.System.Log("Preventing starting {0} over {1}", type, currentMode);
 					return;
@@ -1154,11 +1166,11 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 
 	private void DoSwitchCutsceneLock(bool @lock)
 	{
-		if (CurrentMode == GameModeType.None || (IsModeActive(GameModeType.CutsceneGlobalMap) || IsModeActive(GameModeType.Cutscene)) == @lock)
+		if (CurrentMode == GameModeType.None || (IsModeActive(GameModeType.CutsceneGlobalMap) || IsModeActive(GameModeType.CutsceneProcessionalMap) || IsModeActive(GameModeType.Cutscene)) == @lock)
 		{
 			return;
 		}
-		GameModeType type = (IsModeActive(GameModeType.GlobalMap) ? GameModeType.CutsceneGlobalMap : GameModeType.Cutscene);
+		GameModeType type = (IsModeActive(GameModeType.GlobalMap) ? GameModeType.CutsceneGlobalMap : (IsModeActive(GameModeType.ProcessionalMap) ? GameModeType.CutsceneProcessionalMap : GameModeType.Cutscene));
 		if (@lock)
 		{
 			DoStartMode(type);
@@ -1263,7 +1275,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 			ClickEventsController = m_GameModes.Peek().GetController<PointerController>();
 			SelectedAbilityHandler = ClickEventsController.GetHandler<ClickWithSelectedAbilityHandler>();
 		}
-		else if (currentMode == GameModeType.GlobalMap || currentMode == GameModeType.StarSystem)
+		else if (currentMode == GameModeType.GlobalMap || currentMode == GameModeType.StarSystem || currentMode == GameModeType.ProcessionalMap)
 		{
 			ClickEventsController = m_GameModes.Peek().GetController<PointerController>();
 		}
@@ -1710,6 +1722,14 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		LoadingProcess.Instance.StartLoadingProcess(UnloadUnusedAssetsCoroutine(), delegate
 		{
 			Instance.m_LoadingProgress = 0.6f;
+			LowMemoryModeService instance = Services.GetInstance<LowMemoryModeService>();
+			instance.UpdateBeforeAreaLoad();
+			if (instance.IsActive)
+			{
+				PFLog.System.Log("Memory after previous area unload:");
+				MemoryUsageHelper.DumpMemoryStats();
+			}
+			TexturesQualityController.ApplyMipLimitBeforeAreaLoad();
 		});
 		LoadingProcess.Instance.StartLoadingProcess(SceneLoader.Instance.LoadAreaCoroutine(area, areaPart, enterPoint, isSmokeTest: false, new Progress<float>(Instance.OnLoadingScenesProgress)), delegate
 		{
@@ -1732,6 +1752,10 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		LoadingProcess.Instance.StartLoadingProcess(AwaitTextureCompression(), delegate
 		{
 			Instance.m_LoadingProgress = 0.95f;
+		});
+		LoadingProcess.Instance.StartLoadingProcess(RestoreMipLimitAfterAreaLoad(), delegate
+		{
+			Instance.m_LoadingProgress = 0.97f;
 		});
 		StartLoadingProcessDetached(() => Instance.AreaLoadingComplete(), delegate
 		{
@@ -1955,6 +1979,24 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 				{
 					PFLog.Default.Error($"Timeout while waiting for texture to be compressed ({item2})");
 				}
+			}
+		}
+	}
+
+	private static IEnumerator RestoreMipLimitAfterAreaLoad()
+	{
+		using (CodeTimerTraceScope.New("Restore mip limit"))
+		{
+			bool restored = false;
+			while (TexturesQualityController.CanRestoreMipLimitAfterAreaLoad)
+			{
+				TexturesQualityController.RestoreMipLimitStepAfterAreaLoad();
+				restored = true;
+				yield return null;
+			}
+			if (restored)
+			{
+				Services.GetInstance<LowMemoryModeService>().Reset();
 			}
 		}
 	}
@@ -2204,6 +2246,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 
 	public void ResetToMainMenu(Exception exception = null)
 	{
+		Services.GetInstance<LowMemoryModeService>()?.Reset();
 		LoadingProcess.Instance.StopAll();
 		LoadingProcess.Instance.StartLoadingProcess(m_SceneLoader.LoadMainMenuCoroutine(exception), delegate
 		{
@@ -2303,14 +2346,16 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 			State.PlayerState = Entity.Initialize(new Player());
 			State.SavedAreaStates.Clear();
 		}
+		RootUiContext.LoadingScreenRootVM.TurnOnUiOnlyRendering();
 		LoadGameForce(saveInfo, callback);
 	}
 
 	public void DisposeState()
 	{
-		foreach (AreaPersistentState savedAreaState in State.SavedAreaStates)
+		List<AreaPersistentState> savedAreaStates = State.SavedAreaStates;
+		for (int i = 0; i < savedAreaStates.Count; i++)
 		{
-			savedAreaState.Dispose();
+			savedAreaStates[i]?.Dispose();
 		}
 		m_SceneLoader.ClearLoadedArea();
 		State.PlayerState?.Dispose();

@@ -11,6 +11,7 @@ using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Items;
 using Kingmaker.Networking;
 using Kingmaker.Networking.NetGameFsm;
+using Kingmaker.Networking.Settings;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -140,6 +141,20 @@ public class ActionBarSlotVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 			if ((AbilityData?.Blueprint?.IsMomentum).GetValueOrDefault())
 			{
 				return !IsHeroicAct;
+			}
+			return false;
+		}
+	}
+
+	public bool IsInsanity => (AbilityData?.Blueprint?.IsInsanity).GetValueOrDefault();
+
+	public bool IsGrenadeLauncherReload
+	{
+		get
+		{
+			if (!IsInCharScreen && AbilityData?.Blueprint != null)
+			{
+				return AbilityData.Blueprint == UIConfig.Instance.GrenadeLauncherReloadAbility;
 			}
 			return false;
 		}
@@ -275,9 +290,17 @@ public class ActionBarSlotVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 			OnShowConvertRequest();
 			return;
 		}
-		if (MechanicActionBarSlot.IsPossibleActive)
+		bool isPossibleActive = MechanicActionBarSlot.IsPossibleActive;
+		if (isPossibleActive)
 		{
 			OnClickCommand.Execute(parameter: false);
+		}
+		if (isPossibleActive && IsGrenadeLauncherReload)
+		{
+			EventBus.RaiseEvent(delegate(IActionBarPartConsumablesHandler h)
+			{
+				h.HandleOpenGrenadeReload(MechanicActionBarSlot.Unit);
+			});
 		}
 		MechanicActionBarSlot.OnClick();
 	}
@@ -443,7 +466,13 @@ public class ActionBarSlotVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 
 	private void UpdateReloadAmmo()
 	{
-		if (!IsReload.Value || Weapon == null)
+		if (IsGrenadeLauncherReload)
+		{
+			BaseUnitEntity unit = MechanicActionBarSlot?.Unit;
+			CurrentAmmo.Value = GrenadeBeltHelper.GetGrenadeSlotsCount(unit);
+			MaxAmmo.Value = GrenadeBeltHelper.GetSlotsAvailableForGrenades(unit);
+		}
+		else if (!IsReload.Value || Weapon == null)
 		{
 			CurrentAmmo.Value = 0;
 			MaxAmmo.Value = 0;
@@ -489,14 +518,12 @@ public class ActionBarSlotVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 
 	public void HandlePlayerEnteredRoom(Photon.Realtime.Player player)
 	{
-		IsPossibleActive.Value = MechanicActionBarSlot.IsPossibleActive;
-		IsPossibleWithoutNetRole.Value = MechanicActionBarSlot.IsPossibleActiveWithoutNetRole;
+		RefreshNetRoleAvailability();
 	}
 
 	public void HandlePlayerLeftRoom(Photon.Realtime.Player player)
 	{
-		IsPossibleActive.Value = MechanicActionBarSlot.IsPossibleActive;
-		IsPossibleWithoutNetRole.Value = MechanicActionBarSlot.IsPossibleActiveWithoutNetRole;
+		RefreshNetRoleAvailability();
 	}
 
 	public void HandlePlayerChanged()
@@ -513,9 +540,21 @@ public class ActionBarSlotVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 
 	public void HandleRoleSet(string entityId)
 	{
-		IsPossibleActive.Value = MechanicActionBarSlot.IsPossibleActive;
-		IsPossibleWithoutNetRole.Value = MechanicActionBarSlot.IsPossibleActiveWithoutNetRole;
-		UpdateDragAndDropState.Execute();
+		BaseUnitEntity baseUnitEntity = MechanicActionBarSlot?.Unit;
+		if (baseUnitEntity != null && string.Equals(baseUnitEntity.GetRoleEntityId(), entityId, StringComparison.Ordinal))
+		{
+			RefreshNetRoleAvailability();
+			UpdateDragAndDropState.Execute();
+		}
+	}
+
+	private void RefreshNetRoleAvailability()
+	{
+		if (MechanicActionBarSlot?.Unit != null)
+		{
+			IsPossibleActive.Value = MechanicActionBarSlot.IsPossibleActive;
+			IsPossibleWithoutNetRole.Value = MechanicActionBarSlot.IsPossibleActiveWithoutNetRole;
+		}
 	}
 
 	public void OverrideIcon(Sprite icon)

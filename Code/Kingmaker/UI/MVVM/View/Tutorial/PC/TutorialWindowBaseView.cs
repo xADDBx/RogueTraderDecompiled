@@ -1,5 +1,6 @@
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -15,6 +16,7 @@ using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Toggles;
 using Owlcat.Runtime.UI.MVVM;
+using Owlcat.Runtime.UI.Tooltips;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -82,9 +84,15 @@ public abstract class TutorialWindowBaseView<TViewModel> : ViewBase<TViewModel>,
 			m_VideoPlayerHelper.Initialize();
 		}
 		Show();
-		AddDisposable(m_TriggerText.SetLinkTooltip());
-		AddDisposable(m_TutorialText.SetLinkTooltip());
-		AddDisposable(m_SolutionText.SetLinkTooltip());
+		TextMeshProUGUI triggerText = m_TriggerText;
+		MechanicEntity formulaUnit = base.ViewModel.FormulaUnit;
+		AddDisposable(triggerText.SetLinkTooltip(null, null, default(TooltipConfig), formulaUnit, previewFormulas: true));
+		TextMeshProUGUI tutorialText = m_TutorialText;
+		formulaUnit = base.ViewModel.FormulaUnit;
+		AddDisposable(tutorialText.SetLinkTooltip(null, null, default(TooltipConfig), formulaUnit, previewFormulas: true));
+		TextMeshProUGUI solutionText = m_SolutionText;
+		formulaUnit = base.ViewModel.FormulaUnit;
+		AddDisposable(solutionText.SetLinkTooltip(null, null, default(TooltipConfig), formulaUnit, previewFormulas: true));
 		UITutorial tutorial = UIStrings.Instance.Tutorial;
 		m_DontShowToggle.gameObject.SetActive(base.ViewModel.CanBeBanned);
 		m_DontShowToggle.Set(value: false);

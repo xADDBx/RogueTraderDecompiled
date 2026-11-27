@@ -1,11 +1,13 @@
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules.Starships;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.Attributes;
+using Pathfinding;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -142,22 +144,26 @@ public class WarhammerBonusDamageToStarship : UnitBuffComponentDelegate, ITarget
 			entry.Marker.transform.position = base.Owner.View.ViewTransform.position;
 			entry.Marker.transform.rotation = base.Owner.View.ViewTransform.rotation;
 			entry.Marker.transform.SetParent(base.Owner.View.ViewTransform);
+			IntRect sizeRect = base.Owner.SizeRect;
+			float num = Mathf.Max(1f, (float)sizeRect.Height * GraphParamsMechanicsCache.GridCellSize * 0.5f);
+			float num2 = Mathf.Max(1f, (float)sizeRect.Width * GraphParamsMechanicsCache.GridCellSize * 0.5f);
+			entry.Marker.transform.localScale = Vector3.one * Mathf.Max(1, sizeRect.Width);
 			switch (entry.ShipLocation)
 			{
 			case StarshipHitLocation.Fore:
-				entry.Marker.transform.position += base.Owner.View.ViewTransform.forward;
+				entry.Marker.transform.position += base.Owner.View.ViewTransform.forward * num;
 				break;
 			case StarshipHitLocation.Port:
 				entry.Marker.transform.rotation = Quaternion.LookRotation(-base.Owner.View.ViewTransform.right, base.Owner.View.ViewTransform.up);
-				entry.Marker.transform.position -= base.Owner.View.ViewTransform.right;
+				entry.Marker.transform.position -= base.Owner.View.ViewTransform.right * num2;
 				break;
 			case StarshipHitLocation.Starboard:
 				entry.Marker.transform.rotation = Quaternion.LookRotation(base.Owner.View.ViewTransform.right, base.Owner.View.ViewTransform.up);
-				entry.Marker.transform.position += base.Owner.View.ViewTransform.right;
+				entry.Marker.transform.position += base.Owner.View.ViewTransform.right * num2;
 				break;
 			case StarshipHitLocation.Aft:
 				entry.Marker.transform.rotation = Quaternion.LookRotation(-base.Owner.View.ViewTransform.forward, base.Owner.View.ViewTransform.up);
-				entry.Marker.transform.position -= base.Owner.View.ViewTransform.forward;
+				entry.Marker.transform.position -= base.Owner.View.ViewTransform.forward * num;
 				break;
 			}
 			entry.Marker.SetActive(value: true);

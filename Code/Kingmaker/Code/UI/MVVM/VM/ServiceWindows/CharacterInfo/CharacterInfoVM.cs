@@ -6,6 +6,7 @@ using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Abilities;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Alignment;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Alignment.AlignmentHistory;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.FactionsReputation;
+using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Insanity;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.LevelClassScores;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.NameAndPortrait;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.PagesMenu;
@@ -285,6 +286,7 @@ public class CharacterInfoVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 			CharInfoComponentType.FactionsReputation => new CharInfoFactionsReputationVM(m_Unit), 
 			CharInfoComponentType.Summary => new CharInfoSummaryVM(m_Unit), 
 			CharInfoComponentType.PetSummary => new PetSummaryVM(m_Unit), 
+			CharInfoComponentType.Insanity => new CharInfoInsanityVM(m_Unit), 
 			_ => null, 
 		};
 	}

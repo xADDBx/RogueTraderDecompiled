@@ -14,6 +14,7 @@ using Kingmaker.RuleSystem.Rules.Damage;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Parts;
+using Newtonsoft.Json;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -25,6 +26,7 @@ public class TacticalAdvantagePassive : UnitFactComponentDelegate, IGlobalRulebo
 {
 	public class Data : IEntityFactComponentSavableData, IHashable
 	{
+		[JsonProperty]
 		public int MomentumThisCombat { get; set; }
 
 		public override Hash128 GetHash128()
@@ -32,6 +34,8 @@ public class TacticalAdvantagePassive : UnitFactComponentDelegate, IGlobalRulebo
 			Hash128 result = default(Hash128);
 			Hash128 val = base.GetHash128();
 			result.Append(ref val);
+			int val2 = MomentumThisCombat;
+			result.Append(ref val2);
 			return result;
 		}
 	}
@@ -98,8 +102,10 @@ public class TacticalAdvantagePassive : UnitFactComponentDelegate, IGlobalRulebo
 		PartHealth healthOptional = mechanicEntity.GetHealthOptional();
 		if (base.Owner.Facts.Contains(ComfortInConformityFact) && healthOptional != null && healthOptional.HitPointsLeft > 0)
 		{
-			RuleHealDamage rule = new RuleHealDamage(base.Owner, mechanicEntity, new DiceFormula(0, DiceType.Zero), num2 * ComfortInConformityHeal);
-			base.Context.TriggerRule(rule);
+			Rulebook.Trigger(new RuleHealDamage(base.Owner, mechanicEntity, new DiceFormula(0, DiceType.Zero), num2 * ComfortInConformityHeal)
+			{
+				Reason = base.Fact
+			});
 		}
 	}
 

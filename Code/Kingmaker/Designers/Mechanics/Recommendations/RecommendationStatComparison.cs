@@ -26,17 +26,17 @@ public class RecommendationStatComparison : LevelUpRecommendationComponent
 		{
 			return RecommendationPriority.Same;
 		}
-		ModifiableValue stat = levelUpState.PreviewUnit.Stats.GetStat(HigherStat);
-		ModifiableValue stat2 = levelUpState.PreviewUnit.Stats.GetStat(LowerStat);
-		if (stat == null || stat2 == null)
+		ModifiableValue statRaw = levelUpState.PreviewUnit.Stats.GetStatRaw(HigherStat);
+		ModifiableValue statRaw2 = levelUpState.PreviewUnit.Stats.GetStatRaw(LowerStat);
+		if (statRaw == null || statRaw2 == null)
 		{
 			return RecommendationPriority.Same;
 		}
-		if (stat.PermanentValue - Diff > stat2.PermanentValue)
+		if (statRaw.PermanentValue - Diff > statRaw2.PermanentValue)
 		{
 			return RecommendationPriority.Good;
 		}
-		if (stat.PermanentValue >= stat2.PermanentValue)
+		if (statRaw.PermanentValue >= statRaw2.PermanentValue)
 		{
 			return RecommendationPriority.Irrelevant;
 		}

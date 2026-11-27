@@ -153,6 +153,8 @@ public class UIStrings : StringsContainer
 
 	public UIBlockStrings BlockStrings;
 
+	public UIRedirectStrings RedirectStrings;
+
 	public UIAugmentations UIAugmentations;
 
 	public UITimer UITimer;

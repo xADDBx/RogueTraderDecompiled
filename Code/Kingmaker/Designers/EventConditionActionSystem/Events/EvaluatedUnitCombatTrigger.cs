@@ -9,6 +9,7 @@ using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
+using Kingmaker.UnitLogic.Buffs;
 using StateHasher.Core;
 using UnityEngine;
 
@@ -33,6 +34,10 @@ public class EvaluatedUnitCombatTrigger : EntityFactComponentDelegate, IUnitComb
 	public void HandleUnitJoinCombat()
 	{
 		BaseUnitEntity baseUnitEntity = EventInvokerExtensions.BaseUnitEntity;
+		if (baseUnitEntity.IsInSuppressedUnitReplacement())
+		{
+			return;
+		}
 		using (ContextData<FactData>.Request().Setup(base.Fact))
 		{
 			if (Unit.Is(baseUnitEntity) && !TriggerOnExit)
@@ -49,6 +54,10 @@ public class EvaluatedUnitCombatTrigger : EntityFactComponentDelegate, IUnitComb
 	public void HandleUnitLeaveCombat()
 	{
 		BaseUnitEntity baseUnitEntity = EventInvokerExtensions.BaseUnitEntity;
+		if (baseUnitEntity.IsInSuppressedUnitReplacement())
+		{
+			return;
+		}
 		using (ContextData<FactData>.Request().Setup(base.Fact))
 		{
 			if (Unit.Is(baseUnitEntity) && TriggerOnExit)

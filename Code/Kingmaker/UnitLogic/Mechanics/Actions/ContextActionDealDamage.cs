@@ -24,7 +24,7 @@ namespace Kingmaker.UnitLogic.Mechanics.Actions;
 
 [Serializable]
 [TypeId("bdc93cbacbdc05843a933659f15c1302")]
-public class ContextActionDealDamage : ContextAction
+public class ContextActionDealDamage : ContextAction, IDamagePredictingAction
 {
 	public struct DamageInfo
 	{
@@ -185,7 +185,7 @@ public class ContextActionDealDamage : ContextAction
 			};
 			base.Context.TriggerRule(rulePerformAttackRoll);
 		}
-		DamageData resultDamage = new CalculateDamageParams(maybeCaster, entity, abilityData, rulePerformAttackRoll, DamageType.CreateDamage(min, max), value, value2, null, DoNotUseCrModifier, calculatedOverpenetration: false, doNotUseCrModifier: false, DoNotUseCasterModifiers).Trigger().ResultDamage;
+		DamageData resultDamage = new CalculateDamageParams(maybeCaster, entity, abilityData, rulePerformAttackRoll, DamageType.CreateDamage(min, max), value, value2, null, forceCrit: false, calculatedOverpenetration: false, DoNotUseCrModifier, DoNotUseCasterModifiers).Trigger().ResultDamage;
 		resultDamage.CalculatedValue = info.PreRolledValue;
 		RuleDealDamage ruleDealDamage = new RuleDealDamage(maybeCaster, entity, resultDamage)
 		{
@@ -208,7 +208,7 @@ public class ContextActionDealDamage : ContextAction
 		return m_IsAOE.Value;
 	}
 
-	public DamagePredictionData GetDamagePrediction([NotNull] AbilityExecutionContext context, [CanBeNull] MechanicEntity target)
+	public DamagePredictionData GetDamagePrediction([NotNull] AbilityExecutionContext context, [CanBeNull] MechanicEntity target, Vector3 casterPosition)
 	{
 		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
@@ -219,10 +219,11 @@ public class ContextActionDealDamage : ContextAction
 			DamageData baseDamageOverride = DamageType.CreateDamage(min, max);
 			int num = Penetration?.Calculate(context) ?? 0;
 			baseDamageOverride = new CalculateDamageParams(ability.Caster, target, ability, null, baseDamageOverride, num).Trigger().ResultDamage;
+			bool flag = AbilityDataHelper.IsDamageNullifyGuaranteed(ability, target, baseDamageOverride);
 			return new DamagePredictionData
 			{
-				MinDamage = baseDamageOverride.MinValue,
-				MaxDamage = baseDamageOverride.MaxValue,
+				MinDamage = ((!flag) ? baseDamageOverride.MinValue : 0),
+				MaxDamage = ((!flag) ? baseDamageOverride.MaxValue : 0),
 				Penetration = num
 			};
 		}

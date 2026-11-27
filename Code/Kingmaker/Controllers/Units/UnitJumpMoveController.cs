@@ -44,7 +44,7 @@ public class UnitJumpMoveController : BaseUnitController
 		UnitPartJump.Chunk active = optional.Active;
 		if (active == null || baseUnitEntity.LifeState.IsDead)
 		{
-			baseUnitEntity.Position = baseUnitEntity.CurrentNode.position;
+			baseUnitEntity.Position = baseUnitEntity.Position.GetNearestNodeXZ(baseUnitEntity)?.GetStandPosition(baseUnitEntity) ?? baseUnitEntity.Position;
 			baseUnitEntity.Remove<UnitPartJump>();
 			NotifyFinished(baseUnitEntity);
 			return;
@@ -73,16 +73,25 @@ public class UnitJumpMoveController : BaseUnitController
 
 	public static bool TryStartJump(MechanicEntity unit, int distanceInCells, Vector3 targetPoint, bool directJump = true, UnitAnimationJumpSubType jumpSubType = UnitAnimationJumpSubType.Jump, float speed = 0f)
 	{
-		CustomGridNodeBase nearestNodeXZ = unit.Position.GetNearestNodeXZ();
+		CustomGridNodeBase nearestNodeXZ = unit.Position.GetNearestNodeXZ(unit);
 		if (nearestNodeXZ == null)
 		{
 			return false;
 		}
-		CustomGridNodeBase customGridNodeBase = (directJump ? targetPoint.GetNearestNodeXZ() : (unit.Position + (unit.Position - targetPoint).normalized * ((float)distanceInCells * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ());
+		CustomGridNodeBase customGridNodeBase = (directJump ? targetPoint.GetNearestNodeXZ(unit) : (unit.Position + (unit.Position - targetPoint).normalized * ((float)distanceInCells * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ(unit));
 		if (customGridNodeBase == nearestNodeXZ || customGridNodeBase == null)
 		{
 			return false;
 		}
 		return unit.GetOrCreate<UnitPartJump>().Jump(customGridNodeBase, distanceInCells * 2, jumpSubType, speed) != null;
+	}
+
+	public static void TryCancelJump(BaseUnitEntity unit)
+	{
+		if (unit.GetOptional<UnitPartJump>() != null)
+		{
+			unit.Remove<UnitPartJump>();
+			NotifyFinished(unit);
+		}
 	}
 }

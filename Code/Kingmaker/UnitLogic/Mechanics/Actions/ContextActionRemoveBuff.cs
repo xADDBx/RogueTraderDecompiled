@@ -59,28 +59,27 @@ public class ContextActionRemoveBuff : ContextAction
 			return;
 		}
 		MechanicEntity mechanicEntity = (ToCaster ? mechanicsContext.MaybeCaster : base.Target.Entity);
-		using (ContextData<BuffCollection.RemoveByRank>.RequestIf(RemoveRank))
+		using BuffCollection.RemoveByRank removeByRank = ContextData<BuffCollection.RemoveByRank>.Request();
+		removeByRank.Enabled = RemoveRank;
+		using (ContextData<CasterUnitData>.RequestIf(m_CasterRanksRemovalPolicy != 0 && mechanicsContext.MaybeCaster is BaseUnitEntity)?.Setup((BaseUnitEntity)mechanicsContext.MaybeCaster))
 		{
-			using (ContextData<CasterUnitData>.RequestIf(m_CasterRanksRemovalPolicy != 0 && mechanicsContext.MaybeCaster is BaseUnitEntity)?.Setup((BaseUnitEntity)mechanicsContext.MaybeCaster))
+			if (RemoveRank)
 			{
-				if (RemoveRank)
+				if (m_CasterRanksRemovalPolicy == CasterRanksRemovalPolicy.All)
 				{
-					if (m_CasterRanksRemovalPolicy == CasterRanksRemovalPolicy.All)
-					{
-						RemoveAllRanksFromCaster(mechanicEntity, mechanicsContext);
-						return;
-					}
-					Buff buff = mechanicEntity?.Buffs.GetBuff(Buff);
-					if (buff != null)
-					{
-						int count = ((!RemoveSeveralRanks) ? 1 : RankNumber.Calculate(base.Context));
-						buff.RemoveRank(count);
-					}
+					RemoveAllRanksFromCaster(mechanicEntity, mechanicsContext);
+					return;
 				}
-				else
+				Buff buff = mechanicEntity?.Buffs.GetBuff(Buff);
+				if (buff != null)
 				{
-					mechanicEntity?.Buffs.Remove(Buff);
+					int count = ((!RemoveSeveralRanks) ? 1 : RankNumber.Calculate(base.Context));
+					buff.RemoveRank(count);
 				}
+			}
+			else
+			{
+				mechanicEntity?.Buffs.Remove(Buff);
 			}
 		}
 	}

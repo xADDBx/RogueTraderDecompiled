@@ -164,7 +164,7 @@ public class CameraController : IControllerEnable, IController, IControllerDisab
 
 	public virtual void Tick()
 	{
-		if (Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.StarSystem || Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.GlobalMap)
+		if (Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.StarSystem || Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.GlobalMap || Game.Instance.CurrentlyLoadedArea.AreaStatGameMode == GameModeType.ProcessionalMap)
 		{
 			return;
 		}

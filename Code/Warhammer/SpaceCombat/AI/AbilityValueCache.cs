@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Abilities;
@@ -6,13 +7,43 @@ namespace Warhammer.SpaceCombat.AI;
 
 public class AbilityValueCache
 {
-	private struct CacheKey
+	private readonly struct CacheKey : IEquatable<CacheKey>
 	{
-		public CustomGridNodeBase node;
+		public readonly CustomGridNodeBase node;
 
-		public int direction;
+		public readonly int direction;
 
-		public Ability ability;
+		public readonly Ability ability;
+
+		public CacheKey(CustomGridNodeBase node, int direction, Ability ability)
+		{
+			this.node = node;
+			this.direction = direction;
+			this.ability = ability;
+		}
+
+		public bool Equals(CacheKey other)
+		{
+			if (node == other.node && direction == other.direction)
+			{
+				return ability == other.ability;
+			}
+			return false;
+		}
+
+		public override bool Equals(object obj)
+		{
+			if (obj is CacheKey other)
+			{
+				return Equals(other);
+			}
+			return false;
+		}
+
+		public override int GetHashCode()
+		{
+			return HashCode.Combine(node, direction, ability);
+		}
 	}
 
 	private Dictionary<CacheKey, int> cache = new Dictionary<CacheKey, int>();
@@ -26,11 +57,7 @@ public class AbilityValueCache
 
 	public int GetValue(ShipPath.DirectionalPathNode pathNode, Ability ability)
 	{
-		CacheKey cacheKey = default(CacheKey);
-		cacheKey.node = pathNode.node;
-		cacheKey.direction = pathNode.direction;
-		cacheKey.ability = ability;
-		CacheKey key = cacheKey;
+		CacheKey key = new CacheKey(pathNode.node, pathNode.direction, ability);
 		if (!cache.TryGetValue(key, out var value))
 		{
 			value = valueCalculator.Calculate(pathNode, ability);

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.Utility;
 using Owlcat.Runtime.Core.Utility.Locator;
 using UnityEngine;
 
@@ -7,6 +9,13 @@ namespace Kingmaker.Visual.CharacterSystem;
 
 public class CharacterAtlasService : IService
 {
+	[Serializable]
+	public class Settings
+	{
+		[Tooltip("Frames between character atlas bakes when the area was loaded in low-memory mode.")]
+		public int LowMemoryFramesTimeoutBetweenBakes = 3;
+	}
+
 	private struct AtlasRebuildRequest
 	{
 		public List<CharacterAtlas> Atlases;
@@ -24,9 +33,33 @@ public class CharacterAtlasService : IService
 
 	private readonly List<AtlasRebuildRequest> m_Requests = new List<AtlasRebuildRequest>();
 
+	private int m_LastBakeFinishedFrame;
+
 	public ServiceLifetimeType Lifetime => ServiceLifetimeType.Game;
 
+	private static Settings ControllerSettings => BlueprintRoot.Instance.SettingsValues.CharacterAtlasServiceSettings;
+
 	public int RequestsCount => m_Requests.Count;
+
+	public bool CanStartBake
+	{
+		get
+		{
+			if (m_Requests.Count == 0)
+			{
+				DxtCompressorServiceNew instance = Services.GetInstance<DxtCompressorServiceNew>();
+				if (instance == null || instance.RequestsCount <= 0)
+				{
+					if (Services.GetInstance<LowMemoryModeService>().IsActive)
+					{
+						return Time.frameCount - m_LastBakeFinishedFrame >= ControllerSettings.LowMemoryFramesTimeoutBetweenBakes;
+					}
+					return true;
+				}
+			}
+			return false;
+		}
+	}
 
 	public void QueueAtlasRebuild(Character character, List<CharacterAtlas> atlases, Action<CharacterAtlas, Texture2D> onTextureCompressed, Action<CharacterAtlas> onTextureNotCompressed, string contextString)
 	{
@@ -41,14 +74,13 @@ public class CharacterAtlasService : IService
 		if (character.AtlasMaterial == null)
 		{
 			PFLog.Default.Error("CharacterAtlasService.QueueAtlasRebuild: material is null for " + contextString);
+			foreach (CharacterAtlas atlase2 in atlases)
 			{
-				foreach (CharacterAtlas atlase2 in atlases)
-				{
-					atlase2.ClearTempValues();
-					onTextureNotCompressed?.Invoke(atlase2);
-				}
-				return;
+				atlase2.ClearTempValues();
+				onTextureNotCompressed?.Invoke(atlase2);
 			}
+			m_LastBakeFinishedFrame = Time.frameCount;
+			return;
 		}
 		AtlasRebuildRequest atlasRebuildRequest = default(AtlasRebuildRequest);
 		atlasRebuildRequest.Atlases = new List<CharacterAtlas>(atlases);
@@ -83,7 +115,7 @@ public class CharacterAtlasService : IService
 				atlase.ClearTempValues();
 				request.OnTextureNotCompressed?.Invoke(atlase);
 			}
-			request.Atlases.Clear();
+			FinishRequest(request);
 		}
 		else if (request.Atlases.Count != 0)
 		{
@@ -118,7 +150,7 @@ public class CharacterAtlasService : IService
 		}
 		else
 		{
-			request.Atlases.Clear();
+			FinishRequest(request);
 		}
 	}
 
@@ -143,7 +175,7 @@ public class CharacterAtlasService : IService
 		}
 		else
 		{
-			request.Atlases.Clear();
+			FinishRequest(request);
 		}
 	}
 
@@ -153,6 +185,12 @@ public class CharacterAtlasService : IService
 		{
 			atlase.ClearTempValues();
 		}
+		FinishRequest(request);
+	}
+
+	private void FinishRequest(AtlasRebuildRequest request)
+	{
 		request.Atlases.Clear();
+		m_LastBakeFinishedFrame = Time.frameCount;
 	}
 }

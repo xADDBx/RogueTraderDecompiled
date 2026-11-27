@@ -31,6 +31,7 @@ using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Progression.Features;
+using Kingmaker.Utility.Random;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UniRx;
 using UniRx;
@@ -125,10 +126,7 @@ public class AugmentationsVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 		AddDisposable(StarSystemSpaceBarksHolderVM = new StarSystemSpaceBarksHolderVM());
 		if (UIConfig.Instance.UIAugmentationsBarkBanters.IsFirstLaunchInSpace())
 		{
-			EventBus.RaiseEvent(delegate(IBarkBanterPlayedHandler e)
-			{
-				e.HandleBarkBanter(UIConfig.Instance.UIAugmentationsBarkBanters.FirstLaunchBarkBanter);
-			});
+			Game.Instance.GameCommandQueue.PlayBarkBanter(UIConfig.Instance.UIAugmentationsBarkBanters.FirstLaunchBarkBanter);
 			UIConfig.Instance.UIAugmentationsBarkBanters.SetFirstAugmentationsLaunchInSpace();
 		}
 		else
@@ -136,11 +134,8 @@ public class AugmentationsVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 			List<BlueprintBarkBanter> list = UIConfig.Instance.UIAugmentationsBarkBanters.BanterList.GetBarkBanters().ToList();
 			if (list.Count > 0)
 			{
-				BlueprintBarkBanter currentBarkBanter = list[UnityEngine.Random.Range(0, list.Count)];
-				EventBus.RaiseEvent(delegate(IBarkBanterPlayedHandler e)
-				{
-					e.HandleBarkBanter(currentBarkBanter);
-				});
+				BlueprintBarkBanter banter = list[PFStatefulRandom.UI.Range(0, list.Count)];
+				Game.Instance.GameCommandQueue.PlayBarkBanter(banter);
 			}
 		}
 		UISounds.Instance.Sounds.AugmentationsWindow.AugmentBarkShow.Play();

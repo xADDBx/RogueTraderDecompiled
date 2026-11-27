@@ -14,7 +14,7 @@ using UnityEngine;
 namespace Kingmaker.UnitLogic.Mechanics.Actions;
 
 [TypeId("c635b9ab19e16be419c637e0474dc6a9")]
-public class ContextActionAttackWithFirstWeaponAbility : ContextAction
+public class ContextActionAttackWithFirstWeaponAbility : ContextAction, IDamagePredictingAction
 {
 	public bool TargetIsPriorityTarget;
 
@@ -29,6 +29,8 @@ public class ContextActionAttackWithFirstWeaponAbility : ContextAction
 	public bool SaveMPAfterUsingWeaponAbility;
 
 	public bool ContextCasterIsTarget;
+
+	public bool DoNotSpendAmmo;
 
 	public BlueprintBuff PriorityTargetBuff => m_PriorityTargetBuff?.Get();
 
@@ -60,6 +62,7 @@ public class ContextActionAttackWithFirstWeaponAbility : ContextAction
 			UnitUseAbilityParams cmdParams = new UnitUseAbilityParams(ability, mechanicEntity)
 			{
 				IgnoreCooldown = true,
+				IgnoreAmmo = DoNotSpendAmmo,
 				FreeAction = true,
 				OriginatedFrom = base.Context.SourceAbility,
 				DoNotClearMovementPoints = SaveMPAfterUsingWeaponAbility

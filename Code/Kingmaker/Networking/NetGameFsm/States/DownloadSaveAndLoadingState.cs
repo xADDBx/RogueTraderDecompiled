@@ -119,6 +119,11 @@ public class DownloadSaveAndLoadingState : StateLongAsync
 		using FakeLoadingProcessCoroutine loadingCoroutine = new FakeLoadingProcessCoroutine();
 		SaveNetManager.SaveReceiveData saveReceiveData = await PhotonManager.Save.DownloadSave(saveFromPlayer, cancellationToken);
 		SaveInfo saveInfo = SaveManager.LoadZipSave(SaveSystemJsonSerializer.Serializer, saveReceiveData.SaveFilePath);
+		if (saveInfo == null)
+		{
+			throw new SaveReceiveException("Can't read received save '" + saveReceiveData.SaveFilePath + "'!");
+		}
+		saveInfo.IsReceivedFromOtherPlayer = true;
 		cancellationToken.ThrowIfCancellationRequested();
 		PFStatefulRandom.OverrideRandomNoise(saveReceiveData.RandomNoise);
 		Game.Instance.LoadGameLocal(saveInfo, Utils.CallbackToTask(out var task));

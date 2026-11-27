@@ -13,14 +13,11 @@ public class CommandCameraFollow : CommandBase
 
 	public float OverrideRubberband = 3f;
 
-	private float? m_OldRubberband;
-
 	public override bool IsContinuous => true;
 
 	protected override void OnRun(CutscenePlayerData player, bool skipping)
 	{
 		Target.GetValue();
-		m_OldRubberband = CameraRig.Instance.ScrollRubberBand;
 		CameraRig.Instance.ScrollRubberBand = OverrideRubberband;
 	}
 
@@ -39,11 +36,7 @@ public class CommandCameraFollow : CommandBase
 
 	protected override void OnStop(CutscenePlayerData player)
 	{
-		if (m_OldRubberband.HasValue)
-		{
-			CameraRig.Instance.ScrollRubberBand = m_OldRubberband.Value;
-		}
-		m_OldRubberband = null;
+		CameraRig.Instance.ResetScrollRubberBand();
 	}
 
 	public override string GetCaption()

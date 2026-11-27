@@ -27,6 +27,7 @@ using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.FlagCountable;
 using Kingmaker.Utility.GuidUtility;
+using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.Utility.UnityExtensions;
 using Newtonsoft.Json;
 using Owlcat.Runtime.Core.Utility;
@@ -722,37 +723,40 @@ public class EntityFact : IDisposable, IUIDataProvider, IEntityFact, IHashable
 			return;
 		}
 		Manager = manager;
-		if (UniqueId.IsNullOrEmpty())
+		using (ContextData<DisableStatefulRandomContext>.RequestIf(Owner?.IsPreview ?? false))
 		{
-			UniqueId = Uuid.Instance.CreateString();
-		}
-		try
-		{
-			OnAttach();
-		}
-		catch (Exception ex)
-		{
-			PFLog.EntityFact.Exception(ex);
-		}
-		foreach (EntityFactComponent component in m_Components)
-		{
-			if (!component.RequiredEntityType.IsAssignableFrom(Owner.GetType()))
+			if (UniqueId.IsNullOrEmpty())
 			{
-				PFLog.EntityFact.Error("EntityFact.Attach: invalid component required type {0} (target is {1})", component.RequiredEntityType.Name, Owner.GetType().Name);
+				UniqueId = Uuid.Instance.CreateString();
 			}
 			try
 			{
-				component.OnFactAttached();
+				OnAttach();
 			}
-			catch (Exception ex2)
+			catch (Exception ex)
 			{
-				PFLog.EntityFact.Exception(ex2);
+				PFLog.EntityFact.Exception(ex);
 			}
-		}
-		EntityFactService.Instance.Register(this);
-		if (!SuppressActivationOnAttach)
-		{
-			Activate();
+			foreach (EntityFactComponent component in m_Components)
+			{
+				if (!component.RequiredEntityType.IsAssignableFrom(Owner.GetType()))
+				{
+					PFLog.EntityFact.Error("EntityFact.Attach: invalid component required type {0} (target is {1})", component.RequiredEntityType.Name, Owner.GetType().Name);
+				}
+				try
+				{
+					component.OnFactAttached();
+				}
+				catch (Exception ex2)
+				{
+					PFLog.EntityFact.Exception(ex2);
+				}
+			}
+			EntityFactService.Instance.Register(this);
+			if (!SuppressActivationOnAttach)
+			{
+				Activate();
+			}
 		}
 	}
 

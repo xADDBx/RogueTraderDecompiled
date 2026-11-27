@@ -92,7 +92,7 @@ public class ChangeVeilDamage : UnitFactComponentDelegate, ITurnEndHandler, ISub
 		}
 		if (ReduceToZero)
 		{
-			return -ability.Blueprint.VeilThicknessPointsToAdd;
+			return -ability.GetBaseVeilThicknessPointsToAdd();
 		}
 		return VeilDamageIncrease.Calculate(base.Context);
 	}

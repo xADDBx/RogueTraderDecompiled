@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Kingmaker.Utility.GameConst;
 
 public static class GameConsts
@@ -59,6 +61,10 @@ public static class GameConsts
 	public const float UnitPanickedCooldownDuration = 2.5f;
 
 	public const float UnitMinCorpulence = 0.3f;
+
+	public const float UnitDefaultHeight = 1.8f;
+
+	public static readonly Vector3 UnitDefaultBounds = new Vector3(0.3f, 1.8f, 0.3f);
 
 	public const int MinWeaponRange = 1;
 

@@ -56,7 +56,7 @@ public class SummonedUnitsController : BaseUnitController
 					float orientation = unitEntity.Commands.CurrentMoveTo?.Orientation ?? part.Summoner.Orientation;
 					Vector3 vector2 = Quaternion.Euler(0f, orientation + (float)unitEntity.Random.Range(-45, 45), 0f) * Vector3.back * (6f + unitEntity.Random.Range(0f, 5f));
 					Vector3 position = vector + vector2;
-					PathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, 0.3f, 1, delegate(ForcedPath path)
+					RealTimePathfindingService.Instance.FindPathRT_Delayed(unit.MovementAgent, position, 0.3f, 1, delegate(ForcedPath path)
 					{
 						if (path.error)
 						{

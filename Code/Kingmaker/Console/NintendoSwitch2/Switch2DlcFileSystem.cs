@@ -23,6 +23,8 @@ public static class Switch2DlcFileSystem
 
 	private static int s_AocCount = 0;
 
+	public const string DlcAudioPackagesSubPath = "Data/StreamingAssets/Audio/GeneratedSoundBanks/Switch2/Packages";
+
 	private static readonly Dictionary<int, DlcMountPoint> DlcMountPoints = new Dictionary<int, DlcMountPoint>();
 
 	public static void Update()

@@ -86,6 +86,8 @@ public class UnitState : BaseDisposable, IUnitDirectHoverUIHandler, ISubscriber,
 
 	public readonly ReactiveProperty<bool> IsAbilityRelay = new ReactiveProperty<bool>(initialValue: false);
 
+	public readonly ReactiveProperty<Sprite> InTrailUnitMarkIcon = new ReactiveProperty<Sprite>(null);
+
 	public Sprite HoverAbilityIcon;
 
 	private Tween m_PingTween;
@@ -102,6 +104,10 @@ public class UnitState : BaseDisposable, IUnitDirectHoverUIHandler, ISubscriber,
 			InternalUpdate();
 		}));
 		AddDisposable(EventBus.Subscribe(this));
+		AddDisposable(IsAoETarget.Skip(1).Subscribe(delegate
+		{
+			UpdateTBMUnit();
+		}));
 		DelayedInvoker.InvokeInFrames(delegate
 		{
 			if (!base.IsDisposed)
@@ -219,13 +225,13 @@ public class UnitState : BaseDisposable, IUnitDirectHoverUIHandler, ISubscriber,
 	private void UpdateTBMUnit()
 	{
 		IsTBM.Value = (Game.Instance?.TurnController?.TurnBasedModeActive).GetValueOrDefault();
-		IsInCombat.Value = ((!IsDestructible.Value) ? Unit.IsInCombat : IsTBM.Value);
+		IsInCombat.Value = ((!IsDestructible.Value) ? Unit.IsInCombat : (IsTBM.Value || IsAoETarget.Value));
 		IsCurrentUnitTurn.Value = IsTBM.Value && Unit.MechanicEntity == Game.Instance.TurnController.CurrentUnit;
 	}
 
 	private void UpdateIsVisibleForPlayer()
 	{
-		IsVisibleForPlayer.Value = Unit.IsVisibleForPlayer && Unit.IsInCameraFrustum;
+		IsVisibleForPlayer.Value = Unit.IsInCameraFrustum && Unit.IsVisibleForPlayer;
 	}
 
 	private void UpdateIsSelected()

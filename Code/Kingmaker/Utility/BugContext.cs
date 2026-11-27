@@ -89,6 +89,12 @@ public class BugContext : IComparable<BugContext>
 
 	public string OtherUiFeature;
 
+	private const string AreaLevelDesignerToken = "area_level_designer";
+
+	private const string AreaGameDesignerToken = "area_game_designer";
+
+	private const string AreaNarrativeDesignerToken = "area_narrative_designer";
+
 	private readonly List<(AspectType Aspect, string Name)> m_AspectAssigneeList = new List<(AspectType, string)>();
 
 	public FullScreenUIType ActiveFullScreenUIType { get; set; }
@@ -110,7 +116,12 @@ public class BugContext : IComparable<BugContext>
 	private void FillAssigneeList()
 	{
 		m_AspectAssigneeList.Clear();
-		if (!ReportingUtils.Instance.Assignees.IsCompletedSuccessfully || !ReportingUtils.Instance.Assignees.Result.MainTable.Assignees.TryGetValue(Type, out var value))
+		if (!ReportingUtils.Instance.Assignees.IsCompletedSuccessfully)
+		{
+			return;
+		}
+		AssigneeModelRoot result = ReportingUtils.Instance.Assignees.Result;
+		if (!result.MainTable.Assignees.TryGetValue(Type, out var value))
 		{
 			return;
 		}
@@ -118,15 +129,34 @@ public class BugContext : IComparable<BugContext>
 		{
 			AssigneeQa value2;
 			string text = (value.TryGetValue(value3, out value2) ? value2.Assignee : string.Empty);
-			if (text == "area_designer")
+			switch (text)
 			{
-				text = Utilities.GetDesigner(CheatsJira.GetCurrentArea());
+			case "area_level_designer":
+				text = ReportingUtils.GetAreaDesignerAssignee();
+				break;
+			case "area_game_designer":
+				text = ReportingUtils.FindCurrentAreaAssignee(result.AreaGameDesigners);
+				break;
+			case "area_narrative_designer":
+				text = ReportingUtils.FindCurrentAreaAssignee(result.AreaNarrativeDesigners);
+				break;
 			}
 			if (!string.IsNullOrEmpty(text))
 			{
 				m_AspectAssigneeList.Add((value3, text));
 			}
 		}
+	}
+
+	private static string GetAreaDesignerAssignee(AssigneeModelRoot assignees)
+	{
+		BlueprintArea currentArea = CheatsJira.GetCurrentArea();
+		string text = ((currentArea == null) ? string.Empty : Utilities.GetBlueprintName(currentArea));
+		if (!string.IsNullOrEmpty(text) && assignees.AreaDesigners.TryGetValue(text, out var value))
+		{
+			return value;
+		}
+		return Utilities.GetDesigner(currentArea);
 	}
 
 	public List<(AspectType? Aspect, string Assignee)> GetContextAspectAssignees()

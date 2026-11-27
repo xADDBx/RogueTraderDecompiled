@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Controllers.Optimization;
 using Kingmaker.Designers.EventConditionActionSystem.ContextData;
@@ -105,7 +104,7 @@ public class ScriptZoneEntity : MapObjectEntity, IUnitHandler, IUnitSpawnHandler
 		}
 		foreach (IScriptZoneShape shape in View.Shapes)
 		{
-			List<BaseUnitEntity> list = (View.PlayersOnly ? Game.Instance.Player.PartyAndPets.ToList() : (EntityBoundsHelper.FindUnitsInShape(shape) ?? Game.Instance.State.AllBaseAwakeUnits));
+			List<BaseUnitEntity> list = (View.PlayersOnly ? Game.Instance.Player.PartyAndPets : (EntityBoundsHelper.FindUnitsInShape(shape) ?? Game.Instance.State.AllBaseAwakeUnits));
 			using (ProfileScope.New("Tick one shape"))
 			{
 				foreach (BaseUnitEntity item in list)

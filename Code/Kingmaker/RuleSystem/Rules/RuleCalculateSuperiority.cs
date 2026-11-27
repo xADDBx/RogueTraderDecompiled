@@ -26,11 +26,15 @@ public class RuleCalculateSuperiority : RulebookTargetEvent
 	{
 		get
 		{
-			if (m_Ability.Weapon == null)
+			if (!m_Ability.IsMelee)
 			{
-				return m_Ability.Blueprint.GetRange() == 1;
+				if (m_Ability.Weapon == null)
+				{
+					return m_Ability.Blueprint.GetRange() == 1;
+				}
+				return false;
 			}
-			return m_Ability.Weapon.Blueprint.IsMelee;
+			return true;
 		}
 	}
 

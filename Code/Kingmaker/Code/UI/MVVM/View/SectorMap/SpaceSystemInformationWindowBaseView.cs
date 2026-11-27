@@ -268,7 +268,7 @@ public class SpaceSystemInformationWindowBaseView : ViewBase<SpaceSystemInformat
 			List<string> list = rumoursForSectorMap.Where((QuestBookEntityEntry rumour) => !string.IsNullOrWhiteSpace(rumour.Blueprint.GetTitile().Text)).Select((QuestBookEntityEntry rumour, int index) => rumour.Blueprint.GetTitile().Text).ToList();
 			if (list.Any())
 			{
-				string text = string.Join(", ", list);
+				string text = UIUtilityTexts.JoinLocalized(list);
 				m_GlobalMapRumourInRange.text = UIStrings.Instance.GlobalMap.WithinRumourRange.Text + ": " + text;
 			}
 		}

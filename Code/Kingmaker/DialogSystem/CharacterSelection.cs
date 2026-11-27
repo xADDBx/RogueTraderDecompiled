@@ -57,7 +57,7 @@ public class CharacterSelection
 			{
 				return manualSelection;
 			}
-			return Game.Instance.Player.Party.MaxBy((BaseUnitEntity c) => c.Stats.GetStat(ComparisonStats[0]));
+			return Game.Instance.Player.Party.MaxBy((BaseUnitEntity c) => c.Stats.GetStatRaw(ComparisonStats[0]));
 		case Type.Companion:
 		{
 			BlueprintUnit blueprint = answer.GetComponent<ActingCompanion>()?.Companion;

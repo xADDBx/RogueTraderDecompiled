@@ -4,11 +4,14 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.DialogSystem.Interfaces;
 using Kingmaker.ElementsSystem;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.Globalmap.Colonization;
 using Kingmaker.Globalmap.Colonization.Rewards;
 using Kingmaker.Localization;
 using Kingmaker.Localization.Shared;
+using Kingmaker.ResourceLinks;
 using Kingmaker.UnitLogic.Alignments;
+using Kingmaker.Visual.Animation;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -30,6 +33,10 @@ public class BlueprintCue : BlueprintCueBase, ISoulMarkShiftProvider, ILocalized
 
 	public DialogAnimation Animation;
 
+	[SerializeField]
+	[Tooltip("Plays this clip instead of Animation. Use for gestures that are missing from the DialogAnimation list. The clip must fit the speaker's rig.")]
+	private AnimationClipWrapperLink m_AnimationOverride;
+
 	[CanBeNull]
 	[Tooltip("Listener portrait (main character by default)")]
 	[SerializeField]
@@ -49,13 +56,30 @@ public class BlueprintCue : BlueprintCueBase, ISoulMarkShiftProvider, ILocalized
 
 	public CueSelection Continue;
 
-	public string DisplayText => Text;
+	public string DisplayText
+	{
+		get
+		{
+			using (ContextData<DialogNodeDataContext>.Request().Setup(this))
+			{
+				return Text;
+			}
+		}
+	}
+
+	public bool HasAnimationOverride => m_AnimationOverride?.Exists() ?? false;
 
 	public BlueprintUnit Listener => m_Listener?.Get();
 
 	public LocalizedString LocalizedStringText => Text;
 
 	SoulMarkShift ISoulMarkShiftProvider.SoulMarkShift => SoulMarkShift;
+
+	[CanBeNull]
+	public AnimationClipWrapper LoadAnimationOverride()
+	{
+		return m_AnimationOverride?.Load();
+	}
 
 	public override bool CanShow()
 	{

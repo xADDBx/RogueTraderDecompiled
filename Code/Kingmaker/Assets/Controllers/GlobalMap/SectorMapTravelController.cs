@@ -8,6 +8,8 @@ using Kingmaker.Controllers.GlobalMap;
 using Kingmaker.Controllers.Interfaces;
 using Kingmaker.DialogSystem.Blueprints;
 using Kingmaker.ElementsSystem;
+using Kingmaker.EntitySystem;
+using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameCommands;
 using Kingmaker.GameModes;
 using Kingmaker.Globalmap.Blueprints;
@@ -15,13 +17,14 @@ using Kingmaker.Globalmap.Blueprints.SectorMap;
 using Kingmaker.Globalmap.SectorMap;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.Utility;
 using Kingmaker.Utility.DotNetExtensions;
 using UnityEngine;
 
 namespace Kingmaker.Assets.Controllers.GlobalMap;
 
-public class SectorMapTravelController : IControllerEnable, IController, IControllerDisable, IControllerTick
+public class SectorMapTravelController : IControllerEnable, IController, IControllerDisable, IControllerTick, IAreaHandler, ISubscriber
 {
 	private TimeSpan m_TravelStartedTime;
 
@@ -61,6 +64,10 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 
 	private TimeSpan m_LastEventEnded;
 
+	private Player m_Player;
+
+	private AreaPersistentState m_ArrivalAreaState;
+
 	public SectorMapObjectEntity From => m_From;
 
 	public SectorMapObjectEntity To => m_To;
@@ -74,6 +81,17 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		m_IsTravelling = Game.Instance.Player.WarpTravelState.IsInWarpTravel && !Game.Instance.Player.CombatRandomEncounterState.IsInCombatRandomEncounter;
 		m_From = Game.Instance.State.SectorMapObjects.FirstOrDefault((SectorMapObjectEntity point) => point.Blueprint == Game.Instance.Player.WarpTravelState.TravelStart);
 		m_To = Game.Instance.State.SectorMapObjects.FirstOrDefault((SectorMapObjectEntity point) => point.Blueprint == Game.Instance.Player.WarpTravelState.TravelDestination);
+		if (m_Player != Game.Instance.Player)
+		{
+			m_Player = Game.Instance.Player;
+			m_LastEventEnded = TimeSpan.Zero;
+			m_WaitingForEndAnimationToStop = false;
+			m_ArrivalAreaState = Game.Instance.LoadedAreaState;
+			if (m_Player.WarpTravelState.IsArrivalPending && m_Player.SavedInArea != Game.Instance.CurrentlyLoadedArea)
+			{
+				DropArrival();
+			}
+		}
 		if (m_IsTravelling)
 		{
 			ResumeTravel();
@@ -86,6 +104,18 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		{
 			PauseTravel();
 		}
+	}
+
+	public void OnAreaBeginUnloading()
+	{
+		if (Game.Instance.Player.WarpTravelState.IsArrivalPending)
+		{
+			DropArrival();
+		}
+	}
+
+	public void OnAreaDidLoad()
+	{
 	}
 
 	public TickType GetTickType()
@@ -114,15 +144,26 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 
 	private bool TryRunOncePerTravelEvent()
 	{
-		if (Game.Instance.Player.WarpTravelState.TriggeredEtude != null)
+		BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> etude = Game.Instance.Player.WarpTravelState.TriggeredEtude;
+		if (etude != null && !IsArrivalEtude(etude))
 		{
 			EventBus.RaiseEvent(delegate(ISectorMapWarpTravelEventHandler h)
 			{
-				h.HandleStartEventInTheMiddleOfJump(Game.Instance.Player.WarpTravelState.TriggeredEtude);
+				h.HandleStartEventInTheMiddleOfJump(etude);
 			});
 			return true;
 		}
 		return false;
+	}
+
+	private static bool IsArrivalEtude(BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> etude)
+	{
+		EtudeTriggerActionInWarpDelayed etudeTriggerActionInWarpDelayed = etude.Get();
+		if (etudeTriggerActionInWarpDelayed == null)
+		{
+			return false;
+		}
+		return etudeTriggerActionInWarpDelayed.TimeToStart == EtudeTriggerActionInWarpDelayed.TimeToStartAction.AfterTravelFinished;
 	}
 
 	private bool TryRunRandomEncounter()
@@ -137,20 +178,11 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 
 	private void ProcessBookEvent()
 	{
-		BlueprintSectorMapPointStarSystem blueprintSectorMapPointStarSystem = m_To.View.Blueprint as BlueprintSectorMapPointStarSystem;
-		BlueprintDialog blueprintDialog = blueprintSectorMapPointStarSystem?.OverrideBookEvent?.Get();
-		if (blueprintDialog != null)
+		if (!m_StartedBookEvent && !IsBookEventDeferred() && TryStartBookEvent())
 		{
-			ConditionsChecker bookEventConditions = blueprintSectorMapPointStarSystem.BookEventConditions;
-			if ((bookEventConditions == null || bookEventConditions.Check()) && !m_StartedBookEvent)
-			{
-				DialogData data = DialogController.SetupDialogWithoutTarget(blueprintDialog, null);
-				Game.Instance.DialogController.StartDialog(data);
-				m_StartedBookEvent = true;
-				return;
-			}
+			m_StartedBookEvent = true;
 		}
-		if (m_To.View.StarSystemToTransit == null)
+		else if (m_To.View.StarSystemToTransit == null)
 		{
 			m_To = m_From ?? Game.Instance.State.SectorMapObjects.FirstOrDefault((SectorMapObjectEntity point) => point.View.Blueprint == BlueprintRoot.Instance.SectorMapArea.DefaultStarSystem.Get());
 			Game.Instance.Player.WarpTravelState.TravelDestination = m_To?.Blueprint;
@@ -159,6 +191,79 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		else
 		{
 			StopTravel();
+		}
+	}
+
+	private bool IsBookEventDeferred()
+	{
+		if (IsArrivalEtude(Game.Instance.Player.WarpTravelState.TriggeredEtude))
+		{
+			return m_To.View.StarSystemToTransit != null;
+		}
+		return false;
+	}
+
+	private bool TryStartBookEvent()
+	{
+		BlueprintSectorMapPointStarSystem blueprintSectorMapPointStarSystem = m_To.View.Blueprint as BlueprintSectorMapPointStarSystem;
+		BlueprintDialog blueprintDialog = blueprintSectorMapPointStarSystem?.OverrideBookEvent?.Get();
+		if (blueprintDialog != null)
+		{
+			ConditionsChecker bookEventConditions = blueprintSectorMapPointStarSystem.BookEventConditions;
+			if (bookEventConditions == null || bookEventConditions.Check())
+			{
+				DialogData data = DialogController.SetupDialogWithoutTarget(blueprintDialog, null);
+				Game.Instance.DialogController.StartDialog(data);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void ProcessArrival()
+	{
+		if (LoadingProcess.Instance.IsLoadingInProcess || (CurrentTime - m_LastEventEnded).TotalSeconds <= (double)Game.Instance.SectorMapController.VisualParameters.WaitBetweenEtudeEventsInSeconds)
+		{
+			return;
+		}
+		WarpTravelState warpTravelState = Game.Instance.Player.WarpTravelState;
+		if (m_To == null || m_ArrivalAreaState != Game.Instance.LoadedAreaState)
+		{
+			DropArrival();
+			return;
+		}
+		m_LastEventEnded = CurrentTime;
+		if (warpTravelState.TriggeredEtude != null)
+		{
+			BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> etude = warpTravelState.TriggeredEtude;
+			warpTravelState.TriggeredEtude = null;
+			EventBus.RaiseEvent(delegate(ISectorMapWarpTravelEventHandler h)
+			{
+				h.HandleStartEventInTheMiddleOfJump(etude);
+			});
+			return;
+		}
+		if (warpTravelState.IsArrivalBookEventPending)
+		{
+			warpTravelState.IsArrivalBookEventPending = false;
+			if (TryStartBookEvent())
+			{
+				return;
+			}
+		}
+		warpTravelState.IsArrivalPending = false;
+		HandleWarpTravelEffectStopped();
+	}
+
+	private void DropArrival()
+	{
+		WarpTravelState warpTravelState = Game.Instance.Player.WarpTravelState;
+		warpTravelState.TriggeredEtude = null;
+		warpTravelState.IsArrivalPending = false;
+		warpTravelState.IsArrivalBookEventPending = false;
+		if (m_To?.View.StarSystemToTransit is BlueprintStarSystemMap item)
+		{
+			Game.Instance.Player.StarSystemsState.StarSystemsToVisit.Remove(item);
 		}
 	}
 
@@ -183,7 +288,14 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		if (m_WaitingForEndAnimationToStop && (CurrentTime - m_TravelStopped).TotalSeconds > (double)Game.Instance.SectorMapController.VisualParameters.WaitWarpTravelToEndInSeconds)
 		{
 			m_WaitingForEndAnimationToStop = false;
-			HandleWarpTravelEffectStopped();
+			if (!Game.Instance.Player.WarpTravelState.IsArrivalPending)
+			{
+				HandleWarpTravelEffectStopped();
+			}
+		}
+		if (!m_WaitingForEndAnimationToStop && Game.Instance.Player.WarpTravelState.IsArrivalPending)
+		{
+			ProcessArrival();
 		}
 	}
 
@@ -247,7 +359,13 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		{
 			h.HandleWarpTravelStopped();
 		}, isCheckRuntime: true);
-		if (warpTravelState.TriggeredEtude != null)
+		if (IsArrivalEtude(warpTravelState.TriggeredEtude))
+		{
+			warpTravelState.IsArrivalPending = true;
+			warpTravelState.IsArrivalBookEventPending = true;
+			m_ArrivalAreaState = Game.Instance.LoadedAreaState;
+		}
+		else if (warpTravelState.TriggeredEtude != null)
 		{
 			warpTravelState.EtudesInWarpQueue.Remove(Game.Instance.Player.WarpTravelState.TriggeredEtude);
 			warpTravelState.TriggeredEtude = null;
@@ -342,6 +460,10 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 	private void SetupWarpTravel(SectorMapObjectEntity from, SectorMapObjectEntity to)
 	{
 		WarpTravelState warpTravelState = Game.Instance.Player.WarpTravelState;
+		if (warpTravelState.IsArrivalPending)
+		{
+			DropArrival();
+		}
 		m_Passage = Game.Instance.SectorMapController.FindPassageBetween(from, to);
 		m_TravelDuration = m_Passage.DurationInDays;
 		m_From = from;

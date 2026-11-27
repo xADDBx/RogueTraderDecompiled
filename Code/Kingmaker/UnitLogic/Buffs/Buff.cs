@@ -212,13 +212,27 @@ public sealed class Buff : UnitFact<BlueprintBuff>, IInitiativeHolder, IFactWith
 	{
 		get
 		{
-			if (!base.Hidden && !base.Blueprint.IsHiddenInUI)
+			if (!base.Hidden && !IsHiddenInUI)
 			{
 				return IsSuppressed;
 			}
 			return true;
 		}
 	}
+
+	public BlueprintBuff.Flags EffectiveFlags => base.Owner?.GetOptional<UnitPartBuffFlagsOverride>()?.GetEffectiveFlags(base.Blueprint) ?? base.Blueprint.FlagsMask;
+
+	public bool IsHiddenInUI => (EffectiveFlags & BlueprintBuff.Flags.HiddenInUi) != 0;
+
+	public bool StayOnDeath => (EffectiveFlags & BlueprintBuff.Flags.StayOnDeath) != 0;
+
+	public bool ShowInLogOnlyOnYourself => (EffectiveFlags & BlueprintBuff.Flags.ShowInLogOnlyOnYourself) != 0;
+
+	public bool DynamicDamage => (EffectiveFlags & BlueprintBuff.Flags.DynamicDamage) != 0;
+
+	public bool ShowInDialogue => (EffectiveFlags & BlueprintBuff.Flags.ShowInDialogue) != 0;
+
+	public bool IsStarshipBuff => (EffectiveFlags & BlueprintBuff.Flags.IsStarshipBuff) != 0;
 
 	Initiative IInitiativeHolder.Initiative => Initiative;
 
@@ -289,10 +303,9 @@ public sealed class Buff : UnitFact<BlueprintBuff>, IInitiativeHolder, IFactWith
 		Initiative initiative = ((TurnController.IsInTurnBasedCombat() && mechanicEntity != null && mechanicEntity.IsInCombat) ? mechanicEntity.Initiative : null);
 		Initiative.Value = initiative?.Value ?? 0f;
 		Initiative.Order = initiative?.Order ?? 0;
-		MechanicEntity currentUnit = Game.Instance.TurnController.CurrentUnit;
-		if (initiative != null && initiative.TurnOrderPriority >= currentUnit?.Initiative.TurnOrderPriority)
+		if (initiative != null)
 		{
-			Initiative.LastTurn = Game.Instance.TurnController.GameRound;
+			Initiative.MarkActedIfReachedCurrentTurnOrderPosition();
 		}
 	}
 
@@ -303,6 +316,10 @@ public sealed class Buff : UnitFact<BlueprintBuff>, IInitiativeHolder, IFactWith
 
 	protected override void OnDeactivate()
 	{
+		EventBus.RaiseEvent(delegate(IBuffEffectHandler h)
+		{
+			h.OnBuffEffectRemoved(this);
+		});
 		ClearParticleEffect();
 	}
 
@@ -401,7 +418,15 @@ public sealed class Buff : UnitFact<BlueprintBuff>, IInitiativeHolder, IFactWith
 		}
 		foreach (BuffSpawnFx component in base.Blueprint.GetComponents<BuffSpawnFx>())
 		{
-			component.Spawn(Context, Context.MainTarget, component.DestroyOnDeAttach ? SureTrailFxList() : null);
+			if (component.DestroyOnDeAttach)
+			{
+				List<GameObject> trailList = SureTrailFxList();
+				component.Spawn(Context, Context.MainTarget, trailList, () => m_TrailFxObjects == trailList);
+			}
+			else
+			{
+				component.Spawn(Context, Context.MainTarget);
+			}
 		}
 		m_trailFXObjectsSpawned = true;
 	}
@@ -441,10 +466,6 @@ public sealed class Buff : UnitFact<BlueprintBuff>, IInitiativeHolder, IFactWith
 
 	public void ClearParticleEffect()
 	{
-		EventBus.RaiseEvent(delegate(IBuffEffectHandler h)
-		{
-			h.OnBuffEffectRemoved(this);
-		});
 		if (m_ManagedEffects == null || m_ManagedEffects.Count <= 0)
 		{
 			return;

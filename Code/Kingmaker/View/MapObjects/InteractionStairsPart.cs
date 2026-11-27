@@ -15,6 +15,27 @@ namespace Kingmaker.View.MapObjects;
 
 public class InteractionStairsPart : InteractionPart<InteractionStairsSettings>, IHashable
 {
+	private bool HasActiveLink
+	{
+		get
+		{
+			if (base.Settings.NodeLink != null && base.Settings.NodeLink.isActiveAndEnabled && base.Settings.NodeLink.StartNode != null)
+			{
+				return base.Settings.NodeLink.EndNode != null;
+			}
+			return false;
+		}
+	}
+
+	public override bool CanInteract()
+	{
+		if (HasActiveLink)
+		{
+			return base.CanInteract();
+		}
+		return false;
+	}
+
 	protected override UIInteractionType GetDefaultUIType()
 	{
 		return UIInteractionType.Action;
@@ -40,7 +61,7 @@ public class InteractionStairsPart : InteractionPart<InteractionStairsSettings>,
 	private static void MoveOnStairs(BaseUnitEntity selectedUnit, Vector3 posToMove)
 	{
 		Vector3 defaultDirection = ClickGroundHandler.GetDefaultDirection(posToMove);
-		List<BaseUnitEntity> selectedUnits = Game.Instance.SelectionCharacter.SelectedUnits.Where((BaseUnitEntity u) => u.IsDirectlyControllable() && !u.MovementAgent.IsTraverseInProgress).ToList();
+		List<BaseUnitEntity> selectedUnits = Game.Instance.SelectionCharacter.SelectedUnits.Where((BaseUnitEntity u) => u.IsDirectlyControllable()).ToList();
 		List<BaseUnitEntity> allUnits = Game.Instance.Player.PartyAndPets.Where((BaseUnitEntity c) => c.IsDirectlyControllable()).ToList();
 		UnitCommandsRunner.MoveSelectedUnitsToPointRT(selectedUnit, posToMove, defaultDirection, isControllerGamepad: false, anchorOnMainUnit: true, preview: false, 1f, selectedUnits, null, allUnits);
 	}

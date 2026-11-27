@@ -9,7 +9,7 @@ public static class AllCheats
 {
 	public static readonly List<CheatMethodInfoInternal> Methods = new List<CheatMethodInfoInternal>
 	{
-		new CheatMethodInfoInternal(new Action(OwlcatModificationsManager.CheatReloadData), "void CheatReloadData()", "reload_modifications_data", "Reload data for all modifications", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void")
+		new CheatMethodInfoInternal(new Action(OwlcatModificationsManager.CheatReloadData), "void CheatReloadData()", "reload_modifications_data", "Reload data for all modifications", "", ExecutionPolicy.PlayMode, new CheatParameter[0], "void", "System")
 	};
 
 	public static readonly List<CheatPropertyInfoInternal> Properties = new List<CheatPropertyInfoInternal>();

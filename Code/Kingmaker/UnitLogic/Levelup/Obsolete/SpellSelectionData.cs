@@ -168,7 +168,7 @@ public class SpellSelectionData : IUIDataProvider
 	{
 		if (ExtraByStat)
 		{
-			int num = unit.Stats.GetStat(Spellbook.CastingAttribute).PermanentValue / 2 - 5;
+			int num = unit.Stats.GetStatRaw(Spellbook.CastingAttribute).PermanentValue / 2 - 5;
 			int num2 = 3 + num;
 			if (ExtraSelected.Length != num2 && num2 >= 0)
 			{

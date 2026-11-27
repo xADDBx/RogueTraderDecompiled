@@ -252,7 +252,7 @@ public class SurfaceHUDConsoleView : ViewBase<SurfaceHUDVM>, IGameModeHandler, I
 
 	protected virtual void InternalUpdate()
 	{
-		if (!(Game.Instance.CurrentMode != GameModeType.Cutscene) && !m_IsSkipCutsceneHintActive.Value && Input.anyKeyDown)
+		if (!(Game.Instance.CurrentMode != GameModeType.Cutscene) && !m_IsSkipCutsceneHintActive.Value && (Input.anyKeyDown || (GamePad.Instance.Player != null && GamePad.Instance.Player.GetAnyButtonDown())))
 		{
 			ShowSkipHint();
 		}

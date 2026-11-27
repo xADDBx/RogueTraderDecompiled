@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
+using Kingmaker.Blueprints;
+using Kingmaker.Controllers;
 using Kingmaker.Controllers.Interfaces;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem;
@@ -14,6 +16,7 @@ using Kingmaker.UI.Models.Log.GameLogEventInsertPatterns;
 using Kingmaker.UI.Models.Log.GameLogEventInsertPatterns.AddPatterns;
 using Kingmaker.UI.Models.Log.GameLogEventInsertPatterns.MergeEvent.Comparers;
 using Kingmaker.UI.Models.Log.GameLogEventInsertPatterns.PostAddPatterns;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.Utility.DotNetExtensions;
 using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.Core.Utility.Locator;
@@ -42,6 +45,8 @@ public class GameLogController : IControllerStart, IController, IControllerEnabl
 			return m_Controller.GetEventFromQueue(pred);
 		}
 	}
+
+	private const double StaleAbilityEventSeconds = 30.0;
 
 	private static readonly Type[] GameEventsHandlerTypes;
 
@@ -117,7 +122,7 @@ public class GameLogController : IControllerStart, IController, IControllerEnabl
 			for (int j = 0; j < m_EventsQueue.Count; j++)
 			{
 				GameLogEvent gameLogEvent = m_EventsQueue[j];
-				if (!gameLogEvent.IsReady)
+				if (!gameLogEvent.IsReady && !TryReleaseStaleAbilityEvent(gameLogEvent))
 				{
 					break;
 				}
@@ -140,6 +145,47 @@ public class GameLogController : IControllerStart, IController, IControllerEnabl
 			}
 		}
 		m_EventsQueue.RemoveAll((GameLogEvent i) => i == null);
+	}
+
+	private static bool TryReleaseStaleAbilityEvent(GameLogEvent @event)
+	{
+		if (!(@event is GameLogEventAbility { Context: var context } gameLogEventAbility))
+		{
+			return false;
+		}
+		string text;
+		if (!IsAbilityProcessAlive(context))
+		{
+			text = "its execution process is gone";
+		}
+		else
+		{
+			if (!((Game.Instance.TimeController.GameTime - context.CastTime).TotalSeconds > 30.0))
+			{
+				return false;
+			}
+			text = $"timeout {30.0}s";
+		}
+		PFLog.UI.Error("GameLog: ability event released without the cast's end (" + text + "): " + $"{context?.AbilityBlueprint.NameSafe()} by {context?.MaybeCaster}");
+		gameLogEventAbility.ForceReady();
+		return true;
+	}
+
+	private static bool IsAbilityProcessAlive([CanBeNull] AbilityExecutionContext context)
+	{
+		ReadonlyList<AbilityExecutionProcess>? readonlyList = Game.Instance.AbilityExecutor?.Abilities;
+		if (context == null || !readonlyList.HasValue)
+		{
+			return false;
+		}
+		foreach (AbilityExecutionProcess item in readonlyList.Value)
+		{
+			if (item.Context == context)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	void IRulebookEventAboutToTriggerHook.OnBeforeEventAboutToTrigger(IRulebookEvent rule)

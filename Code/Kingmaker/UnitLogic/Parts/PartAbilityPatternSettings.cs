@@ -40,7 +40,15 @@ public class PartAbilityPatternSettings : UnitPart, IHashable
 		}
 		if (abilityAoEPatternProvider == null)
 		{
-			abilityAoEPatternProvider = ability.Blueprint.PatternSettings ?? currentPattern;
+			abilityAoEPatternProvider = ability.Blueprint.PatternSettings;
+		}
+		if (abilityAoEPatternProvider == null)
+		{
+			abilityAoEPatternProvider = ability.Blueprint.PatternProviderPerCast?.GetPatternProvider(ability);
+		}
+		if (abilityAoEPatternProvider == null)
+		{
+			abilityAoEPatternProvider = currentPattern;
 		}
 		AoEPattern pattern = abilityAoEPatternProvider?.OriginalPattern;
 		if (abilityPatternSettingsOptional != null && abilityAoEPatternProvider != null)

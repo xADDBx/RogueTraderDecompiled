@@ -36,7 +36,7 @@ public class AbilityRequirementHasCondition : BlueprintComponent, IAbilityRestri
 	public string GetAbilityRestrictionUIText()
 	{
 		LocalizedString obj = (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.HasForbiddenCondition : BlueprintRoot.Instance.LocalizedTexts.Reasons.NoRequiredCondition);
-		string conditions = string.Join(", ", Conditions.Select(UIUtilityTexts.GetConditionText));
+		string conditions = UIUtilityTexts.JoinLocalized(Conditions.Select(UIUtilityTexts.GetConditionText));
 		return obj.ToString(delegate
 		{
 			GameLogContext.Text = conditions;

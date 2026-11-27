@@ -1,4 +1,5 @@
 using System;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.Code.Enums.Helper;
@@ -79,7 +80,7 @@ public class ContextActionJumpToTarget : ContextActionMove
 
 	protected override void RunAction()
 	{
-		CustomGridNodeBase startPoint = base.Caster.Position.GetNearestNodeXZ();
+		CustomGridNodeBase startPoint = base.Caster.Position.GetNearestNodeXZ(base.Caster);
 		Vector3 targetPointValue = m_TargetPoint.GetValue();
 		CustomGridNodeBase endPoint = GetEndNode(targetPointValue, base.Caster, base.Caster.Position);
 		UnitJumpMoveController.TryStartJump(base.Caster, startPoint.CellDistanceTo(endPoint), endPoint?.Vector3Position ?? targetPointValue, m_directJump, m_JumpSubType, m_Speed);
@@ -100,13 +101,16 @@ public class ContextActionJumpToTarget : ContextActionMove
 		AbilityData abilityData = CreateAbility(m_Spell, base.Context.SourceAbilityContext);
 		ItemEntityWeapon maybeWeapon = baseUnitEntity.Body.PrimaryHand.MaybeWeapon;
 		ItemEntityWeapon maybeWeapon2 = baseUnitEntity.Body.SecondaryHand.MaybeWeapon;
-		ItemEntityWeapon overrideWeapon = ((!UseSpecificWeaponClassification) ? (maybeWeapon ?? maybeWeapon2) : ((maybeWeapon?.Blueprint.Classification == Classification) ? maybeWeapon : maybeWeapon2));
+		ItemEntityWeapon itemEntityWeapon = ((!UseSpecificWeaponClassification) ? (maybeWeapon ?? maybeWeapon2) : ((maybeWeapon?.Blueprint.Classification == Classification) ? maybeWeapon : maybeWeapon2));
 		AnimationActionHandle animationActionHandle = base.Caster.MaybeAnimationManager?.CurrentAction;
 		if (animationActionHandle != null && animationActionHandle.Action is UnitAnimationAction { Type: UnitAnimationType.LocoMotion })
 		{
 			animationActionHandle = null;
 		}
-		abilityData.OverrideWeapon = overrideWeapon;
+		if (itemEntityWeapon != null)
+		{
+			abilityData.OverrideWeapon = itemEntityWeapon;
+		}
 		UnitUseAbilityParams cmdParams = new UnitUseAbilityParams(abilityData, m_CastOnSelf ? ((TargetWrapper)baseUnitEntity) : base.Context.MainTarget)
 		{
 			FreeAction = true,
@@ -117,18 +121,15 @@ public class ContextActionJumpToTarget : ContextActionMove
 
 	private AbilityData CreateAbility(BlueprintAbilityReference ability, AbilityExecutionContext context)
 	{
-		return new AbilityData(ability, context.Caster)
-		{
-			OverrideWeapon = context.Ability.Weapon
-		};
+		return AbilityData.CreateSubAbility(ability, context.Caster, context.Ability.Weapon);
 	}
 
 	private CustomGridNodeBase GetEndNode(Vector3 targetPosition, MechanicEntity caster, Vector3 casterPosition)
 	{
-		CustomGridNodeBase nearestNodeXZ = casterPosition.GetNearestNodeXZ();
-		CustomGridNodeBase nearestNodeXZ2 = targetPosition.GetNearestNodeXZ();
-		int num = m_Cells.Calculate(base.Context);
-		CustomGridNodeBase customGridNodeBase = (m_directJump ? nearestNodeXZ2 : (m_FromPoint ? (targetPosition + (casterPosition - targetPosition).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ() : (casterPosition + (targetPosition - casterPosition).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ()));
+		CustomGridNodeBase nearestNodeXZ = casterPosition.GetNearestNodeXZ(caster);
+		CustomGridNodeBase nearestNodeXZ2 = targetPosition.GetNearestNodeXZ(caster);
+		int num = ((!m_directJump) ? m_Cells.Calculate(base.Context) : 0);
+		CustomGridNodeBase customGridNodeBase = (m_directJump ? nearestNodeXZ2 : (m_FromPoint ? (targetPosition + (casterPosition - targetPosition).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ(caster) : (casterPosition + (targetPosition - casterPosition).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ(caster)));
 		if (m_EndInTargetPoint && nearestNodeXZ.CellDistanceTo(nearestNodeXZ2) < num)
 		{
 			customGridNodeBase = nearestNodeXZ2;
@@ -211,14 +212,29 @@ public class ContextActionJumpToTarget : ContextActionMove
 	{
 		if (caster.CanStandHere(node) && (CanJumpInPlace || node != startPoint))
 		{
-			return startPoint.Area == node.Area;
+			return IsReachableArea(caster, startPoint, node);
 		}
 		return false;
 	}
 
+	private static bool IsReachableArea(MechanicEntity caster, CustomGridNodeBase startPoint, CustomGridNodeBase node)
+	{
+		if (startPoint.Area != node.Area)
+		{
+			return caster.CanEnterUnwalkableNode(node);
+		}
+		return true;
+	}
+
+	[CanBeNull]
+	public CustomGridNodeBase GetLandingNode(TargetWrapper target, MechanicEntity caster, Vector3 casterPosition)
+	{
+		return GetEndNode(target.HasEntity ? target.Entity.Position : target.Point, caster, casterPosition);
+	}
+
 	public override bool IsValidToCast(TargetWrapper target, MechanicEntity caster, Vector3 casterPosition)
 	{
-		return GetEndNode(target.HasEntity ? target.Entity.Position : target.Point, caster, casterPosition) != null;
+		return GetLandingNode(target, caster, casterPosition) != null;
 	}
 
 	private static bool IsConnectedToTarget(NodeList candidateNodes, NodeList targetNodes)

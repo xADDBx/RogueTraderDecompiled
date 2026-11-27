@@ -35,13 +35,17 @@ public class TaskNodeFindBetterPlace : TaskNode
 	{
 		DecisionContext decisionContext = blackboard.DecisionContext;
 		decisionContext.IsMoveCommand = true;
-		AiAreaScanner.PathData unitMoveVariants = decisionContext.UnitMoveVariants;
+		AiAreaScanner.PathData pathData = decisionContext.UnitMoveVariants;
 		GraphNode node = AstarPath.active.GetNearest(decisionContext.Unit.Position).node;
 		decisionContext.FoundBetterPlace = default(DecisionContext.BetterPlace);
 		AILogger.Instance.Log(AILogNode.Start(this));
 		Stopwatch stopwatch = new Stopwatch();
 		stopwatch.Start();
 		List<CustomGridNodeBase> list = GetEnableToEndTurnNodes(decisionContext).EmptyIfNull().ToList();
+		if (!pathData.IsZero && !CanAffordStep(decisionContext, pathData))
+		{
+			list.RemoveAll((CustomGridNodeBase n) => n != pathData.startCell.Node);
+		}
 		if (list.Empty())
 		{
 			AILogger.Instance.Log(new AILogReason(AILogReasonType.AcceptableNodesNotFound));
@@ -49,7 +53,7 @@ public class TaskNodeFindBetterPlace : TaskNode
 			base.FailReason = "No enable to end turn nodes was found";
 			return Status.Failure;
 		}
-		if (!unitMoveVariants.cells.TryGetValue(list.First(), out var _))
+		if (!pathData.cells.TryGetValue(list.First(), out var _))
 		{
 			AILogger.Instance.Log(new AILogReason(AILogReasonType.UnreachableNode, list.First()));
 			decisionContext.IsMoveCommand = false;
@@ -64,15 +68,19 @@ public class TaskNodeFindBetterPlace : TaskNode
 		AILogger.Instance.Log(new AILogElapsed(stopwatch.ElapsedMilliseconds));
 		if (num)
 		{
-			WarhammerPathAiCell bestCell = unitMoveVariants.cells[highestScoreNode];
-			while (bestCell.Length > decisionContext.Unit.CombatState.ActionPointsBlue)
+			WarhammerPathAiCell bestCell = pathData.cells[highestScoreNode];
+			while (bestCell.Length > decisionContext.Unit.CombatState.ActionPointsBlue && bestCell.ParentNode != null)
 			{
 				AILogger.Instance.Log(AILogPositionSearch.FoundButTrim(AILogPositionSearch.PositionType.Better, bestCell.Node));
-				bestCell = unitMoveVariants.cells[bestCell.ParentNode];
+				if (!pathData.cells.TryGetValue(bestCell.ParentNode, out var value2))
+				{
+					break;
+				}
+				bestCell = value2;
 			}
 			decisionContext.FoundBetterPlace = new DecisionContext.BetterPlace
 			{
-				PathData = unitMoveVariants,
+				PathData = pathData,
 				BestCell = bestCell
 			};
 			AILogger.Instance.Log(AILogPositionSearch.Found(AILogPositionSearch.PositionType.Better, bestCell.Node));
@@ -83,10 +91,10 @@ public class TaskNodeFindBetterPlace : TaskNode
 		{
 			decisionContext.FoundBetterPlace = new DecisionContext.BetterPlace
 			{
-				PathData = unitMoveVariants,
-				BestCell = unitMoveVariants.startCell
+				PathData = pathData,
+				BestCell = pathData.startCell
 			};
-			AILogger.Instance.Log(new AILogReason(AILogReasonType.AlreadyOnBestPosition, unitMoveVariants.startCell.Node));
+			AILogger.Instance.Log(new AILogReason(AILogReasonType.AlreadyOnBestPosition, pathData.startCell.Node));
 			decisionContext.IsMoveCommand = false;
 			return Status.Success;
 		}
@@ -147,6 +155,19 @@ public class TaskNodeFindBetterPlace : TaskNode
 				yield return item;
 			}
 		}
+	}
+
+	private static bool CanAffordStep(DecisionContext context, AiAreaScanner.PathData pathData)
+	{
+		float actionPointsBlue = context.Unit.CombatState.ActionPointsBlue;
+		foreach (var (graphNode2, warhammerPathAiCell2) in pathData.cells)
+		{
+			if (graphNode2 != pathData.startCell.Node && warhammerPathAiCell2.Length <= actionPointsBlue)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private bool CanStopAtNode(DecisionContext context, GraphNode node)

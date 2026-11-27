@@ -41,6 +41,10 @@ public class VisualEffectState : UnitFactComponentDelegate, IHashable
 	protected override void OnActivateOrPostLoad()
 	{
 		base.OnActivate();
+		if (base.Owner.IsPreview)
+		{
+			return;
+		}
 		m_OwnerBuff = base.Fact as Buff;
 		if (BlueprintRoot.Instance.WarhammerRoot.PostProcessingEffectsLibrary.GetEffectWwiseEvents.TryGetValue(m_VisualStateEffectType, out m_SoundEventReferences))
 		{
@@ -66,12 +70,19 @@ public class VisualEffectState : UnitFactComponentDelegate, IHashable
 	protected override void OnFactAttached()
 	{
 		base.OnFactAttached();
-		m_OwnerBuff = base.Fact as Buff;
+		if (!base.Owner.IsPreview)
+		{
+			m_OwnerBuff = base.Fact as Buff;
+		}
 	}
 
 	protected override void OnDeactivate()
 	{
 		base.OnDeactivate();
+		if (base.Owner.IsPreview)
+		{
+			return;
+		}
 		if (m_SoundEventReferences != null)
 		{
 			if (m_UseWeatherEffect)

@@ -39,7 +39,7 @@ public class AbilityTargetHasCondition : BlueprintComponent, IAbilityTargetRestr
 
 	public string GetAbilityTargetRestrictionUIText(AbilityData ability, TargetWrapper target, Vector3 casterPosition)
 	{
-		return (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoCondition : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasCondition).ToString(delegate
+		return (Not ? BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasCondition : BlueprintRoot.Instance.LocalizedTexts.Reasons.TargetHasNoCondition).ToString(delegate
 		{
 			GameLogContext.Text = UIUtilityTexts.GetConditionText(Condition);
 		});

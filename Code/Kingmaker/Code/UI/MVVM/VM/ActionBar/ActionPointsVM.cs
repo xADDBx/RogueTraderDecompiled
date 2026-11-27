@@ -116,14 +116,14 @@ public class ActionPointsVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 	{
 		if (m_UnitUIWrapper.MechanicEntity != null && m_UnitUIWrapper.CombatState != null)
 		{
-			MaxBlueAP.Value = ((m_UnitUIWrapper.CombatState.ActionPointsBlue <= (float)m_UnitUIWrapper.CombatState.WarhammerInitialAPBlue.ModifiedValue) ? ((float)m_UnitUIWrapper.CombatState.WarhammerInitialAPBlue.ModifiedValue) : m_UnitUIWrapper.CombatState.ActionPointsBlue);
+			MaxBlueAP.Value = Mathf.Max(m_UnitUIWrapper.CombatState.ActionPointsBlueMax, m_UnitUIWrapper.CombatState.ActionPointsBlue);
 			BlueAP.Value = GetBlueAP();
 			PredictedBlueAP.Value = BlueAP.Value;
 			SpentBlueAP.Value = m_UnitUIWrapper.CombatState.ActionPointsBlueSpentThisTurn;
-			MaxYellowAP.Value = ((m_UnitUIWrapper.CombatState.ActionPointsYellow <= m_UnitUIWrapper.CombatState.WarhammerInitialAPYellow.ModifiedValue) ? m_UnitUIWrapper.CombatState.WarhammerInitialAPYellow.ModifiedValue : m_UnitUIWrapper.CombatState.ActionPointsYellow);
+			MaxYellowAP.Value = Mathf.Max(m_UnitUIWrapper.CombatState.ActionPointsYellowMax, m_UnitUIWrapper.CombatState.ActionPointsYellow);
 			YellowAP.Value = m_UnitUIWrapper.CombatState.ActionPointsYellow;
 			PredictedYellowAP.Value = YellowAP.Value;
-			SpentYellowAP.Value = (MaxYellowAP.Value - (float)m_UnitUIWrapper.CombatState.ActionPointsYellow) / MaxYellowAP.Value * 6f;
+			SpentYellowAP.Value = GetSpentYellowAP();
 		}
 	}
 
@@ -142,8 +142,17 @@ public class ActionPointsVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 			{
 				PredictedYellowAP.Value = YellowAP.Value;
 			}
-			SpentYellowAP.Value = (MaxYellowAP.Value - (float)m_UnitUIWrapper.CombatState.ActionPointsYellow) / MaxYellowAP.Value * 6f;
+			SpentYellowAP.Value = GetSpentYellowAP();
 		}
+	}
+
+	private float GetSpentYellowAP()
+	{
+		if (MaxYellowAP.Value <= 0f || m_UnitUIWrapper.CombatState == null)
+		{
+			return 0f;
+		}
+		return (MaxYellowAP.Value - (float)m_UnitUIWrapper.CombatState.ActionPointsYellow) / MaxYellowAP.Value * 6f;
 	}
 
 	private float GetBlueAP()

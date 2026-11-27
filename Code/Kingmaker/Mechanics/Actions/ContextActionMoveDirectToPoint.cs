@@ -5,8 +5,8 @@ using Kingmaker.Mechanics.Entities;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
-using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Mechanics;
+using Kingmaker.View;
 using UnityEngine;
 
 namespace Kingmaker.Mechanics.Actions;
@@ -42,36 +42,52 @@ public class ContextActionMoveDirectToPoint : ContextActionMove
 
 	protected override void RunAction()
 	{
-		CustomGridNodeBase startPoint = base.Caster.Position.GetNearestNodeXZ();
 		CustomGridNodeBase nearestNodeXZ = m_TargetPoint.GetValue().GetNearestNodeXZ();
 		int num = m_Cells.Calculate(base.Context);
-		CustomGridNodeBase endPoint = (m_FromPoint ? (m_TargetPoint.GetValue() + (base.Caster.Position - m_TargetPoint.GetValue()).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ() : (base.Caster.Position + (m_TargetPoint.GetValue() - base.Caster.Position).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ());
+		CustomGridNodeBase nearestNodeXZ2;
+		CustomGridNodeBase endPoint;
 		if (!m_UseJump)
 		{
-			startPoint = base.TargetEntity.Position.GetNearestNodeXZ();
-			nearestNodeXZ = m_TargetPoint.GetValue().GetNearestNodeXZ();
-			num = m_Cells.Calculate(base.Context);
-			endPoint = (m_FromPoint ? (m_TargetPoint.GetValue() + (base.TargetEntity.Position - m_TargetPoint.GetValue()).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ() : (base.TargetEntity.Position + (m_TargetPoint.GetValue() - base.TargetEntity.Position).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ());
+			nearestNodeXZ2 = base.TargetEntity.Position.GetNearestNodeXZ();
+			endPoint = ((!m_EndInTargetPoint || nearestNodeXZ2.CellDistanceTo(nearestNodeXZ) >= num) ? (m_FromPoint ? (m_TargetPoint.GetValue() + (base.TargetEntity.Position - m_TargetPoint.GetValue()).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ() : (base.TargetEntity.Position + (m_TargetPoint.GetValue() - base.TargetEntity.Position).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ()) : nearestNodeXZ);
 		}
-		if (m_EndInTargetPoint && startPoint.CellDistanceTo(nearestNodeXZ) < num)
+		else
 		{
-			endPoint = nearestNodeXZ;
+			nearestNodeXZ2 = base.Caster.Position.GetNearestNodeXZ();
+			endPoint = ((!m_EndInTargetPoint || nearestNodeXZ2.CellDistanceTo(nearestNodeXZ) >= num) ? (m_FromPoint ? (m_TargetPoint.GetValue() + (base.Caster.Position - m_TargetPoint.GetValue()).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ() : (base.Caster.Position + (m_TargetPoint.GetValue() - base.Caster.Position).normalized * ((float)num * GraphParamsMechanicsCache.GridCellSize)).GetNearestNodeXZ()) : nearestNodeXZ);
 		}
 		if (m_UseJump)
 		{
-			UnitJumpMoveController.TryStartJump(base.Caster, startPoint.CellDistanceTo(endPoint), m_TargetPoint.GetValue());
-			return;
+			JumpMove(nearestNodeXZ2, endPoint);
 		}
-		if (m_UseForceMove)
+		else if (m_UseForceMove)
 		{
-			EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
-			{
-				h.HandleUnitResultPush(startPoint.CellDistanceTo(endPoint), m_TargetPoint.GetValue(), base.Target.Entity, base.Caster);
-			});
-			return;
+			ForceMove(nearestNodeXZ2, endPoint);
 		}
-		UnitEntity targetEntity = base.Target?.Entity as UnitEntity;
-		if (targetEntity == null || !(targetEntity.View != null) || endPoint == null || !targetEntity.CanMove || !GridAreaHelper.TryGetStandableNode(targetEntity, endPoint, num, out var targetNode))
+		else
+		{
+			PathMove(nearestNodeXZ2, endPoint, num);
+		}
+	}
+
+	private void JumpMove(CustomGridNodeBase startPoint, CustomGridNodeBase endPoint)
+	{
+		UnitJumpMoveController.TryStartJump(base.Caster, startPoint.CellDistanceTo(endPoint), m_TargetPoint.GetValue());
+	}
+
+	private void ForceMove(CustomGridNodeBase startPoint, CustomGridNodeBase endPoint)
+	{
+		EventBus.RaiseEvent(delegate(IUnitGetAbilityPush h)
+		{
+			h.HandleUnitResultPush(startPoint.CellDistanceTo(endPoint), m_TargetPoint.GetValue(), base.Target.Entity, base.Caster);
+		});
+	}
+
+	private void PathMove(CustomGridNodeBase startPoint, CustomGridNodeBase endPoint, int distanceInCells)
+	{
+		MechanicEntity mechanicEntity = base.Target?.Entity;
+		UnitEntity targetEntity = mechanicEntity as UnitEntity;
+		if (targetEntity == null || targetEntity.View == null || endPoint == null || !targetEntity.CanMove || !GridAreaHelper.TryGetStandableNode(targetEntity, endPoint, distanceInCells, out var targetNode))
 		{
 			return;
 		}
@@ -79,27 +95,15 @@ public class ContextActionMoveDirectToPoint : ContextActionMove
 		{
 			abstractUnitEntity.LookAt(targetNode.Vector3Position);
 		}
-		targetEntity.Features.CanPassThroughUnits.Retain();
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(targetEntity.View.MovementAgent, targetNode.Vector3Position, limitRangeByActionPoints: false, m_IgnoreThreateningArea);
-		targetEntity.Features.CanPassThroughUnits.Release();
-		warhammerPathPlayer.OverrideBlockMode(targetEntity.View.MovementAgent.Unit ? targetEntity.View.MovementAgent.Unit.BlockMode : warhammerPathPlayer.PathBlockMode);
-		int i;
-		for (i = 0; i < warhammerPathPlayer.path.Count && warhammerPathPlayer.CanTraverse(warhammerPathPlayer.path[i]); i++)
+		MechanicsContext context = base.Context;
+		UnitMovementAgentBase agent = targetEntity.View.MovementAgent;
+		ForcedMoveParams parameters = new ForcedMoveParams(m_ProvokeAttackOfOpportunity, m_IgnoreThreateningArea, passThroughUnits: true);
+		UnitForcedMoveService.Instance.TryMoveToNode(targetEntity, targetNode, parameters, (WarhammerPathPlayer path) => WarhammerPathHelper.ConstructTrimmedTraversablePath(path, agent), delegate
 		{
-		}
-		using (PathDisposable<WarhammerPathPlayer>.Get(warhammerPathPlayer, this))
-		{
-			UnitMoveToProperParams unitMoveToProperParams = new UnitMoveToProperParams(ForcedPath.Construct(warhammerPathPlayer.path.GetRange(0, i)), 0f);
-			if (m_ProvokeAttackOfOpportunity)
-			{
-				unitMoveToProperParams.DisableAttackOfOpportunity.Release();
-			}
-			base.AbilityContext?.TemporarilyBlockLastPathNode(unitMoveToProperParams.ForcedPath, targetEntity);
-			targetEntity?.Commands.Run(unitMoveToProperParams);
 			EventBus.RaiseEvent(delegate(IUnitAbilityNonPushForceMoveHandler h)
 			{
-				h.HandleUnitNonPushForceMove(startPoint.CellDistanceTo(endPoint), base.Context, targetEntity);
+				h.HandleUnitNonPushForceMove(startPoint.CellDistanceTo(endPoint), context, targetEntity);
 			});
-		}
+		});
 	}
 }

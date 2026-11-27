@@ -80,7 +80,7 @@ public class RuleCalculatePsychicPhenomenaEffect : RulebookEvent
 	public override void OnTrigger(RulebookEventContext context)
 	{
 		int value = Game.Instance.TurnController.VeilThicknessCounter.Value;
-		bool flag = AbilityContext.AbilityBlueprint.PsychicPower == PsychicPower.Major;
+		bool flag = AbilityContext.Ability.PsychicPowerLevel == PsychicPower.Major;
 		bool flag2 = AbilityContext.Caster.Facts.Contains(PsychicPhenomenaRoot.SanctionedPsyker);
 		bool flag3 = AbilityContext.Caster.Facts.Contains(PsychicPhenomenaRoot.UnsanctionedPsyker);
 		if (!flag2 && !flag3)

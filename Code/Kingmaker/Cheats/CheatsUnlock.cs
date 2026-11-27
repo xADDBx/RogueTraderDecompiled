@@ -40,27 +40,25 @@ public class CheatsUnlock
 			keyboard.Bind("DebugObjectiveNext", DebugObjectiveNext);
 			keyboard.Bind("DebugObjectivePrevious", DebugObjectivePrevious);
 			keyboard.Bind("DebugObjectiveComplete", DebugObjectiveComplete);
-			SmartConsole.RegisterCommand("lock_flag", LockFlag);
-			SmartConsole.RegisterCommand("lock_flag_all", LockAll);
-			SmartConsole.RegisterCommand("list_flags", ListFlags);
-			SmartConsole.RegisterCommand("objective_give", GiveObjective);
-			SmartConsole.RegisterCommand("objective_fail", FailObjective);
-			SmartConsole.RegisterCommand("unlock_all_stories", UnlockCompanionAllStories);
-			SmartConsole.RegisterCommand("create_all_items", CreateAllItems);
-			SmartConsole.RegisterCommand("fill_preset", "string: fill_preset <bool: select dialog; default=false> <bool: cuesseen; default=false>", FillPreset);
-			SmartConsole.RegisterCommand("toggle_fow", "Switch Fog Of War Enabled flag", ToggleFow);
-			SmartConsole.RegisterCommand("complete_quests", CompleteQuests);
-			SmartConsole.RegisterCommand("recruit_companion", RecruitCompanion);
-			SmartConsole.RegisterCommand("list_all_quests", ListAllQuest);
-			SmartConsole.RegisterCommand("add_feature", CheatAddFeature);
-			SmartConsole.RegisterCommand("set_name", CheatChangeName);
-			SmartConsole.RegisterCommand("etude_start", StartEtude);
-			SmartConsole.RegisterCommand("etude_complete", CompleteEtude);
-			SmartConsole.RegisterCommand("etude_check", CheckEtude);
-			SmartConsole.RegisterCommand("etude_update", UpdateEtudes);
-			SmartConsole.RegisterCommand("etude_uncomplete", UncompleteEtude);
-			SmartConsole.RegisterCommand("ironman_on", TurnIronmanOn);
-			SmartConsole.RegisterCommand("ironman_off", TurnIronmanOff);
+			SmartConsole.RegisterCommand("lock_flag", "Locks the named unlockable flag.", LockFlag);
+			SmartConsole.RegisterCommand("lock_flag_all", "Locks all currently unlocked flags.", LockAll);
+			SmartConsole.RegisterCommand("list_flags", "Logs all unlocked flags on the player with their values.", ListFlags);
+			SmartConsole.RegisterCommand("objective_give", "Gives the named quest objective.", GiveObjective);
+			SmartConsole.RegisterCommand("objective_fail", "Fails the named quest objective (matched by name, path or guid).", FailObjective);
+			SmartConsole.RegisterCommand("unlock_all_stories", "Unlocks all companion stories.", UnlockCompanionAllStories);
+			SmartConsole.RegisterCommand("create_all_items", "Adds one of every item blueprint to the main character's inventory.", CreateAllItems);
+			SmartConsole.RegisterCommand("fill_preset", "Editor-only: overwrites the given BlueprintAreaPreset with the current game state (companions, quests, flags, etudes; optional dialog answers and cues).", FillPreset);
+			SmartConsole.RegisterCommand("toggle_fow", "Toggles Fog of War on/off.", ToggleFow);
+			SmartConsole.RegisterCommand("complete_quests", "Completes all started objectives of every quest in the quest book.", CompleteQuests);
+			SmartConsole.RegisterCommand("recruit_companion", "Recruits a companion by blueprint name; optional bool: true (default) adds as ex-companion, false adds to the party.", RecruitCompanion);
+			SmartConsole.RegisterCommand("list_all_quests", "Copies all quests and objectives (titles and guids) to the clipboard.", ListAllQuest);
+			SmartConsole.RegisterCommand("etude_start", "Starts the named etude.", StartEtude);
+			SmartConsole.RegisterCommand("etude_complete", "Marks the named etude completed.", CompleteEtude);
+			SmartConsole.RegisterCommand("etude_check", "Logs debug info for the named etude.", CheckEtude);
+			SmartConsole.RegisterCommand("etude_update", "Marks all etude conditions dirty to force re-evaluation.", UpdateEtudes);
+			SmartConsole.RegisterCommand("etude_uncomplete", "Unstarts the named etude (removes it from the started set).", UncompleteEtude);
+			SmartConsole.RegisterCommand("ironman_on", "Enables Ironman mode (only-one-save difficulty setting).", TurnIronmanOn);
+			SmartConsole.RegisterCommand("ironman_off", "Disables Ironman mode (only-one-save difficulty setting).", TurnIronmanOff);
 		}
 	}
 
@@ -272,7 +270,7 @@ public class CheatsUnlock
 		}
 	}
 
-	[Cheat(Name = "check_flag")]
+	[Cheat(Name = "check_flag", Description = "Logs the lock status and value of the named unlockable flag.", Category = "Progression")]
 	public static void CheckFlag(string flag = null)
 	{
 		if (flag.IsNullOrEmpty())
@@ -325,7 +323,7 @@ public class CheatsUnlock
 		PFLog.SmartConsole.Log("Quest '" + Utilities.GetBlueprintPath(blueprint) + "' given");
 	}
 
-	[Cheat(Name = "objective_complete", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "objective_complete", Description = "Completes the given quest objective (clue objectives are skipped).", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Quests")]
 	public static void CompleteObjective(BlueprintQuestObjective targetObjective)
 	{
 		foreach (Quest quest in Game.Instance.Player.QuestBook.Quests)
@@ -373,30 +371,36 @@ public class CheatsUnlock
 	{
 	}
 
-	[Cheat(Name = "create_item", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "create_item", Description = "Adds the given item blueprint (quantity) to the main character's inventory.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Items")]
 	public static void CreateItem(BlueprintItem blueprint, int quantity = 1)
 	{
 		GameHelper.GetPlayerCharacter().Inventory.Add(blueprint, quantity);
 	}
 
-	private static void CheatAddFeature(string parameters)
+	[Cheat(Name = "add_feature", Description = "Grants a feature/fact to the picked unit (empty = unit under cursor, else the main character).", Category = "Progression", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[CheatTargetsUnit]
+	public static void CheatAddFeature(BlueprintUnitFact feature, BaseUnitEntity target = null)
 	{
-		BlueprintUnitFact blueprint = Utilities.GetBlueprint<BlueprintUnitFact>(Utilities.GetParamString(parameters, 1, "Can't parse item name from given parameters"));
-		if (blueprint != null)
+		if (feature != null)
 		{
-			(Utilities.GetUnitUnderMouse() ?? GameHelper.GetPlayerCharacter()).AddFact(blueprint);
+			GetTargetUnitForCheat(target).AddFact(feature);
 		}
 	}
 
-	private static void CheatChangeName(string parameters)
+	[Cheat(Name = "set_name", Description = "Renames the picked unit (empty target = unit under cursor, else the main character).", Category = "Debug", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	public static void CheatChangeName(string name = null, BaseUnitEntity target = null)
 	{
-		string paramString = Utilities.GetParamString(parameters, 1, null);
-		BaseUnitEntity entity = Utilities.GetUnitUnderMouse() ?? GameHelper.GetPlayerCharacter();
-		entity.GetDescriptionOptional()?.SetName(paramString);
-		EventBus.RaiseEvent((IBaseUnitEntity)entity, (Action<IUnitNameHandler>)delegate(IUnitNameHandler h)
+		BaseUnitEntity targetUnitForCheat = GetTargetUnitForCheat(target);
+		targetUnitForCheat.GetDescriptionOptional()?.SetName(name);
+		EventBus.RaiseEvent((IBaseUnitEntity)targetUnitForCheat, (Action<IUnitNameHandler>)delegate(IUnitNameHandler h)
 		{
 			h.OnUnitNameChanged();
 		}, isCheckRuntime: true);
+	}
+
+	private static BaseUnitEntity GetTargetUnitForCheat(BaseUnitEntity target)
+	{
+		return target ?? Utilities.GetUnitUnderMouse() ?? GameHelper.GetPlayerCharacter();
 	}
 
 	private static void CreateAllItems(string parameters)
@@ -441,7 +445,7 @@ public class CheatsUnlock
 		}, isCheckRuntime: true);
 	}
 
-	[Cheat(Name = "recruit_main_character", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "recruit_main_character", Description = "Sets the given blueprint unit as the main character (spawns it if not already present).", Category = "Companions", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RecruitMainCharacter(BlueprintUnit unit)
 	{
 		if (unit == null)
@@ -461,7 +465,7 @@ public class CheatsUnlock
 		Game.Instance.Player.SetMainCharacter(mainCharacter);
 	}
 
-	[Cheat(Name = "remove_companion_from_roster", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "remove_companion_from_roster", Description = "Marks the given companion an ex-companion and removes it from the game.", Category = "Companions", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void RemoveCompanionFromRoster(BlueprintUnit unit)
 	{
 		BaseUnitEntity baseUnitEntity = Game.Instance.Player.AllCharacters.FirstOrDefault((BaseUnitEntity c) => c.Blueprint == unit);
@@ -475,7 +479,7 @@ public class CheatsUnlock
 		unitPartCompanion.SetState(CompanionState.ExCompanion);
 	}
 
-	[Cheat(Name = "unrecruit_companion", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "unrecruit_companion", Description = "Detaches the given companion from the party.", Category = "Companions", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void UnrecruitCompanion(BlueprintUnit unit)
 	{
 		BaseUnitEntity baseUnitEntity = Game.Instance.Player.AllCharacters.FirstOrDefault((BaseUnitEntity c) => c.Blueprint == unit);
@@ -490,7 +494,7 @@ public class CheatsUnlock
 		}
 	}
 
-	[Cheat(Name = "change_party", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "change_party", Description = "Opens the party-management (group changer) screen.", Category = "Companions", ExecutionPolicy = ExecutionPolicy.PlayMode)]
 	public static void ChangeParty()
 	{
 		EventBus.RaiseEvent(delegate(IGroupChangerHandler h)

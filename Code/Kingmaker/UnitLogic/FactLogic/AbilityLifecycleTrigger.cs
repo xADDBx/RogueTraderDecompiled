@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Attributes;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem;
-using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Properties;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -24,7 +22,7 @@ public abstract class AbilityLifecycleTrigger : MechanicEntityFactComponentDeleg
 {
 	private class TransientData : IEntityFactComponentTransientData
 	{
-		public readonly List<string> AppliedFacts = new List<string>();
+		public AbilityExecutionContext ClaimedCast;
 	}
 
 	public PropertyCalculator Condition;
@@ -54,32 +52,54 @@ public abstract class AbilityLifecycleTrigger : MechanicEntityFactComponentDeleg
 		}
 		base.Fact.MaybeContext?.Recalculate();
 		TransientData transientData = RequestTransientData<TransientData>();
+		if (context.ParentCast == null)
+		{
+			AbilityExecutionContext claimedCast = transientData.ClaimedCast;
+			if (claimedCast == null || !claimedCast.HasLiveSubCasts)
+			{
+				transientData.ClaimedCast = context;
+			}
+		}
 		foreach (BlueprintMechanicEntityFact fact in Facts)
 		{
-			EntityFact entityFact = base.Owner.AddFact(fact, base.Fact.MaybeContext);
-			if (entityFact != null)
-			{
-				transientData.AppliedFacts.Add(entityFact.UniqueId);
-			}
+			base.Owner.AddFact(fact, base.Fact.MaybeContext)?.AddSource(base.Fact, this);
 		}
 		base.Fact.RunActionInContext(StartActions);
 	}
 
 	protected void RunEndActions(AbilityExecutionContext context)
 	{
-		if (Condition.Any && !CheckCondition(context))
-		{
-			return;
-		}
-		base.Fact.MaybeContext?.Recalculate();
 		TransientData transientData = RequestTransientData<TransientData>();
-		MechanicEntity owner = base.Owner;
-		foreach (string appliedFact in transientData.AppliedFacts)
+		bool num = transientData.ClaimedCast == context && context.HasSubCasts;
+		if (transientData.ClaimedCast == context)
 		{
-			owner.Facts.RemoveById(appliedFact);
+			transientData.ClaimedCast = null;
 		}
-		transientData.AppliedFacts.Clear();
-		base.Fact.RunActionInContext(EndActions);
+		RemoveAllFactsOriginatedFromThisComponent(base.Owner);
+		if (num || !Condition.Any || CheckCondition(context))
+		{
+			base.Fact.MaybeContext?.Recalculate();
+			base.Fact.RunActionInContext(EndActions);
+		}
+	}
+
+	protected override void OnDeactivate()
+	{
+		RemoveAllFactsOriginatedFromThisComponent(base.Owner);
+	}
+
+	protected bool IsCoveredByParentCast(AbilityExecutionContext context)
+	{
+		AbilityExecutionContext parentCast = context.ParentCast;
+		if (parentCast != null)
+		{
+			if (RequestTransientData<TransientData>().ClaimedCast != parentCast && !Condition.Empty)
+			{
+				return CheckCondition(parentCast);
+			}
+			return true;
+		}
+		return false;
 	}
 
 	private bool CheckCondition(AbilityExecutionContext context)

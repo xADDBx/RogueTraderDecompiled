@@ -111,6 +111,9 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 	public Transform CameraStarSystemAttachPoint;
 
 	[SerializeField]
+	public Transform CameraProcessionalGlobalMapAttachPoint;
+
+	[SerializeField]
 	private Transform m_CameraMapAttachPoint;
 
 	[SerializeField]
@@ -244,14 +247,14 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 
 	public static CameraRig Instance { get; private set; }
 
-	[Cheat(Name = "Debug_Camera_Scroll")]
+	[Cheat(Name = "Debug_Camera_Scroll", Description = "Toggles camera edge-scroll debugging.", Category = "Camera")]
 	public static bool DebugCameraScroll { get; set; }
 
-	[Cheat(Name = "camera_scroll_mod")]
+	[Cheat(Name = "camera_scroll_mod", Description = "Multiplier for camera scroll speed (default 1).", Category = "Camera")]
 	public static float ConsoleScrollMod { get; set; } = 1f;
 
 
-	[Cheat(Name = "camera_rotation_mod")]
+	[Cheat(Name = "camera_rotation_mod", Description = "Multiplier for camera rotation speed (default 1).", Category = "Camera")]
 	public static float ConsoleRotationMod { get; set; } = 1f;
 
 
@@ -263,7 +266,11 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 			{
 				if (!(Game.Instance?.CurrentlyLoadedArea?.AreaStatGameMode == GameModeType.StarSystem))
 				{
-					return m_CameraAttachPoint;
+					if (!(Game.Instance?.CurrentlyLoadedArea?.AreaStatGameMode == GameModeType.ProcessionalMap))
+					{
+						return m_CameraAttachPoint;
+					}
+					return CameraProcessionalGlobalMapAttachPoint;
 				}
 				return CameraStarSystemAttachPoint;
 			}
@@ -306,9 +313,9 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 	{
 		get
 		{
-			if (!(Game.Instance?.CurrentMode == GameModeType.GlobalMap))
+			if (!(Game.Instance?.CurrentMode == GameModeType.GlobalMap) && !(Game.Instance?.CurrentMode == GameModeType.StarSystem))
 			{
-				return Game.Instance?.CurrentMode == GameModeType.StarSystem;
+				return Game.Instance?.CurrentMode == GameModeType.ProcessionalMap;
 			}
 			return true;
 		}
@@ -341,6 +348,8 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 		}
 	}
 
+	private static BlueprintCameraSettings CurrentModeSettings => Game.Instance.CurrentlyLoadedArea?.CameraSettings ?? ((BlueprintCameraSettings)BlueprintRoot.Instance.CameraRoot.GroundMapSettings);
+
 	public bool OnLevelBound { get; private set; }
 
 	public bool DontForceLookAtTarget { get; set; }
@@ -351,7 +360,7 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 
 	public float DistanceFromHighGround { get; set; }
 
-	[Cheat(Name = "Is_Shaking", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "Is_Shaking", Description = "Gets or sets whether the camera is currently shaking.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Camera")]
 	public static bool IsShakingCheat
 	{
 		get
@@ -466,9 +475,14 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 		}
 	}
 
+	public void ResetScrollRubberBand()
+	{
+		ScrollRubberBand = CurrentModeSettings.ScrollRubberBand;
+	}
+
 	public void ResetCurrentModeSettings()
 	{
-		BlueprintCameraSettings blueprintCameraSettings = Game.Instance.CurrentlyLoadedArea?.CameraSettings ?? ((BlueprintCameraSettings)BlueprintRoot.Instance.CameraRoot.GroundMapSettings);
+		BlueprintCameraSettings currentModeSettings = CurrentModeSettings;
 		if (!CameraZoom)
 		{
 			CameraZoom = GetComponent<CameraZoom>();
@@ -477,38 +491,38 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 		{
 			Camera = GetComponentInChildren<Camera>();
 		}
-		CameraZoom.FovMin = blueprintCameraSettings.FovMin;
-		CameraZoom.FovMax = blueprintCameraSettings.FovMax;
-		CameraZoom.FovDefault = blueprintCameraSettings.FovDefault;
+		CameraZoom.FovMin = currentModeSettings.FovMin;
+		CameraZoom.FovMax = currentModeSettings.FovMax;
+		CameraZoom.FovDefault = currentModeSettings.FovDefault;
 		CameraZoom.PlayerScrollPosition = CameraZoom.FovDefaultNormalized;
-		CameraZoom.ZoomLength = blueprintCameraSettings.ZoomLength;
-		CameraZoom.Smoothness = blueprintCameraSettings.ZoomSmoothness;
-		CameraZoom.EnablePhysicalZoom = blueprintCameraSettings.EnablePhysicalZoom;
-		CameraZoom.PhysicalZoomMin = blueprintCameraSettings.PhysicalZoomMin;
-		CameraZoom.PhysicalZoomMax = blueprintCameraSettings.PhysicalZoomMax;
-		ScrollRubberBand = blueprintCameraSettings.ScrollRubberBand;
-		ScrollScreenThreshold = blueprintCameraSettings.ScrollScreenThreshold;
-		ScrollSpeed = blueprintCameraSettings.ScrollSpeed;
-		RotationRubberBand = blueprintCameraSettings.RotationRubberBand;
-		RotationSpeed = blueprintCameraSettings.RotationSpeed;
-		RotationTime = blueprintCameraSettings.RotationTime;
-		m_RotationRatio = blueprintCameraSettings.RotationRatio;
-		TimeToGround = blueprintCameraSettings.TimeToGround;
-		DistanceFromHighGround = blueprintCameraSettings.DistanceFromHighGround;
+		CameraZoom.ZoomLength = currentModeSettings.ZoomLength;
+		CameraZoom.Smoothness = currentModeSettings.ZoomSmoothness;
+		CameraZoom.EnablePhysicalZoom = currentModeSettings.EnablePhysicalZoom;
+		CameraZoom.PhysicalZoomMin = currentModeSettings.PhysicalZoomMin;
+		CameraZoom.PhysicalZoomMax = currentModeSettings.PhysicalZoomMax;
+		ScrollRubberBand = currentModeSettings.ScrollRubberBand;
+		ScrollScreenThreshold = currentModeSettings.ScrollScreenThreshold;
+		ScrollSpeed = currentModeSettings.ScrollSpeed;
+		RotationRubberBand = currentModeSettings.RotationRubberBand;
+		RotationSpeed = currentModeSettings.RotationSpeed;
+		RotationTime = currentModeSettings.RotationTime;
+		m_RotationRatio = currentModeSettings.RotationRatio;
+		TimeToGround = currentModeSettings.TimeToGround;
+		DistanceFromHighGround = currentModeSettings.DistanceFromHighGround;
 		Camera.transform.SetParent(CameraAttachPoint);
 		Camera.fieldOfView = CameraZoom.FovDefault;
 		SetAttachPoint(CameraAttachPoint);
-		if (blueprintCameraSettings.OverrideStartPosition)
+		if (currentModeSettings.OverrideStartPosition)
 		{
-			base.transform.position = blueprintCameraSettings.StartPosition;
+			base.transform.position = currentModeSettings.StartPosition;
 		}
-		m_HardBindPositionEnabled = blueprintCameraSettings.HardBindPositionEnabled;
-		m_HardBindPosition = blueprintCameraSettings.HardBindPosition;
-		if (blueprintCameraSettings.OverrideStartRotation)
+		m_HardBindPositionEnabled = currentModeSettings.HardBindPositionEnabled;
+		m_HardBindPosition = currentModeSettings.HardBindPosition;
+		if (currentModeSettings.OverrideStartRotation)
 		{
-			base.transform.rotation = Quaternion.Euler(blueprintCameraSettings.StartRotation);
+			base.transform.rotation = Quaternion.Euler(currentModeSettings.StartRotation);
 		}
-		m_ShadowDistanceOverride.SetShadowDistance(blueprintCameraSettings.ShadowDistance);
+		m_ShadowDistanceOverride.SetShadowDistance(currentModeSettings.ShadowDistance);
 	}
 
 	public void SetAttachPoint(Transform attachPoint)
@@ -1627,7 +1641,7 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 		Logger.Error(this, "Multiple camera rigs. Old: {0}, New: {1}. Keeping old", Instance, this);
 	}
 
-	[Cheat(Name = "Start_Shake", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "Start_Shake", Description = "Starts a camera shake with the given amplitude and speed.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Camera")]
 	public static void StartShakeCheat(float amplitude, float speed)
 	{
 		Instance.StartShake(amplitude, speed);

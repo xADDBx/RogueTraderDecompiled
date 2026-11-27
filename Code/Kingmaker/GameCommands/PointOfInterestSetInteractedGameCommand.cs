@@ -1,7 +1,5 @@
-using System.Linq;
 using Kingmaker.Globalmap.Blueprints.Exploration;
 using Kingmaker.Globalmap.Interaction;
-using Kingmaker.Globalmap.SystemMap;
 using MemoryPack;
 using MemoryPack.Formatters;
 using MemoryPack.Internal;
@@ -45,7 +43,7 @@ public class PointOfInterestSetInteractedGameCommand : GameCommand, IMemoryPacka
 
 	protected override void ExecuteInternal()
 	{
-		Game.Instance.State.StarSystemObjects.FirstOrDefault((StarSystemObjectEntity s) => s.PointOfInterests.FirstOrDefault((BasePointOfInterest p) => p.Blueprint == m_Poi) != null)?.PointOfInterests.FirstOrDefault((BasePointOfInterest p) => p.Blueprint == m_Poi)?.ChangeStatusToInteracted();
+		BasePointOfInterest.FindInLoadedState(m_Poi)?.ChangeStatusToInteracted();
 	}
 
 	static PointOfInterestSetInteractedGameCommand()

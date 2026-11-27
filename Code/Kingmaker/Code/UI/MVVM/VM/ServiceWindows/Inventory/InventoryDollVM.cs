@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.View.ServiceWindows.Inventory.Console;
 using Kingmaker.Code.UI.MVVM.VM.SelectorWindow;
@@ -21,7 +20,6 @@ using Kingmaker.UnitLogic.Levelup.Selections;
 using Kingmaker.UnitLogic.Levelup.Selections.Feature;
 using Kingmaker.UnitLogic.Progression.Features;
 using Kingmaker.UnitLogic.Progression.Paths;
-using Kingmaker.View.Mechadendrites;
 using Owlcat.Runtime.UI.SelectionGroup;
 using Owlcat.Runtime.UI.Utility;
 using Owlcat.Runtime.UniRx;
@@ -98,7 +96,7 @@ public class InventoryDollVM : CharInfoComponentVM, IInventoryItemHandler, ISubs
 
 	private void OnWeaponSetChanged(WeaponSetVM set)
 	{
-		if (CanChangeEquipment.Value && Unit?.Value != null && (Unit.Value.IsDirectlyControllable() || Unit.Value.CanBeControlled()))
+		if (CanChangeEquipment.Value && Unit?.Value != null && (Unit.Value.IsDirectlyControllable() || Unit.Value.CanBeControlled()) && Unit.Value.IsWeaponSetAvailable(set.Index))
 		{
 			Game.Instance.GameCommandQueue.SwitchHandEquipment(Unit.Value, set.Index);
 		}
@@ -172,8 +170,12 @@ public class InventoryDollVM : CharInfoComponentVM, IInventoryItemHandler, ISubs
 		}
 		for (int k = 0; k < WeaponSets.Count; k++)
 		{
-			bool flag = Unit.Value.Blueprint.GetComponent<UniqueEogannCompanionComponent>() != null;
-			WeaponSets[k].SetEnabled((!Unit.Value.HasMechadendrites() && !flag) || k == 0);
+			bool flag = Unit.Value.IsWeaponSetVisible(k);
+			WeaponSets[k].SetEnabled(flag);
+			if (flag)
+			{
+				WeaponSets[k].SetAvailable(Unit.Value.IsWeaponSetAvailable(k));
+			}
 			WeaponSets[k].SetMainHand(isUnitComissar);
 			WeaponSets[k].Primary?.Dispose();
 			EquipSlotVM disposable = (WeaponSets[k].Primary = new EquipSlotVM(EquipSlotType.PrimaryHand, body.HandsEquipmentSets[k].PrimaryHand, -1, null, k));

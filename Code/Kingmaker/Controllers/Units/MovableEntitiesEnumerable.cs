@@ -50,7 +50,7 @@ internal struct MovableEntitiesEnumerable
 
 	public Enumerator GetEnumerator()
 	{
-		BaseUnitEntity playerShip = ((Game.Instance.CurrentMode == GameModeType.GlobalMap) ? Game.Instance.Player.PlayerShip : null);
+		BaseUnitEntity playerShip = ((Game.Instance.CurrentMode == GameModeType.GlobalMap || Game.Instance.CurrentMode == GameModeType.ProcessionalMap) ? Game.Instance.Player.PlayerShip : null);
 		return new Enumerator(Game.Instance.State.AllAwakeUnits.ToTempList(), playerShip);
 	}
 }

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Kingmaker.GameCommands;
 using Kingmaker.Globalmap.Blueprints;
 using Kingmaker.PubSubSystem;
@@ -25,6 +24,12 @@ public class TransitionVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 
 	private readonly Action m_Close;
 
+	private readonly TransitionEntryVM m_KoronusEntryVm;
+
+	private static readonly Action _EmptyAction = delegate
+	{
+	};
+
 	public TransitionVM(BlueprintMultiEntrance entrance, Action close)
 	{
 		m_Close = close;
@@ -34,6 +39,10 @@ public class TransitionVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 		{
 			EntryVms.Add(new TransitionEntryVM(e, Close));
 		});
+		if (entrance.NeedKoronusEntry)
+		{
+			m_KoronusEntryVm = new TransitionEntryVM(entrance.KoronusEntryName, entrance.OnGlobalMap, entrance.IsKoronusEntryAvailable, Close);
+		}
 		AddDisposable(EventBus.Subscribe(this));
 	}
 
@@ -44,16 +53,20 @@ public class TransitionVM : BaseDisposable, IViewModel, IBaseDisposable, IDispos
 			vm.Dispose();
 		});
 		EntryVms.Clear();
+		m_KoronusEntryVm?.Dispose();
 		ObjectsList.Clear();
 	}
 
 	public void AddObjectsInfo(List<Action> hoverAction, List<Action> unHoverAction)
 	{
 		ObjectsList.Clear();
-		List<TransitionEntryVM> list = EntryVms.ToList();
-		foreach (TransitionEntryVM item in list)
+		for (int i = 0; i < EntryVms.Count; i++)
 		{
-			ObjectsList.Add(new TransitionLegendButtonVM(item, hoverAction[list.IndexOf(item)], unHoverAction[list.IndexOf(item)]));
+			ObjectsList.Add(new TransitionLegendButtonVM(EntryVms[i], hoverAction[i], unHoverAction[i]));
+		}
+		if (m_KoronusEntryVm != null)
+		{
+			ObjectsList.Add(new TransitionLegendButtonVM(m_KoronusEntryVm, _EmptyAction, _EmptyAction));
 		}
 	}
 

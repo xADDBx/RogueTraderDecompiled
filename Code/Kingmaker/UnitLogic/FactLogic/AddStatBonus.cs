@@ -26,15 +26,15 @@ public class AddStatBonus : UnitFactComponentDelegate, IHashable
 
 	protected override void OnActivateOrPostLoad()
 	{
-		ModifiableValue stat = base.Owner.Stats.GetStat(Stat);
+		ModifiableValue statRaw = base.Owner.Stats.GetStatRaw(Stat);
 		int value = Value * base.Fact.GetRank();
 		value = TryApplyArcanistPowerfulChange(base.Context, Stat, value);
-		stat?.AddModifier(value, base.Runtime, Descriptor);
+		statRaw?.AddModifier(value, base.Runtime, Descriptor);
 	}
 
 	protected override void OnDeactivate()
 	{
-		base.Owner.Stats.GetStat(Stat).RemoveModifiersFrom(base.Runtime);
+		base.Owner.Stats.GetStatRaw(Stat).RemoveModifiersFrom(base.Runtime);
 	}
 
 	public static int TryApplyArcanistPowerfulChange(MechanicsContext context, StatType stat, int value)

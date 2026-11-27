@@ -1,5 +1,6 @@
 using JetBrains.Annotations;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
+using Owlcat.Runtime.Core.Utility;
 
 namespace Kingmaker.UnitLogic.Abilities;
 
@@ -31,7 +32,7 @@ public class AbilityApproachingEffect
 	public void TickApproaching()
 	{
 		m_PassedDistance += ApproachSpeed * Game.Instance.TimeController.DeltaTime;
-		float magnitude = (EffectTarget.Target.Point - DeliveryTarget.Target.Point).magnitude;
+		float magnitude = (EffectTarget.Target.Point - DeliveryTarget.Target.Point).To2D().magnitude;
 		if (m_PassedDistance >= magnitude)
 		{
 			FinishedApproaching = true;

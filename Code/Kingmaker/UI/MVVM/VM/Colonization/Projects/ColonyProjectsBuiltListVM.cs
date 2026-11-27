@@ -69,13 +69,10 @@ public class ColonyProjectsBuiltListVM : ColonyUIComponentVM, IColonizationHandl
 		}
 		foreach (ColonyProject project in m_Colony.Projects)
 		{
-			if (project.IsFinished)
-			{
-				ColonyProjectVM colonyProjectVM = new ColonyProjectVM(project.Blueprint, m_Colony);
-				colonyProjectVM.FullUpdate();
-				AddDisposable(colonyProjectVM);
-				ProjectsVMs.Add(colonyProjectVM);
-			}
+			ColonyProjectVM colonyProjectVM = new ColonyProjectVM(project.Blueprint, m_Colony);
+			colonyProjectVM.FullUpdate();
+			AddDisposable(colonyProjectVM);
+			ProjectsVMs.Add(colonyProjectVM);
 		}
 		UpdateProjectsCommand.Execute();
 	}

@@ -43,7 +43,7 @@ public class ShipStatsVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 		{
 			StarshipEntity playerShip = Game.Instance.Player.PlayerShip;
 			Speed.Value = playerShip.CombatState.WarhammerInitialAPBlue.ModifiedValue.ToString();
-			Inertia.Value = (6 - playerShip.Stats.GetStat(StatType.Inertia)?.ModifiedValue).ToString();
+			Inertia.Value = (6 - playerShip.Stats.GetStatRaw(StatType.Inertia)?.ModifiedValue).ToString();
 		}
 	}
 

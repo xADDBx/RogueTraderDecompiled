@@ -12,9 +12,11 @@ using Kingmaker.Code.UI.MVVM.View.Overtips.SystemMap;
 using Kingmaker.Code.UI.MVVM.VM.FeedbackPopup;
 using Kingmaker.Code.UI.MVVM.VM.QuestNotification;
 using Kingmaker.Code.UI.MVVM.VM.ServiceWindows.Inventory;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Enums;
 using Kingmaker.Globalmap.Blueprints.Colonization;
 using Kingmaker.Globalmap.Blueprints.Exploration;
+using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.Interaction;
 using Kingmaker.Localization;
 using Kingmaker.PubSubSystem;
@@ -211,6 +213,73 @@ public class UIConfig : BlueprintScriptableObject
 				BlueprintAnomaly.AnomalyObjectType.WarpHton => WarpHton, 
 				BlueprintAnomaly.AnomalyObjectType.Loot => Loot, 
 				_ => Default, 
+			};
+		}
+	}
+
+	[Serializable]
+	public class ProcessionalMapInteractionIcons
+	{
+		[Serializable]
+		public class Entry
+		{
+			public ProcessionalMapInteractionType Type;
+
+			public Sprite Icon;
+		}
+
+		[Header("Back — one plate for every interaction type")]
+		public Sprite Back;
+
+		[Tooltip("Hover variant of the plate above, crossfaded over it by the button.")]
+		public Sprite BackHighlight;
+
+		[Header("Icon — per interaction type, drawn on top of the plate")]
+		public Entry[] Icons;
+
+		public Entry GetEntry(ProcessionalMapInteractionType type)
+		{
+			return Icons?.FirstOrDefault((Entry i) => i != null && i.Type == type);
+		}
+	}
+
+	[Serializable]
+	public class ProcessionalDangerLevelVisuals
+	{
+		[Serializable]
+		public class Entry
+		{
+			[Tooltip("Tint of the horizontal gradient strip behind the level name.")]
+			public Color Background = Color.white;
+
+			public Color Skull = Color.white;
+
+			[Tooltip("Skulls on each side of the level name; the strip holds up to two per side.")]
+			public int SkullsPerSide;
+		}
+
+		public Entry Safe = new Entry
+		{
+			SkullsPerSide = 0
+		};
+
+		public Entry Dangerous = new Entry
+		{
+			SkullsPerSide = 1
+		};
+
+		public Entry VeryDangerous = new Entry
+		{
+			SkullsPerSide = 2
+		};
+
+		public Entry Get(ProcessionalMapDangerLevel level)
+		{
+			return level switch
+			{
+				ProcessionalMapDangerLevel.Dangerous => Dangerous, 
+				ProcessionalMapDangerLevel.VeryDangerous => VeryDangerous, 
+				_ => Safe, 
 			};
 		}
 	}
@@ -649,6 +718,10 @@ public class UIConfig : BlueprintScriptableObject
 
 	public AnomalyTypeIcons AnomalyIcons;
 
+	public ProcessionalMapInteractionIcons ProcessionalInteractionIcons;
+
+	public ProcessionalDangerLevelVisuals ProcessionalDangerVisuals = new ProcessionalDangerLevelVisuals();
+
 	public AnomalyTypeColor AnomalyColor;
 
 	public QuestNotificationStateColor QuestStateColor;
@@ -667,6 +740,9 @@ public class UIConfig : BlueprintScriptableObject
 
 	[SerializeField]
 	private BlueprintAbilityReference m_ReloadAbility;
+
+	[SerializeField]
+	private BlueprintAbilityReference m_GrenadeLauncherReloadAbility;
 
 	[SerializeField]
 	private InteractionVariantVisualSetsBlueprintReference m_InteractionVariantVisualSetsBlueprint;
@@ -721,6 +797,14 @@ public class UIConfig : BlueprintScriptableObject
 
 	public List<BlueprintAbilityReference> ManipulusMagnarailAbilities = new List<BlueprintAbilityReference>();
 
+	public PsykerSchoolsHelper PsykerSchoolsHelper;
+
+	public PsyonicTrailHelper PsyonicTrailHelper;
+
+	public BlueprintAbilityGroupReference InsanityAbilityGroupReference;
+
+	public HideDamagePredictionSettings HideDamagePrediction = new HideDamagePredictionSettings();
+
 	public QuestDlcConfig DlcIconConfig;
 
 	public AugmentationsSlotsReferences UIAugmentationsSlotsReferences;
@@ -750,6 +834,8 @@ public class UIConfig : BlueprintScriptableObject
 
 	public BlueprintAbility ReloadAbility => m_ReloadAbility?.Get();
 
+	public BlueprintAbility GrenadeLauncherReloadAbility => m_GrenadeLauncherReloadAbility?.Get();
+
 	public InteractionVariantVisualSetsBlueprint InteractionVariantVisualSetsBlueprint => m_InteractionVariantVisualSetsBlueprint?.Get();
 
 	public bool IsVoidshipArsenalAvailable
@@ -767,5 +853,18 @@ public class UIConfig : BlueprintScriptableObject
 	public bool IsManipulusMagnarail(BlueprintAbility ability)
 	{
 		return ManipulusMagnarailAbilities.Any((BlueprintAbilityReference a) => a.Get() == ability);
+	}
+
+	public bool IsDamagePredictionHidden(MechanicEntity target)
+	{
+		if (target != null)
+		{
+			BlueprintBuff blueprintBuff = HideDamagePrediction.Buff?.Get();
+			if (blueprintBuff != null && target.Facts.Contains(blueprintBuff))
+			{
+				return HideDamagePrediction.IsAllowedByDifficulty();
+			}
+		}
+		return false;
 	}
 }

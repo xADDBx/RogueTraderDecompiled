@@ -9,7 +9,7 @@ using Kingmaker.Code.UI.MVVM.View.Party.PC;
 using Kingmaker.Code.UI.MVVM.VM.Settings.KeyBindSetupDialog;
 using Kingmaker.Code.UI.MVVM.VM.SurfaceCombat;
 using Kingmaker.Code.UI.MVVM.VM.Tooltip.Utils;
-using Kingmaker.Controllers.MapObjects;
+using Kingmaker.EntitySystem.Interfaces;
 using Kingmaker.GameCommands;
 using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
@@ -28,6 +28,7 @@ using Kingmaker.Utility.GameConst;
 using Kingmaker.View;
 using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
+using Owlcat.Runtime.UI.ConsoleTools.HintTool;
 using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.Controls.Other;
 using Owlcat.Runtime.UI.MVVM;
@@ -40,7 +41,7 @@ using UnityEngine.UI;
 
 namespace Kingmaker.Code.UI.MVVM.View.SurfaceCombat.PC;
 
-public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubscriber
+public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubscriber, ICutsceneHandler, ISubscriber<CutscenePlayerData>
 {
 	[SerializeField]
 	private OwlcatMultiButton m_EndTurnButton;
@@ -89,6 +90,13 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 
 	private InputLayer m_SwitchGamePadInputLayer;
 
+	private CompositeDisposable m_SwitchCutsceneSkipDisposables;
+
+	[SerializeField]
+	private ConsoleHint m_SwitchSkipCutsceneHint;
+
+	private bool m_SkipHintUpdateSubscribed;
+
 	private bool m_IsFillingSkipCutscene;
 
 	private const float FillDuration = 1.5f;
@@ -115,6 +123,18 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 	private IEnumerator m_HideCloseCutsceneHint;
 
 	private IEnumerator m_FillSkipCutsceneCoroutine;
+
+	private bool IsSwitch2JoyConMouseMode
+	{
+		get
+		{
+			if (ApplicationHelper.IsRunningOnSwitch2)
+			{
+				return SettingsRoot.Game.Switch.SwitchJoyConAsMouse;
+			}
+			return false;
+		}
+	}
 
 	private string m_SkipHintColorTag => ColorUtility.ToHtmlStringRGB(m_SkipHintColor);
 
@@ -171,55 +191,13 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 		m_SkipText.text = UISettingsRoot.Instance.UIKeybindGeneralSettings.SkipCutscene.GetBinding(0).GetPrettyString() + " " + UIStrings.Instance.CommonTexts.SkipHold;
 		m_FillImage.fillAmount = 0f;
 		m_SkipCutsceneHintHolderFade.DisappearAnimation();
-		if (!ApplicationHelper.IsRunningOnSwitch2 && !SettingsRoot.Game.Switch.SwitchJoyConAsMouse)
+		if (m_SwitchSkipCutsceneHint != null)
 		{
-			return;
+			m_SwitchSkipCutsceneHint.SetActive(state: false);
 		}
-		if (m_SwitchGamePadInputLayer == null)
+		if (IsSwitch2JoyConMouseMode)
 		{
-			m_SwitchGamePadInputLayer = new InputLayer
-			{
-				ContextName = "SwitchGamePadInputLayer"
-			};
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				OnHighlightOn(value: true);
-			}, 12));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				OnHighlightOn(value: false);
-			}, 12, InputActionEventType.ButtonJustReleased));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				OnHighlightOn(value: false);
-			}, 12, InputActionEventType.ButtonLongPressJustReleased));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				OnPauseTriggered();
-			}, 14));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				CameraRig.Instance.AddUp();
-			}, 6, InputActionEventType.ButtonLongPressed));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				CameraRig.Instance.AddDown();
-			}, 7, InputActionEventType.ButtonLongPressed));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				CameraRig.Instance.AddLeft();
-			}, 4, InputActionEventType.ButtonLongPressed));
-			AddDisposable(m_SwitchGamePadInputLayer.AddButton(delegate
-			{
-				CameraRig.Instance.AddRight();
-			}, 5, InputActionEventType.ButtonLongPressed));
-		}
-		if (m_SwitchGamePadInputLayer != null)
-		{
-			DelayedInvoker.InvokeInFrames(delegate
-			{
-				AddDisposable(GamePad.Instance.PushLayer(m_SwitchGamePadInputLayer));
-			}, 10);
+			EnsureSkipHintUpdate();
 		}
 	}
 
@@ -245,10 +223,7 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 			m_FillSkipCutsceneCoroutine = null;
 		}
 		m_CurrentFill.Value = 0f;
-		if (ApplicationHelper.IsRunningOnSwitch2 || (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse)
-		{
-			GamePad.Instance.PopLayer(m_SwitchGamePadInputLayer);
-		}
+		DisposeSwitchCutsceneSkip();
 	}
 
 	private void SetSkipCutsceneSettings()
@@ -261,17 +236,33 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 		{
 			TrySkipCutscene(state: false);
 		}));
-		AddDisposable(ObservableExtensions.Subscribe(MainThreadDispatcher.LateUpdateAsObservable(), delegate
+		EnsureSkipHintUpdate();
+	}
+
+	private void EnsureSkipHintUpdate()
+	{
+		if (!m_SkipHintUpdateSubscribed)
 		{
-			InternalUpdate();
-		}));
+			m_SkipHintUpdateSubscribed = true;
+			AddDisposable(ObservableExtensions.Subscribe(MainThreadDispatcher.LateUpdateAsObservable(), delegate
+			{
+				InternalUpdate();
+			}));
+		}
 	}
 
 	protected virtual void InternalUpdate()
 	{
-		if (!(Game.Instance.CurrentMode != GameModeType.Cutscene) && !m_IsSkipCutsceneHintActive.Value && Input.anyKeyDown)
+		if (!(Game.Instance.CurrentMode != GameModeType.Cutscene) && !m_IsSkipCutsceneHintActive.Value)
 		{
-			ShowSkipHint();
+			if (Input.anyKeyDown)
+			{
+				ShowSkipHint();
+			}
+			if (IsSwitch2JoyConMouseMode && GamePad.Instance.Player != null && GamePad.Instance.Player.GetAnyButtonDown())
+			{
+				ShowSkipHint();
+			}
 		}
 	}
 
@@ -280,37 +271,50 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 		m_IsSkipCutsceneHintActive.Value = true;
 	}
 
-	public void OnHighlightOn(bool value)
+	public void OnGameModeStart(GameModeType gameMode)
 	{
-		InteractionHighlightController.Instance.Highlight(value);
-	}
-
-	public void OnPauseTriggered()
-	{
-		Game.Instance.IsPaused = !Game.Instance.IsPaused;
-	}
-
-	public void OnHighlightOff(InputActionEventData data)
-	{
-		if (InteractionHighlightController.Instance.IsHighlighting)
+		if (!CutsceneLock.Active || gameMode != GameModeType.Cutscene)
 		{
-			InteractionHighlightController.Instance.Highlight(on: false);
+			DisposeSwitchCutsceneSkip();
+			return;
+		}
+		m_FillImage.fillAmount = 0f;
+		m_IsFillingSkipCutscene = false;
+		m_IsSkipCutsceneHintActive.Value = false;
+		m_SkipCutsceneHintHolderFade.DisappearAnimation();
+		AddDisposable(m_IsSkipCutsceneHintActive.Subscribe(HandleSkipCutsceneHintState));
+		AddDisposable(m_CurrentFill.Subscribe(delegate(float value)
+		{
+			m_FillImage.fillAmount = value / 100f;
+		}));
+		if (IsSwitch2JoyConMouseMode && m_SwitchGamePadInputLayer == null)
+		{
+			m_SwitchCutsceneSkipDisposables = new CompositeDisposable();
+			m_SwitchGamePadInputLayer = new InputLayer
+			{
+				ContextName = "SwitchGamePadInputLayer"
+			};
+			InputBindStruct inputBindStruct = m_SwitchGamePadInputLayer.AddButton(delegate
+			{
+				OnCutSceneDecline();
+			}, 9, m_IsSkipCutsceneHintActive, InputActionEventType.ButtonJustLongPressed);
+			m_SwitchCutsceneSkipDisposables.Add(inputBindStruct);
+			if (m_SwitchSkipCutsceneHint != null)
+			{
+				m_SwitchCutsceneSkipDisposables.Add(m_SwitchSkipCutsceneHint.Bind(inputBindStruct));
+				m_SwitchSkipCutsceneHint.SetLabel(UIStrings.Instance.CommonTexts.SkipHold);
+			}
+			m_SwitchCutsceneSkipDisposables.Add(GamePad.Instance.PushLayer(m_SwitchGamePadInputLayer));
 		}
 	}
 
-	public void OnGameModeStart(GameModeType gameMode)
+	private void DisposeSwitchCutsceneSkip()
 	{
-		if (CutsceneLock.Active && !(gameMode != GameModeType.Cutscene))
+		if (m_SwitchGamePadInputLayer != null)
 		{
-			m_FillImage.fillAmount = 0f;
-			m_IsFillingSkipCutscene = false;
-			m_IsSkipCutsceneHintActive.Value = false;
-			m_SkipCutsceneHintHolderFade.DisappearAnimation();
-			AddDisposable(m_IsSkipCutsceneHintActive.Subscribe(HandleSkipCutsceneHintState));
-			AddDisposable(m_CurrentFill.Subscribe(delegate(float value)
-			{
-				m_FillImage.fillAmount = value / 100f;
-			}));
+			m_SwitchCutsceneSkipDisposables?.Dispose();
+			m_SwitchCutsceneSkipDisposables = null;
+			m_SwitchGamePadInputLayer = null;
 		}
 	}
 
@@ -329,6 +333,52 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 			}
 			m_CurrentFill.Value = 0f;
 			m_SkipCutsceneHintHolderFade.DisappearAnimation();
+		}
+	}
+
+	public void HandleCutsceneStarted(bool queued)
+	{
+		if (IsSwitch2JoyConMouseMode)
+		{
+			ResetSkipCutsceneHintState();
+		}
+	}
+
+	public void HandleCutsceneRestarted()
+	{
+	}
+
+	public void HandleCutscenePaused(CutscenePauseReason reason)
+	{
+	}
+
+	public void HandleCutsceneResumed()
+	{
+	}
+
+	public void HandleCutsceneStopped()
+	{
+	}
+
+	private void ResetSkipCutsceneHintState()
+	{
+		m_IsFillingSkipCutscene = false;
+		m_CurrentFill.Value = 0f;
+		if (m_FillSkipCutsceneCoroutine != null)
+		{
+			StopCoroutine(m_FillSkipCutsceneCoroutine);
+			m_FillSkipCutsceneCoroutine = null;
+		}
+		if (m_HideCloseCutsceneHint != null)
+		{
+			StopCoroutine(m_HideCloseCutsceneHint);
+			m_HideCloseCutsceneHint = null;
+		}
+		m_IsSkipCutsceneHintActive.Value = false;
+		m_SkipCutsceneHintHolderFade.DisappearAnimation();
+		if (m_SwitchSkipCutsceneHint != null)
+		{
+			m_SwitchSkipCutsceneHint.SetActive(state: false);
 		}
 	}
 
@@ -354,12 +404,15 @@ public class SurfaceHUDPCView : ViewBase<SurfaceHUDVM>, IGameModeHandler, ISubsc
 		}
 		if (value)
 		{
-			string prettyString = UISettingsRoot.Instance.UIKeybindGeneralSettings.SkipCutscene.GetBinding(0).GetPrettyString();
-			m_SkipText.text = "<color=#" + m_SkipHintColorTag + ">[" + prettyString + "]</color> " + UIStrings.Instance.CommonTexts.SkipHold.Text;
-			m_SkipCutsceneHintHolderFade.AppearAnimation();
-			if (ApplicationHelper.IsRunningOnSwitch2 && (bool)SettingsRoot.Game.Switch.SwitchJoyConAsMouse)
+			if (IsSwitch2JoyConMouseMode)
 			{
-				m_SkipText.text = string.Empty;
+				m_SwitchSkipCutsceneHint?.SetActive(state: true);
+			}
+			else
+			{
+				string prettyString = UISettingsRoot.Instance.UIKeybindGeneralSettings.SkipCutscene.GetBinding(0).GetPrettyString();
+				m_SkipText.text = "<color=#" + m_SkipHintColorTag + ">[" + prettyString + "]</color> " + UIStrings.Instance.CommonTexts.SkipHold.Text;
+				m_SkipCutsceneHintHolderFade.AppearAnimation();
 			}
 			m_HideCloseCutsceneHint = HandleSkipHint();
 			StartCoroutine(m_HideCloseCutsceneHint);

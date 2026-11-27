@@ -10,7 +10,7 @@ namespace Kingmaker;
 
 public class Switch2LoggingConfiguration : ILoggingConfiguration
 {
-	private static readonly LogChannelSettings[] Settings = LogChannelSettingsUtils.DefaultSettings.Append(new LogChannelSettings(PFLog.System, LogSeverity.Message, LogSeverity.Exception)).ToArray();
+	private static readonly LogChannelSettings[] Settings = (BuildModeUtility.IsDevelopment ? LogChannelSettingsUtils.DefaultDevelopmentSettings : LogChannelSettingsUtils.DefaultSettings).Append(new LogChannelSettings(PFLog.System, LogSeverity.Message, LogSeverity.Exception)).ToArray();
 
 	public void Configure()
 	{

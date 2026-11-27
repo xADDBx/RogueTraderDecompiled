@@ -22,7 +22,7 @@ public class BookEventSkillsBlockVM : BaseDisposable, IViewModel, IBaseDisposabl
 		Skills = new List<CharInfoStatVM>();
 		foreach (BaseUnitEntity unit in units)
 		{
-			CharInfoStatVM charInfoStatVM = new CharInfoStatVM(unit.Stats.GetStat(statType), showPermanentValue: false);
+			CharInfoStatVM charInfoStatVM = new CharInfoStatVM(unit.Stats.GetStatRaw(statType), showPermanentValue: false);
 			AddDisposable(charInfoStatVM);
 			Skills.Add(charInfoStatVM);
 		}

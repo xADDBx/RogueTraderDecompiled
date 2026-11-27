@@ -27,7 +27,7 @@ using UnityEngine;
 
 namespace Kingmaker.Globalmap.SystemMap;
 
-public class StarSystemObjectEntity : MapObjectEntity, IStarSystemObjectEntity, IMapObjectEntity, IMechanicEntity, IEntity, IDisposable, IHashable
+public class StarSystemObjectEntity : MapObjectEntity, IStarSystemObjectEntity, IMapObjectEntity, IMechanicEntity, IEntity, IDisposable, IPointOfInterestLootOwner, IHashable
 {
 	[JsonProperty]
 	public List<BasePointOfInterest> PointOfInterests = new List<BasePointOfInterest>();
@@ -49,6 +49,8 @@ public class StarSystemObjectEntity : MapObjectEntity, IStarSystemObjectEntity, 
 
 	[JsonProperty]
 	public Dictionary<BlueprintResource, ItemEntity> ResourceMiners = new Dictionary<BlueprintResource, ItemEntity>();
+
+	List<LootFromPointOfInterestHolder> IPointOfInterestLootOwner.LootHolder => LootHolder;
 
 	public bool IsFullyExplored
 	{

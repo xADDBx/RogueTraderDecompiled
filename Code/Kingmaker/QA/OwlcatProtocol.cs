@@ -90,7 +90,7 @@ public class OwlcatProtocol
 		}
 	}
 
-	[Cheat(Name = "owlcat_protocol")]
+	[Cheat(Name = "owlcat_protocol", Description = "Dispatches an owlcat-protocol message (url-style command) to its registered handler.", Category = "System")]
 	public static void OwlcatProtocolHandler(string message)
 	{
 		CollectHandlers();

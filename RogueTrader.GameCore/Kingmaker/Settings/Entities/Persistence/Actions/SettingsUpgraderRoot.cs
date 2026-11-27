@@ -11,7 +11,7 @@ public static class SettingsUpgraderRoot
 
 	private const string StorageKey = "applied-settings-upgraders";
 
-	private static readonly ISettingsUpgradeAction[] Actions = new ISettingsUpgradeAction[15]
+	private static readonly ISettingsUpgradeAction[] Actions = new ISettingsUpgradeAction[16]
 	{
 		new ActionLogText("Hello Upgraders"),
 		new ActionResetIfOutsideOfRangeFloat("settings.accessiability.font-size", 0.8f, 1.2f, 1f),
@@ -27,7 +27,8 @@ public static class SettingsUpgraderRoot
 		new ActionResetIfOutsideOfRangeFloat("settings.sound.volume-ranged-weapons", 0.001f, 100.001f, 100f),
 		new ActionResetIfOutsideOfRangeFloat("settings.sound.volume-melee-weapons", 0.001f, 100.001f, 100f),
 		new ActionResetIfOutsideOfRangeFloat("settings.sound.volume-hits-level", 0.001f, 100.001f, 100f),
-		new ActionResetIfOutsideOfRangeFloat("settings.sound.volume-ui", 0.001f, 100.001f, 100f)
+		new ActionResetIfOutsideOfRangeFloat("settings.sound.volume-ui", 0.001f, 100.001f, 100f),
+		new ActionResetSettingToDefault("settings.game.main-menu.main-menu-theme")
 	};
 
 	public static void Apply(ISettingsProvider provider)

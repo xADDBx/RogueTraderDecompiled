@@ -418,7 +418,7 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		m_GateData[gate.Gate] = gate;
 		foreach (CutscenePlayerTrackData startedTrack in gate.StartedTracks)
 		{
-			startedTrack.Track.Commands.RemoveAll((CommandBase c) => !c);
+			RemoveTrackMissingCommands(startedTrack);
 			startedTrack.EndGate = (startedTrack.Track.EndGate ? GetOrCreateAndFillGateData(startedTrack.Track.EndGate, logCreate) : m_ExitGate);
 			startedTrack.EndGate.IncomingTracks = startedTrack.EndGate.IncomingTracks ?? new List<CutscenePlayerTrackData>();
 			startedTrack.EndGate.IncomingTracks.Add(startedTrack);
@@ -436,12 +436,33 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		}
 	}
 
+	private void RemoveTrackMissingCommands(CutscenePlayerTrackData trackData)
+	{
+		Gate gate = trackData.StartGate?.Gate;
+		if (gate == null || trackData.TrackIndex < 0 || gate.StartedTracks.Count <= trackData.TrackIndex)
+		{
+			return;
+		}
+		List<CommandBase> commands = trackData.Track.Commands;
+		int num = commands.Count - 1;
+		while (0 <= num)
+		{
+			if (!commands[num])
+			{
+				PFLog.Cutscene.Warning("Cutscene " + Cutscene.NameSafe() + ", gate " + gate.NameSafe() + " " + $"track #{trackData.TrackIndex}: command #{num} is missing (null) and will be removed!");
+				commands.RemoveAt(num);
+			}
+			num--;
+		}
+	}
+
 	private void RestoreGateData(CutscenePlayerGateData gate)
 	{
 		m_GateData[gate.Gate] = gate;
 		gate.Player = this;
 		foreach (CutscenePlayerTrackData startedTrack in gate.StartedTracks)
 		{
+			RemoveTrackMissingCommands(startedTrack);
 			if (startedTrack.EndGate?.Gate != null && !m_GateData.ContainsKey(startedTrack.EndGate.Gate))
 			{
 				RestoreGateData(startedTrack.EndGate);
@@ -622,6 +643,10 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		}
 		try
 		{
+			if (!m_RestoreCalled)
+			{
+				FillMissingDefaultParameters();
+			}
 			CollectAnchors();
 			if (!m_RestoreCalled)
 			{
@@ -999,6 +1024,34 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		base.OnDispose();
 	}
 
+	private void FillMissingDefaultParameters()
+	{
+		ParametrizedContextSetter.ParameterEntry[] array = Cutscene?.DefaultParameters?.Parameters;
+		if (array == null)
+		{
+			return;
+		}
+		Parameters.Cutscene = this;
+		using (Parameters.RequestContextData())
+		{
+			ParametrizedContextSetter.ParameterEntry[] array2 = array;
+			foreach (ParametrizedContextSetter.ParameterEntry parameterEntry in array2)
+			{
+				if (!Parameters.Params.ContainsKey(parameterEntry.Name))
+				{
+					try
+					{
+						Parameters.Params[parameterEntry.Name] = parameterEntry.GetValue();
+					}
+					catch (FailToEvaluateException)
+					{
+						Logger.Warning(Cutscene, "Cutscene " + Cutscene.NameSafe() + ": cannot evaluate missing default parameter '" + parameterEntry.Name + "' for a loaded cutscene");
+					}
+				}
+			}
+		}
+	}
+
 	private void Restore(bool markControlledObjects = true)
 	{
 		m_RestoreCalled = true;
@@ -1007,6 +1060,7 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 			SceneEntitiesState holdingState = HoldingState;
 			if (holdingState == null || holdingState.IsSceneLoaded)
 			{
+				FillMissingDefaultParameters();
 				if (m_Restart)
 				{
 					m_Remove = false;
@@ -1111,7 +1165,9 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 			if (!pooledHashSet.Contains(i))
 			{
 				LogError($"Cutscene {Cutscene} is missing track #{i} on gate {gate.Gate}, adding.");
-				gate.StartedTracks.Add(CutscenePlayerTrackData.Create(gate, i));
+				CutscenePlayerTrackData cutscenePlayerTrackData = CutscenePlayerTrackData.Create(gate, i);
+				RemoveTrackMissingCommands(cutscenePlayerTrackData);
+				gate.StartedTracks.Add(cutscenePlayerTrackData);
 			}
 		}
 		if (gate.IncomingTracks == null)

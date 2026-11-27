@@ -51,6 +51,24 @@ public class PartMultiInitiative : MechanicEntityPart, IUnitDeathHandler, ISubsc
 			select InitiativePlaceholderEntity.Ensure(base.Owner, i);
 	}
 
+	protected override void OnDetach()
+	{
+		DisposePlaceholders();
+	}
+
+	public void DisposePlaceholders()
+	{
+		if (Placeholders == null)
+		{
+			return;
+		}
+		foreach (InitiativePlaceholderEntity placeholder in Placeholders)
+		{
+			placeholder?.Dispose();
+		}
+		Placeholders.Clear();
+	}
+
 	public void HandleUnitDeath(AbstractUnitEntity unitEntity)
 	{
 		if (unitEntity == CorrespondingEnemy)

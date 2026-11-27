@@ -32,6 +32,10 @@ public class ShieldItemPart : WeaponItemPart
 		string text = ItemTooltipData.GetText(TooltipElement.Subname);
 		ItemEntity item = Item;
 		Sprite image = ((item != null) ? ObjectExtensions.Or(item.Icon, null) : null) ?? SimpleBlueprintExtendAsObject.Or(BlueprintItem, null)?.Icon;
+		if (type == TooltipTemplateType.Tooltip)
+		{
+			AddRestrictions(list, type);
+		}
 		list.Add(new TooltipBrickEntityHeader(itemName, image, hasUpgrade: false, text));
 		return list;
 	}

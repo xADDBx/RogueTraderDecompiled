@@ -349,6 +349,23 @@ public abstract class LogThreadBase : BaseDisposable
 		}
 	}
 
+	protected static IEnumerable<ITooltipBrick> ShowReroll(RuleRollDice roll, int chance, bool isSuccess)
+	{
+		if (roll.Rerolls != null && roll.Rerolls.Count != 0 && roll.RollHistory != null && roll.RollHistory.Count >= 2)
+		{
+			yield return new TooltipBrickTriggeredAuto(Strings.TooltipBrickStrings.TriggeredReroll.Text, null, isSuccess);
+			string text = roll.Rerolls[roll.Rerolls.Count - 1].Source?.Name;
+			if (!string.IsNullOrEmpty(text))
+			{
+				yield return new TooltipBrickTextValue(text, null, 2);
+			}
+			for (int i = roll.RollHistory.Count - 1; i >= 0; i--)
+			{
+				yield return new TooltipBrickChance((i == 0) ? Strings.TooltipBrickStrings.InitialRoll.Text : Strings.TooltipBrickStrings.CheckRoll.Text, chance, roll.RollHistory[i], 2);
+			}
+		}
+	}
+
 	protected static ITooltipBrick ShowTooltipBrickDamageNullifier(NullifyInformation nullifyInformation, int finalValue)
 	{
 		string resultText = (nullifyInformation.HasDamageNullify ? GameLogStrings.Instance.TooltipBrickStrings.NullifierResultSuccess.Text : GameLogStrings.Instance.TooltipBrickStrings.NullifierResultFailed.Text);

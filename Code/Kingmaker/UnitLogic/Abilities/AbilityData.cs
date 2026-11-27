@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using JetBrains.Annotations;
+using Kingmaker.AI.Blueprints.Components;
 using Kingmaker.AI.DebugUtilities;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items.Equipment;
@@ -10,7 +11,9 @@ using Kingmaker.Blueprints.Items.Weapons;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Controllers;
 using Kingmaker.Controllers.Combat;
+using Kingmaker.Controllers.Enums;
 using Kingmaker.Designers.Mechanics.Facts;
+using Kingmaker.Designers.WarhammerSurfaceCombatPrototype;
 using Kingmaker.ElementsSystem;
 using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.EntitySystem;
@@ -20,6 +23,7 @@ using Kingmaker.EntitySystem.Properties;
 using Kingmaker.Enums;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
+using Kingmaker.Mechanics.Actions;
 using Kingmaker.Pathfinding;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
@@ -79,6 +83,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		Unknown,
 		AbilityDisabled,
 		CasterRestrictionNotPassed,
+		CasterRestrictionNotPassedBecauseOfPosition,
 		AbilityRestrictionNotPassed,
 		MaterialComponentRequired,
 		UnitFactRequired,
@@ -94,7 +99,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		TargetTooFar,
 		TargetTooClose,
 		AreaEffectsCannotOverlap,
-		IsUltimateAbilityUsedThisRound,
+		IsDesperateMeasureUsedThisRound,
 		CannotTargetSelf,
 		CannotTargetAlly,
 		CannotTargetEnemy,
@@ -110,16 +115,29 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		RestrictedByInterruption,
 		TargetEntityDisposed,
 		OnlyUseInCombat,
-		StrategistZonesCantOverlap
+		StrategistZonesCantOverlap,
+		NoGrenadesInInventory
 	}
 
 	public class IgnoreCooldown : ContextFlag<IgnoreCooldown>
 	{
 	}
 
+	public class IgnoreAmmo : ContextFlag<IgnoreAmmo>
+	{
+	}
+
 	public class ForceFreeAction : ContextFlag<ForceFreeAction>
 	{
 	}
+
+	public class ExecutingCast : ContextScope<ExecutingCast, AbilityExecutionContext>
+	{
+	}
+
+	private bool m_JumpActionIsCached;
+
+	private ContextActionJumpToTarget m_JumpActionCached;
 
 	private bool? m_IsAoECached;
 
@@ -166,6 +184,21 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 	private Dictionary<(string, byte), float> m_DodgeChanceCache;
 
 	private Dictionary<(CustomGridNodeBase, CustomGridNodeBase), bool> m_LosCache;
+
+	[CanBeNull]
+	public ContextActionJumpToTarget JumpAction
+	{
+		get
+		{
+			if (m_JumpActionIsCached)
+			{
+				return m_JumpActionCached;
+			}
+			m_JumpActionCached = Blueprint.GetJumpActionUncached();
+			m_JumpActionIsCached = true;
+			return m_JumpActionCached;
+		}
+	}
 
 	private bool IsScatterInternal
 	{
@@ -235,6 +268,21 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		}
 	}
 
+	private bool IsFakeAttackIgnoresMeleeLevelDifference
+	{
+		get
+		{
+			foreach (FakeAttackType fakeAttackTypeComponent in FakeAttackTypeComponents)
+			{
+				if (fakeAttackTypeComponent.CountAsMelee && fakeAttackTypeComponent.IgnoreMeleeLevelDifference)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+	}
+
 	private bool IsFakeAttackCountsAsAoE
 	{
 		get
@@ -292,6 +340,9 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 	public BlueprintAbilityFXSettings FXSettingsOverride { get; set; }
 
 	public ItemEntity OverrideSourceItem { get; set; }
+
+	[CanBeNull]
+	public ItemEntityWeapon LaunchedFromWeapon { get; set; }
 
 	public List<BlueprintAbilityGroup> AbilityGroups { get; private set; }
 
@@ -375,7 +426,17 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 
 	public bool IsStarshipAttack => StarshipWeapon != null;
 
-	public int RangeCells => RuleCalculateAbilityRange.TryGetCachedOrTrigger(this).Result;
+	public int RangeCells
+	{
+		get
+		{
+			if (LaunchedFromWeapon == null)
+			{
+				return RuleCalculateAbilityRange.TryGetCachedOrTrigger(this).Result;
+			}
+			return LaunchedFromWeapon.GetWeaponStats(Caster).ResultMaxDistance;
+		}
+	}
 
 	public int MinRangeCells
 	{
@@ -429,7 +490,23 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		}
 	}
 
-	public bool ClearMPAfterUse => Blueprint.GetComponent<WarhammerEndTurn>()?.clearMPInsteadOfEndingTurn ?? false;
+	public bool ClearMPAfterUse
+	{
+		get
+		{
+			WarhammerEndTurn component = Blueprint.GetComponent<WarhammerEndTurn>();
+			if (component == null || !component.clearMPInsteadOfEndingTurn)
+			{
+				return false;
+			}
+			MechanicEntity caster = Caster;
+			if (caster != null)
+			{
+				return !caster.Features.DoNotResetMovementPointsOnAttacks;
+			}
+			return true;
+		}
+	}
 
 	[CanBeNull]
 	public AbilityData ConvertedFrom
@@ -521,6 +598,26 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 				return valueOrDefault;
 			}
 			return valueOrDefault;
+		}
+	}
+
+	public bool IsDistanceFactorIgnored
+	{
+		get
+		{
+			if (LaunchedFromWeapon == null)
+			{
+				if (!Blueprint.IsCustomProjectileDistribution)
+				{
+					WarhammerAbilityAttackDelivery component = Blueprint.GetComponent<WarhammerAbilityAttackDelivery>();
+					if (component != null && component.PatternSpreadWithProjectile)
+					{
+						return GetPatternSettings()?.IsIgnoreLevelDifference ?? false;
+					}
+				}
+				return false;
+			}
+			return true;
 		}
 	}
 
@@ -749,6 +846,10 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 
 	public bool CanTargetPoint => Blueprint.CanTargetPointWithExtensions(this);
 
+	public bool KeepTargetEntityOnPointCast => Blueprint.KeepTargetEntityOnPointCast;
+
+	public bool SnapTargetPointToRange => Blueprint.SnapTargetPointToRange;
+
 	public bool CanTargetEnemies => Blueprint.CanTargetEnemiesWithExtensions(this);
 
 	public bool CanTargetFriends => Blueprint.CanTargetFriendsWithExtensions(this);
@@ -828,7 +929,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 	{
 		get
 		{
-			if (IsWeaponAttackThatRequiresAmmo)
+			if (!ContextData<IgnoreAmmo>.Current && IsWeaponAttackThatRequiresAmmo)
 			{
 				return !(SourceWeapon?.CurrentAmmo < AmmoRequired);
 			}
@@ -950,7 +1051,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 					{
 						return true;
 					}
-					if (IsDesperateMeasure && Game.Instance.TurnController.IsUltimateAbilityUsedThisRound)
+					if (IsDesperateMeasure && Game.Instance.TurnController.IsDesperateMeasureUsedThisRound)
 					{
 						return true;
 					}
@@ -991,7 +1092,31 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 	public BlueprintScriptableObject RequiredResource => SimpleBlueprintExtendAsObject.Or(OverrideRequiredResource, null);
 
 	[CanBeNull]
-	public BlueprintAbilityFXSettings FXSettings => FXSettingsOverride ?? SettingsFromItem?.FXSettings ?? Blueprint.FXSettings;
+	public BlueprintAbilityFXSettings FXSettings => GetFXSettings(Blueprint.GetComponent<UseCurrentWeaponAnimation>());
+
+	[CanBeNull]
+	public BlueprintAbilitySoundFXSettings SoundFXSettings
+	{
+		get
+		{
+			UseCurrentWeaponAnimation component = Blueprint.GetComponent<UseCurrentWeaponAnimation>();
+			BlueprintAbilitySoundFXSettings blueprintAbilitySoundFXSettings = GetFXSettings(component)?.SoundFXSettings;
+			object obj;
+			if (component != null && !component.ShouldUseWeaponSfx)
+			{
+				obj = (FXSettingsOverride ?? Blueprint.FXSettings)?.SoundFXSettings;
+				if (obj == null)
+				{
+					return blueprintAbilitySoundFXSettings;
+				}
+			}
+			else
+			{
+				obj = blueprintAbilitySoundFXSettings;
+			}
+			return (BlueprintAbilitySoundFXSettings)obj;
+		}
+	}
 
 	public IEnumerable<BlueprintProjectile> ProjectileVariants
 	{
@@ -1019,8 +1144,6 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			return false;
 		}
 	}
-
-	public bool IsInstantDeliver => Blueprint.GetComponent<AbilityEffectOverwatch>() != null;
 
 	[NotNull]
 	[ItemNotNull]
@@ -1055,6 +1178,44 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 				abilityData = abilityData2;
 			}
 			return abilityData;
+		}
+	}
+
+	public PsychicPower PsychicPowerLevel
+	{
+		get
+		{
+			PsychicPower result = Blueprint.PsychicPower;
+			MechanicEntity caster = Caster;
+			if (caster == null || !Blueprint.IsPsykerAbility)
+			{
+				return result;
+			}
+			foreach (EntityFact item in caster.Facts.List)
+			{
+				foreach (OverrideAbilityPsychicPowerLevel item2 in item.SelectComponents<OverrideAbilityPsychicPowerLevel>())
+				{
+					if (item2.Applies(this))
+					{
+						result = item2.TargetLevel;
+					}
+				}
+			}
+			return result;
+		}
+	}
+
+	public CustomGridNodeBase CastOriginNode
+	{
+		get
+		{
+			CustomGridNodeBase node;
+			CustomGridNodeBase customGridNodeBase = (TryGetCasterNodeForDistanceCalculation(out node) ? node : (Game.Instance.VirtualPositionController?.GetDesiredPosition(Caster) ?? Caster.Position).GetNearestNodeXZUnwalkable());
+			if (!TryGetCastNodeOverride(customGridNodeBase, out var node2))
+			{
+				return customGridNodeBase;
+			}
+			return node2;
 		}
 	}
 
@@ -1097,6 +1258,12 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		return null;
 	}
 
+	[CanBeNull]
+	private BlueprintAbilityFXSettings GetFXSettings([CanBeNull] UseCurrentWeaponAnimation weaponAnimation)
+	{
+		return FXSettingsOverride ?? ((weaponAnimation != null && !weaponAnimation.UseWeaponFx) ? null : SettingsFromItem?.FXSettings) ?? Blueprint.FXSettings;
+	}
+
 	public bool TryGetPredictedCasterPositionAndDirection(out Vector3 position, out Vector3 direction)
 	{
 		if (Blueprint.TryGetComponent<IAbilityPredictedCasterPosition>(out var component))
@@ -1128,32 +1295,40 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		{
 			OverrideWeapon = (ItemEntityWeapon)blueprintItemWeapon.CreateEntity();
 		}
-		AbilityCustomBladeDance component = Blueprint.GetComponent<AbilityCustomBladeDance>();
-		if (component != null)
+		else
 		{
-			OverrideRateOfFire = component.RateOfAttack.Calculate(CreateExecutionContext(caster));
+			AbilityUseCurrentWeaponSetting component = Blueprint.GetComponent<AbilityUseCurrentWeaponSetting>();
+			if (component != null && caster.GetBodyOptional() != null)
+			{
+				OverrideWeapon = (component.useSecondWeapon ? caster.GetSecondaryHandWeapon() : caster.GetFirstWeapon());
+			}
+		}
+		AbilityCustomBladeDance component2 = Blueprint.GetComponent<AbilityCustomBladeDance>();
+		if (component2 != null)
+		{
+			OverrideRateOfFire = component2.RateOfAttack.Calculate(CreateExecutionContext(caster));
 			if (Blueprint.FXSettings != null)
 			{
 				FXSettingsOverride = Blueprint.FXSettings;
 			}
 		}
-		AbilityMeleeBurst component2 = Blueprint.GetComponent<AbilityMeleeBurst>();
-		if (component2 != null)
-		{
-			OverrideRateOfFire = component2.GetRateOfFire(CreateExecutionContext(caster));
-		}
-		WarhammerOverrideRateOfFire component3 = Blueprint.GetComponent<WarhammerOverrideRateOfFire>();
+		AbilityMeleeBurst component3 = Blueprint.GetComponent<AbilityMeleeBurst>();
 		if (component3 != null)
 		{
-			OverrideRateOfFire = component3.RateOfFire;
+			OverrideRateOfFire = component3.GetRateOfFire(CreateExecutionContext(caster));
+		}
+		WarhammerOverrideRateOfFire component4 = Blueprint.GetComponent<WarhammerOverrideRateOfFire>();
+		if (component4 != null)
+		{
+			OverrideRateOfFire = component4.RateOfFire;
 		}
 		if (caster is StarshipEntity starshipEntity)
 		{
-			WarhammerOverrideAbilityStarshipWeapon component4 = Blueprint.GetComponent<WarhammerOverrideAbilityStarshipWeapon>();
-			if (component4 != null)
+			WarhammerOverrideAbilityStarshipWeapon component5 = Blueprint.GetComponent<WarhammerOverrideAbilityStarshipWeapon>();
+			if (component5 != null)
 			{
-				FakeStarshipWeapon = (ItemEntityStarshipWeapon)(component4.StarshipWeapon(starshipEntity)?.CreateEntity());
-				FakeStarshipWeapon.FakeAmmo = (ItemEntityStarshipAmmo)(component4.StarshipWeaponAmmo(starshipEntity)?.CreateEntity());
+				FakeStarshipWeapon = (ItemEntityStarshipWeapon)(component5.StarshipWeapon(starshipEntity)?.CreateEntity());
+				FakeStarshipWeapon.FakeAmmo = (ItemEntityStarshipAmmo)(component5.StarshipWeaponAmmo(starshipEntity)?.CreateEntity());
 			}
 		}
 		OverrideAbilityFxSettings overrideAbilityFxSettings = caster.Facts.GetComponents<OverrideAbilityFxSettings>().FirstOrDefault((OverrideAbilityFxSettings o) => o.Ability == Blueprint);
@@ -1178,6 +1353,16 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		: this(replaceBlueprint, other.Caster, other.Fact, other.UniqueId + "_" + replaceBlueprint.name)
 	{
 		m_ConvertedFrom = other;
+	}
+
+	public static AbilityData CreateSubAbility([NotNull] BlueprintAbility blueprint, [NotNull] MechanicEntity caster, [CanBeNull] ItemEntityWeapon parentWeapon)
+	{
+		AbilityData abilityData = new AbilityData(blueprint, caster);
+		if (parentWeapon != null)
+		{
+			abilityData.OverrideWeapon = parentWeapon;
+		}
+		return abilityData;
 	}
 
 	[JsonConstructor]
@@ -1224,13 +1409,27 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		}
 	}
 
+	public int GetBaseVeilThicknessPointsToAdd()
+	{
+		if (!Blueprint.IsPsykerAbility)
+		{
+			return 0;
+		}
+		BlueprintPsychicPhenomenaRoot psychicPhenomenaRoot = BlueprintRoot.Instance.WarhammerRoot.PsychicPhenomenaRoot;
+		if (PsychicPowerLevel != PsychicPower.Major)
+		{
+			return psychicPhenomenaRoot.VeilThicknessPointsToAddForMinor;
+		}
+		return psychicPhenomenaRoot.VeilThicknessPointsToAddForMajor;
+	}
+
 	public int GetVeilThicknessPointsToAdd(bool isPrediction = false)
 	{
 		if (!Blueprint.IsPsykerAbility)
 		{
 			return 0;
 		}
-		int veilThicknessPointsToAdd = Blueprint.GetVeilThicknessPointsToAdd();
+		int baseVeilThicknessPointsToAdd = GetBaseVeilThicknessPointsToAdd();
 		int veilChangeFromComponents = 0;
 		foreach (EntityFact item in Caster.Facts.List)
 		{
@@ -1239,8 +1438,8 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 				veilChangeFromComponents += i.GetChange(this, isPrediction);
 			});
 		}
-		veilThicknessPointsToAdd += veilChangeFromComponents;
-		return Math.Max(veilThicknessPointsToAdd, -1);
+		baseVeilThicknessPointsToAdd += veilChangeFromComponents;
+		return Math.Max(baseVeilThicknessPointsToAdd, -1);
 	}
 
 	public override bool Equals(object obj)
@@ -1407,9 +1606,9 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			}
 		}
 		BlueprintComponent[] componentsArray = Blueprint.ComponentsArray;
-		for (int i = 0; i < componentsArray.Length; i++)
+		foreach (BlueprintComponent blueprintComponent in componentsArray)
 		{
-			if (componentsArray[i] is IAbilityIsValidToCast abilityIsValidToCast && !abilityIsValidToCast.IsValidToCast(target, Caster, casterPosition, out var reason))
+			if (!blueprintComponent.Disabled && blueprintComponent is IAbilityIsValidToCast abilityIsValidToCast && !abilityIsValidToCast.IsValidToCast(target, Caster, casterPosition, out var reason))
 			{
 				unavailabilityReason = reason;
 				return false;
@@ -1420,24 +1619,24 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			unavailabilityReason = unavailabilityReason2;
 			return false;
 		}
-		if (target.HasEntity && target.Entity == null)
+		if (target.IsEntityUnresolved)
 		{
 			unavailabilityReason = UnavailabilityReasonType.TargetEntityDisposed;
 			return false;
 		}
+		if (target.Entity != null && target.Entity != Caster && target.Entity.IsUntargetableFor(Caster) && (TargetAnchor != AbilityTargetAnchor.Point || KeepTargetEntityOnPointCast))
+		{
+			unavailabilityReason = UnavailabilityReasonType.NullTarget;
+			return false;
+		}
 		if (target.Entity != null && TargetAnchor != AbilityTargetAnchor.Point)
 		{
-			if ((bool)target.Entity.Features.IsUntargetable && target.Entity != Caster)
-			{
-				unavailabilityReason = UnavailabilityReasonType.NullTarget;
-				return false;
-			}
 			if (!CanTargetSelf && target.Entity == Caster)
 			{
 				unavailabilityReason = UnavailabilityReasonType.CannotTargetSelf;
 				return false;
 			}
-			if (!CanTargetFriends && target.Entity != Caster && Caster.IsAlly(target.Entity) && !CanRedirectFromTarget(target))
+			if (!CanTargetFriends && target.Entity != Caster && Caster.IsAlly(target.Entity) && !CanRedirectFromTarget(target) && !target.Entity.IsTargetableCover(this))
 			{
 				unavailabilityReason = UnavailabilityReasonType.CannotTargetAlly;
 				return false;
@@ -1637,8 +1836,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			Vector3 from = (TryGetCastNodeOverride(customGridNodeBase, out node) ? node.Vector3Position : customGridNodeBase.Vector3Position);
 			distance = WarhammerGeometryUtils.DistanceToInCells(from, caster.SizeRect, casterDirection.HasValue ? CustomGraphHelper.GetVector3Direction(casterDirection.Value) : caster.Forward, target.Point, target.SizeRect, target.Forward);
 			los = LosCalculations.CoverType.None;
-			bool flag = IsRangeUnrestrictedForTarget(target);
-			if (!flag)
+			if (!IsRangeUnrestrictedForTarget(target))
 			{
 				if (distance < MinRangeCells)
 				{
@@ -1663,29 +1861,29 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			}
 			CustomGridNodeBase customGridNodeBase2 = targetNodeHint ?? target.NearestNode;
 			CustomGridNodeBase bestShootingPosition = GetBestShootingPosition(casterNode, target);
-			if (IsMelee && !LosCalculations.HasMeleeLos(bestShootingPosition, caster.SizeRect, customGridNodeBase2, target.SizeRect))
+			if (IsMelee && !IsFakeAttackIgnoresMeleeLevelDifference && !LosCalculations.HasMeleeLos(bestShootingPosition, caster.SizeRect, customGridNodeBase2, target.SizeRect))
 			{
 				unavailabilityReason = UnavailabilityReasonType.HasNoLosToTarget;
 				return false;
 			}
-			bool flag2 = false;
+			bool flag = false;
 			if (target.HasEntity)
 			{
 				foreach (UnitBuffUntargetableByAbilityGroups item in target.Entity.Buffs.SelectComponents<UnitBuffUntargetableByAbilityGroups>())
 				{
 					if (item.IsBlocked(AbilityGroups))
 					{
-						flag2 = true;
+						flag = true;
 						break;
 					}
 				}
 			}
-			if (flag2)
+			if (flag)
 			{
 				unavailabilityReason = UnavailabilityReasonType.UntargetableForAbilityGroup;
 				return false;
 			}
-			if (!flag && NeedLoS)
+			if (NeedLoS)
 			{
 				if (Blueprint.IsLosDefinedByPattern && Caster.IsInPlayerParty)
 				{
@@ -1736,7 +1934,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			{
 				num = SourceItem.Charges;
 			}
-			else if (IsWeaponAttackThatRequiresAmmo)
+			else if (IsWeaponAttackThatRequiresAmmo && !ContextData<IgnoreAmmo>.Current)
 			{
 				num = SourceWeapon.CurrentAmmo / AmmoRequired;
 			}
@@ -1795,31 +1993,39 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 	{
 		if (m_ConvertedFrom != null)
 		{
-			foreach (UnavailabilityReasonType unavailabilityReason in m_ConvertedFrom.GetUnavailabilityReasons(castPosition))
+			foreach (UnavailabilityReasonType unavailabilityReason2 in m_ConvertedFrom.GetUnavailabilityReasons(castPosition))
 			{
-				yield return unavailabilityReason;
+				yield return unavailabilityReason2;
 			}
 			yield break;
 		}
 		IAbilityCasterRestriction[] casterRestrictions = Blueprint.CasterRestrictions;
-		for (int i = 0; i < casterRestrictions.Length; i++)
+		foreach (IAbilityCasterRestriction abilityCasterRestriction in casterRestrictions)
 		{
-			if (!casterRestrictions[i].IsCasterRestrictionPassed(Caster))
+			if (!abilityCasterRestriction.IsCasterRestrictionPassed(Caster))
 			{
-				yield return UnavailabilityReasonType.CasterRestrictionNotPassed;
+				yield return (abilityCasterRestriction is IPositionDependentAbilityCasterRestriction) ? UnavailabilityReasonType.CasterRestrictionNotPassedBecauseOfPosition : UnavailabilityReasonType.CasterRestrictionNotPassed;
 			}
 		}
 		if (Caster.IsPlayerFaction && RequireMaterialComponent && !HasEnoughMaterialComponent)
 		{
 			yield return UnavailabilityReasonType.MaterialComponentRequired;
 		}
-		if (IsWeaponAttackThatRequiresAmmo && SourceWeapon?.CurrentAmmo < AmmoRequired)
+		if (IsWeaponAttackThatRequiresAmmo && !ContextData<IgnoreAmmo>.Current && SourceWeapon?.CurrentAmmo < AmmoRequired)
 		{
 			yield return UnavailabilityReasonType.NotEnoughAmmo;
 		}
-		if (Weapon != null && Blueprint.GetComponent<WeaponReloadLogic>() != null && Weapon.CurrentAmmo >= Weapon.Blueprint.WarhammerMaxAmmo)
+		if (Weapon != null)
 		{
-			yield return UnavailabilityReasonType.AlreadyFullAmmo;
+			WeaponReloadLogic component = Blueprint.GetComponent<WeaponReloadLogic>();
+			if (component != null)
+			{
+				UnavailabilityReasonType? unavailabilityReason = component.GetUnavailabilityReason(this);
+				if (unavailabilityReason.HasValue)
+				{
+					yield return unavailabilityReason.GetValueOrDefault();
+				}
+			}
 		}
 		CustomGridNodeBase casterNode = (CustomGridNodeBase)ObstacleAnalyzer.GetNearestNode(castPosition).node;
 		if (!Blueprint.IsWeaponAbility && AreaEffectsController.CheckConcussionEffect(casterNode))
@@ -1864,17 +2070,17 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 				yield return UnavailabilityReasonType.AbilityRestrictionNotPassed;
 			}
 		}
-		if (IsUltimate && Game.Instance.TurnController.IsUltimateAbilityUsedThisRound)
+		if (IsUltimate && Game.Instance.TurnController.IsDesperateMeasureUsedThisRound)
 		{
-			yield return UnavailabilityReasonType.IsUltimateAbilityUsedThisRound;
+			yield return UnavailabilityReasonType.IsDesperateMeasureUsedThisRound;
 		}
 		if (Blueprint.CombatStateRestriction == BlueprintAbility.CombatStateRestrictionType.InCombatOnly && !Caster.IsInCombat)
 		{
 			yield return UnavailabilityReasonType.OnlyUseInCombat;
 		}
-		foreach (WarhammerAbilityRestriction component in Caster.Facts.GetComponents<WarhammerAbilityRestriction>())
+		foreach (WarhammerAbilityRestriction component2 in Caster.Facts.GetComponents<WarhammerAbilityRestriction>())
 		{
-			if (component.AbilityIsRestricted(this))
+			if (component2.AbilityIsRestricted(this))
 			{
 				yield return UnavailabilityReasonType.AbilityRestrictionNotPassed;
 			}
@@ -1923,6 +2129,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		case UnavailabilityReasonType.AbilityDisabled:
 			return LocalizedTexts.Instance.Reasons.AbilityDisabled;
 		case UnavailabilityReasonType.CasterRestrictionNotPassed:
+		case UnavailabilityReasonType.CasterRestrictionNotPassedBecauseOfPosition:
 		{
 			IAbilityCasterRestriction[] casterRestrictions = Blueprint.CasterRestrictions;
 			foreach (IAbilityCasterRestriction abilityCasterRestriction in casterRestrictions)
@@ -1980,6 +2187,8 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			return LocalizedTexts.Instance.Reasons.NotEnoughAmmo;
 		case UnavailabilityReasonType.AlreadyFullAmmo:
 			return LocalizedTexts.Instance.Reasons.AlreadyFullAmmo;
+		case UnavailabilityReasonType.NoGrenadesInInventory:
+			return LocalizedTexts.Instance.Reasons.NoGrenadesInInventory;
 		case UnavailabilityReasonType.IsOnCooldown:
 			return LocalizedTexts.Instance.Reasons.IsOnCooldown;
 		case UnavailabilityReasonType.IsOnCooldownUntilEndOfCombat:
@@ -1996,7 +2205,7 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			return LocalizedTexts.Instance.Reasons.AreaEffectsCannotOverlap;
 		case UnavailabilityReasonType.StrategistZonesCantOverlap:
 			return LocalizedTexts.Instance.Reasons.StrategistZonesCantOverlap;
-		case UnavailabilityReasonType.IsUltimateAbilityUsedThisRound:
+		case UnavailabilityReasonType.IsDesperateMeasureUsedThisRound:
 			return LocalizedTexts.Instance.Reasons.AlreadyDesperateMeasuredThisTurn;
 		case UnavailabilityReasonType.CannotTargetAlly:
 			return LocalizedTexts.Instance.Reasons.TargetIsEnemy;

@@ -86,7 +86,7 @@ public class AbilityCustomStarshipSwingRun : AbilityCustomLogic, ICustomShipPath
 			list.Add(lastNode.Vector3Position);
 			list2.Add(lastNode);
 			customGridNodeBase = lastNode;
-			lastNode = lastNode.GetNeighbourAlongDirection(direction);
+			lastNode = lastNode.GetNeighbourAlongDirection(direction, checkConnectivity: false);
 		}
 		int count = list.Count;
 		ForcedPath path = ForcedPath.Construct(list.Take(count), list2.Take(count));
@@ -129,7 +129,7 @@ public class AbilityCustomStarshipSwingRun : AbilityCustomLogic, ICustomShipPath
 		_ = (CustomGridNodeBase)AstarPath.active.GetNearest(position).node;
 		int directionId = CustomGraphHelper.GuessDirection(direction);
 		CustomGridNodeBase parentNode = null;
-		CustomGridNodeBase key = GetTargetNodes(starship, position, direction, delegate(CustomGridNodeBase node)
+		CustomGridNodeBase[] targetNodes = GetTargetNodes(starship, position, direction, delegate(CustomGridNodeBase node)
 		{
 			CustomPathNode value = new CustomPathNode
 			{
@@ -140,7 +140,13 @@ public class AbilityCustomStarshipSwingRun : AbilityCustomLogic, ICustomShipPath
 			};
 			customPathNodes.Add(node, value);
 			parentNode = node;
-		})[0];
+		});
+		if (targetNodes == null)
+		{
+			customPathNodes.Clear();
+			return customPathNodes;
+		}
+		CustomGridNodeBase key = targetNodes[0];
 		if (customPathNodes.ContainsKey(key))
 		{
 			CustomPathNode customPathNode = customPathNodes[key];
@@ -177,6 +183,10 @@ public class AbilityCustomStarshipSwingRun : AbilityCustomLogic, ICustomShipPath
 			if (num4 > num3)
 			{
 				break;
+			}
+			if (customGridNodeBase3 == null)
+			{
+				return null;
 			}
 			if (num4 > 0)
 			{

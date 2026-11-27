@@ -32,10 +32,13 @@ using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Alignments;
 using Kingmaker.Utility.BuildModeUtils;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.View;
 using Kingmaker.View.MapObjects;
+using Kingmaker.Visual.Animation;
 using Kingmaker.Visual.Animation.Actions;
 using Kingmaker.Visual.Animation.Kingmaker;
+using Kingmaker.Visual.Animation.Kingmaker.Actions;
 using Kingmaker.Visual.Sound;
 using Owlcat.Runtime.Core.Logging;
 using Owlcat.Runtime.Core.Utility;
@@ -45,6 +48,10 @@ namespace Kingmaker.Controllers.Dialog;
 
 public class DialogController : IControllerTick, IController, IControllerStart, IControllerStop, IAreaHandler, ISubscriber, IDialogControllerStartScheduledDialogImmediately
 {
+	public class AnswerTreePreview : ContextFlag<AnswerTreePreview>
+	{
+	}
+
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("Dialog");
 
 	private BlueprintCue m_CurrentCue;
@@ -143,7 +150,7 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 				return;
 			}
 			CurrentSpeaker = m_CurrentCue.Speaker.GetSpeaker(FirstSpeaker);
-			PlayAnimation(CurrentSpeaker, m_CurrentCue.Animation);
+			PlayAnimation(CurrentSpeaker, m_CurrentCue);
 			AddInvolvedUnit(CurrentSpeaker);
 			m_RevealedSpeaker = null;
 			if (!m_CurrentCue.Speaker.NotRevealInFoW && CurrentSpeaker != null && CurrentSpeaker.IsInGame && !CurrentSpeaker.InStealthFor(Game.Instance.Player.Group))
@@ -316,6 +323,10 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 		{
 			throw new ArgumentException("scheduled is null", "scheduled");
 		}
+		if (DialogRewind.TryDeferForSnapshot(scheduled))
+		{
+			return;
+		}
 		if (CuePlayScheduled)
 		{
 			m_CuesPlayedThisFrame = 0;
@@ -462,7 +473,7 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 			{
 				DialogPosition = MapObject.ViewTransform.position;
 			}
-			else if (Game.Instance.IsModeActive(GameModeType.GlobalMap))
+			else if (Game.Instance.IsModeActive(GameModeType.GlobalMap) || Game.Instance.IsModeActive(GameModeType.ProcessionalMap))
 			{
 				DialogPosition = CameraRig.Instance.transform.position;
 			}
@@ -705,7 +716,13 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 			}
 			return m_ContinueCue;
 		}
-		BlueprintCueBase blueprintCueBase = (answer.IsExit() ? null : answer.NextCue.Select());
+		return (answer.IsExit() ? null : answer.NextCue.Select()) ?? PollActiveSequences();
+	}
+
+	[CanBeNull]
+	private BlueprintCueBase PollActiveSequences()
+	{
+		BlueprintCueBase blueprintCueBase = null;
 		while (blueprintCueBase == null && m_Sequences.Any())
 		{
 			CueSequence cueSequence = m_Sequences.Peek();
@@ -801,14 +818,20 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 
 	public bool HasNextUnselectedAnswers(BlueprintAnswer currentAnswer)
 	{
-		HashSet<BlueprintCue> hashSet = TempHashSet.Get<BlueprintCue>();
-		HashSet<BlueprintAnswersList> visitedAnswerLists = TempHashSet.Get<BlueprintAnswersList>();
-		if (CurrentCue != null)
+		using (ContextData<AnswerTreePreview>.Request())
 		{
-			hashSet.Add(CurrentCue);
-			MarkAnswerListsVisited(CurrentCue, visitedAnswerLists);
+			using (ContextData<DisableStatefulRandomContext>.Request())
+			{
+				HashSet<BlueprintCue> hashSet = TempHashSet.Get<BlueprintCue>();
+				HashSet<BlueprintAnswersList> visitedAnswerLists = TempHashSet.Get<BlueprintAnswersList>();
+				if (CurrentCue != null)
+				{
+					hashSet.Add(CurrentCue);
+					MarkAnswerListsVisited(CurrentCue, visitedAnswerLists);
+				}
+				return HasNextUnselectedAnswersInternal(currentAnswer, hashSet, visitedAnswerLists);
+			}
 		}
-		return HasNextUnselectedAnswersInternal(currentAnswer, hashSet, visitedAnswerLists);
 	}
 
 	private static bool MarkAnswerListsVisited(BlueprintCue cue, HashSet<BlueprintAnswersList> visitedAnswerLists)
@@ -1055,7 +1078,14 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 		if (blueprintCueBase == null)
 		{
 			PFLog.Default.Error("Could not select first cue in cue sequence ({0}).", sequence);
-			StopDialog();
+			if (Dialog.ContinueSequenceOnEmptyCue)
+			{
+				PlayCue(PollActiveSequences());
+			}
+			else
+			{
+				StopDialog();
+			}
 		}
 		else
 		{
@@ -1065,6 +1095,7 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 
 	private void PlayBookPage(BlueprintBookPage page)
 	{
+		bool flag = false;
 		try
 		{
 			m_PlayingBookPageCount++;
@@ -1075,21 +1106,14 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 			}
 			bookEventLog[Dialog].Add(page);
 			page.OnShow.Run();
-			IEnumerable<BlueprintCueBase> enumerable = from cue in page.Cues.Dereference()
+			foreach (BlueprintCueBase item in from cue in page.Cues.Dereference()
 				where cue.CanShow()
-				select cue;
-			bool flag = false;
-			foreach (BlueprintCueBase item in enumerable)
+				select cue)
 			{
 				PlayCue(item);
 				flag = true;
 			}
-			if (!flag)
-			{
-				LogChannel.Default.ErrorWithReport("Could not select any cue in book page ({0}).", page);
-				StopDialog();
-			}
-			else
+			if (flag)
 			{
 				AddAnswers(page.Answers.Dereference(), null);
 				EventBus.RaiseEvent(delegate(IBookPageHandler h)
@@ -1097,11 +1121,24 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 					h.HandleOnBookPageShow(page, m_BookPageCues, m_Answers);
 				});
 			}
+			else
+			{
+				LogChannel.Default.ErrorWithReport("Could not select any cue in book page ({0}).", page);
+				if (!Dialog.ContinueSequenceOnEmptyCue)
+				{
+					StopDialog();
+					return;
+				}
+			}
 		}
 		finally
 		{
 			m_BookPageCues.Clear();
 			m_PlayingBookPageCount--;
+		}
+		if (!flag)
+		{
+			PlayCue(PollActiveSequences());
 		}
 	}
 
@@ -1139,18 +1176,29 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 		baseUnitEntity2.Stealth.ForceExitStealth();
 	}
 
-	private void PlayAnimation([CanBeNull] BaseUnitEntity unit, DialogAnimation animation)
+	private void PlayAnimation([CanBeNull] BaseUnitEntity unit, [NotNull] BlueprintCue cue)
 	{
-		if (!(unit?.View == null) && !(unit.View.AnimationManager == null) && animation != 0)
+		if (unit?.View == null || unit.View.AnimationManager == null)
 		{
-			m_CurrentSpeakerAnimation = unit.View.AnimationManager.CreateHandle(UnitAnimationType.Dialog);
+			return;
+		}
+		AnimationClipWrapper animationClipWrapper = cue.LoadAnimationOverride();
+		if (!(animationClipWrapper == null) || cue.Animation != 0)
+		{
+			UnitAnimationManager animationManager = unit.View.AnimationManager;
+			m_CurrentSpeakerAnimation = animationManager.CreateHandle(UnitAnimationType.Dialog, animationClipWrapper == null);
+			if (m_CurrentSpeakerAnimation == null && animationClipWrapper != null)
+			{
+				m_CurrentSpeakerAnimation = (UnitAnimationActionHandle)animationManager.CreateHandle(UnitAnimationActionClip.Create(animationClipWrapper, "PlayAnimation"));
+			}
 			if (m_CurrentSpeakerAnimation == null)
 			{
 				PFLog.Default.ErrorWithReport($"DialogCueAnimation is missing (dialog: {Dialog.name}, unit: {unit})");
 				return;
 			}
-			m_CurrentSpeakerAnimation.Variant = (int)animation;
-			unit.View.AnimationManager.Execute(m_CurrentSpeakerAnimation);
+			m_CurrentSpeakerAnimation.AnimationClipWrapper = animationClipWrapper;
+			m_CurrentSpeakerAnimation.Variant = (int)cue.Animation;
+			animationManager.Execute(m_CurrentSpeakerAnimation);
 		}
 	}
 
@@ -1182,6 +1230,11 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 
 	public void OnStop()
 	{
+		if (m_CurrentSpeakerAnimation != null)
+		{
+			m_CurrentSpeakerAnimation.Release();
+			m_CurrentSpeakerAnimation = null;
+		}
 		List<BaseUnitEntity> list = InvolvedUnits.ToList();
 		foreach (BaseUnitEntity involvedUnit in InvolvedUnits)
 		{
@@ -1240,7 +1293,7 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 	{
 	}
 
-	[Cheat(Name = "dialog_force", ExecutionPolicy = ExecutionPolicy.PlayMode)]
+	[Cheat(Name = "dialog_force", Description = "Starts the given dialog with no target unit.", ExecutionPolicy = ExecutionPolicy.PlayMode, Category = "Dialogs")]
 	public static void StartDialogCheat(BlueprintDialog dialog)
 	{
 		DialogData data = SetupDialogWithoutTarget(dialog, null);

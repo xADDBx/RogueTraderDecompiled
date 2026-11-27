@@ -20,7 +20,17 @@ public class OvertipLocatorVM : OvertipEntityVM
 
 	public ReactiveProperty<bool> IsBarkActive => BarkBlockVM?.IsBarkActive;
 
-	protected override bool UpdateEnabled => LocatorEntity.IsVisibleForPlayer;
+	protected override bool UpdateEnabled
+	{
+		get
+		{
+			if (LocatorEntity.IsInCameraFrustum)
+			{
+				return LocatorEntity.IsVisibleForPlayer;
+			}
+			return false;
+		}
+	}
 
 	public bool HideFromScreen
 	{
@@ -36,7 +46,7 @@ public class OvertipLocatorVM : OvertipEntityVM
 
 	public bool IsInCameraFrustum => LocatorEntity.IsInCameraFrustum;
 
-	public override bool ForceOnScreen => IsBarkActive.Value;
+	public new bool ForceOnScreen => IsBarkActive.Value;
 
 	protected override Vector3 GetEntityPosition()
 	{

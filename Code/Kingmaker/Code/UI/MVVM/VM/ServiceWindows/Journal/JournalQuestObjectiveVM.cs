@@ -9,6 +9,7 @@ using Kingmaker.Designers.EventConditionActionSystem.Conditions;
 using Kingmaker.ElementsSystem;
 using Kingmaker.Globalmap.Blueprints.SectorMap;
 using Kingmaker.Settings;
+using Kingmaker.UI.Common;
 using Owlcat.Runtime.UI.MVVM;
 using UnityEngine;
 
@@ -78,7 +79,7 @@ public class JournalQuestObjectiveVM : BaseDisposable, IViewModel, IBaseDisposab
 			BlueprintQuestObjective blueprint = objective.Blueprint;
 			if (blueprint != null && blueprint.Areas != null && objective.Blueprint.Areas.Any())
 			{
-				text = string.Join(", ", (from mapPoint in objective.Blueprint?.Areas?.Where((BlueprintArea mapPoint) => mapPoint != null)
+				text = UIUtilityTexts.JoinLocalized((from mapPoint in objective.Blueprint?.Areas?.Where((BlueprintArea mapPoint) => mapPoint != null)
 					select mapPoint.Name) ?? Array.Empty<string>());
 			}
 		}
@@ -88,7 +89,7 @@ public class JournalQuestObjectiveVM : BaseDisposable, IViewModel, IBaseDisposab
 		RumourMapMarker rumourMapMarker = blueprintQuestObjective?.GetComponent<RumourMapMarker>();
 		if (rumourMapMarker != null)
 		{
-			Destination = string.Join(", ", from mapPoint in rumourMapMarker.SectorMapPointsToVisit.Dereference()
+			Destination = UIUtilityTexts.JoinLocalized(from mapPoint in rumourMapMarker.SectorMapPointsToVisit.Dereference()
 				select mapPoint.Name);
 		}
 		IOrderedEnumerable<QuestBookEntityEntry> orderedEnumerable = (from b in objective?.Blueprint?.Addendums?.Where((BlueprintQuestObjective b) => b != null)
@@ -137,12 +138,12 @@ public class JournalQuestObjectiveVM : BaseDisposable, IViewModel, IBaseDisposab
 			if (questBookEntityEntry6 == null || questBookEntityEntry6.State != QuestObjectiveState.Completed)
 			{
 				isHighlight = ((!IsViewed) ? 1 : 0);
-				goto IL_055b;
+				goto IL_0551;
 			}
 		}
 		isHighlight = 1;
-		goto IL_055b;
-		IL_055b:
+		goto IL_0551;
+		IL_0551:
 		IsHighlight = (byte)isHighlight != 0;
 		if (blueprintQuestObjective != null)
 		{

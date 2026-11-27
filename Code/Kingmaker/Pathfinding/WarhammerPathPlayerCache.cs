@@ -67,7 +67,7 @@ public sealed class WarhammerPathPlayerCache
 				return item.Path;
 			}
 		}
-		WarhammerPathPlayer warhammerPathPlayer = PathfindingService.Instance.FindPathTB_Blocking(agent, origin, destination, maxLength, ignoreThreateningAreaCost, ignoreBlockers);
+		WarhammerPathPlayer warhammerPathPlayer = TurnBasedPathfindingService.Instance.FindPathTB_Blocking(agent, origin, destination, maxLength, ignoreThreateningAreaCost, ignoreBlockers);
 		if (5 <= m_Cache.Count)
 		{
 			PathPool.Pool(m_Cache.Dequeue().Path);

@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Kingmaker.EntitySystem.Persistence.FogMaskStorages;
 using Kingmaker.Utility.DotNetExtensions;
 using Newtonsoft.Json;
+using Owlcat.Runtime.Core.Logging;
 
 namespace Kingmaker.EntitySystem.Persistence;
 
@@ -82,8 +85,18 @@ public class SavedFogMasks
 
 	public async Task Save(string sceneName, byte[] data)
 	{
-		m_KnownMasks.Add(sceneName);
-		await File.WriteAllBytesAsync(GenerateFowMaskFileName(AreaGuid, sceneName), data);
+		string path = GenerateFowMaskFileName(AreaGuid, sceneName);
+		try
+		{
+			await FogMaskStorage.Instance.WriteAllBytesAsync(path, data);
+			m_KnownMasks.Add(sceneName);
+		}
+		catch (Exception ex)
+		{
+			LogChannel.System.Error(ex, "Failed to write the fog file: {0}", path);
+			AreaDataStash.DeleteStashFile(path);
+			throw;
+		}
 	}
 
 	public async Task<byte[]> Load(string sceneName)
@@ -94,7 +107,17 @@ public class SavedFogMasks
 			return null;
 		}
 		m_KnownMasks.Add(sceneName);
-		return await File.ReadAllBytesAsync(path);
+		try
+		{
+			return await FogMaskStorage.Instance.ReadAllBytesAsync(path);
+		}
+		catch (InvalidDataException ex)
+		{
+			LogChannel.System.Error(ex, "Failed to read a fog mask: {0}", path);
+			m_KnownMasks.Remove(sceneName);
+			AreaDataStash.DeleteStashFile(path);
+			return null;
+		}
 	}
 
 	public void Register(string sceneName)

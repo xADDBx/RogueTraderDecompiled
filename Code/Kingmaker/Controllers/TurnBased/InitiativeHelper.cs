@@ -1,20 +1,26 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.AreaLogic.Etudes;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Facts;
 using Kingmaker.Controllers.Combat;
+using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Enums;
+using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Squads;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
+using UnityEngine.Pool;
 
 namespace Kingmaker.Controllers.TurnBased;
 
@@ -29,6 +35,8 @@ public static class InitiativeHelper
 		Multi,
 		Other
 	}
+
+	private const float InitiativeBlockStep = 1f;
 
 	public static void Roll(IEnumerable<MechanicEntity> newCombatants, bool relax)
 	{
@@ -48,6 +56,7 @@ public static class InitiativeHelper
 			RelaxInitiativeRolls(list);
 		}
 		TryForceInitiativeOrder(list);
+		ApplyInitiativeBlocks(list);
 		foreach (MechanicEntity item2 in list)
 		{
 			ApplyInitiative(item2);
@@ -236,6 +245,121 @@ public static class InitiativeHelper
 			return entities.Where((MechanicEntity x) => (bool)x.Features.IsLastInFight && x.IsInPlayerParty).Concat(entities.Where((MechanicEntity x) => (bool)x.Features.IsLastInFight && !x.IsInPlayerParty));
 		}
 		return EtudeBracketForceInitiativeOrder.GetOrderOptional();
+	}
+
+	private static void ApplyInitiativeBlocks(List<MechanicEntity> entities)
+	{
+		Dictionary<BlueprintFact, List<MechanicEntity>> value;
+		using (CollectionPool<Dictionary<BlueprintFact, List<MechanicEntity>>, KeyValuePair<BlueprintFact, List<MechanicEntity>>>.Get(out value))
+		{
+			List<BlueprintFact> value2;
+			using (CollectionPool<List<BlueprintFact>, BlueprintFact>.Get(out value2))
+			{
+				foreach (MechanicEntity entity in entities)
+				{
+					BlueprintFact initiativeBlock = GetInitiativeBlock(entity);
+					if (initiativeBlock != null)
+					{
+						if (!value.TryGetValue(initiativeBlock, out var value3))
+						{
+							value3 = (value[initiativeBlock] = CollectionPool<List<MechanicEntity>, MechanicEntity>.Get());
+							value2.Add(initiativeBlock);
+						}
+						value3.Add(entity);
+					}
+				}
+				if (value2.Count == 0)
+				{
+					return;
+				}
+				Dictionary<BlueprintFact, float> value4;
+				using (CollectionPool<Dictionary<BlueprintFact, float>, KeyValuePair<BlueprintFact, float>>.Get(out value4))
+				{
+					foreach (MechanicEntity allUnit in Game.Instance.TurnController.AllUnits)
+					{
+						if (allUnit.IsInCombat && !allUnit.Initiative.Empty)
+						{
+							BlueprintFact initiativeBlock2 = GetInitiativeBlock(allUnit);
+							if (initiativeBlock2 != null && value.ContainsKey(initiativeBlock2))
+							{
+								float value5 = allUnit.Initiative.Value;
+								value4[initiativeBlock2] = (value4.TryGetValue(initiativeBlock2, out var value6) ? Math.Min(value6, value5) : value5);
+							}
+						}
+					}
+					float num = 0f;
+					foreach (BlueprintFact item in value2)
+					{
+						List<MechanicEntity> list2 = value[item];
+						float value7;
+						float? lowestInCombat = (value4.TryGetValue(item, out value7) ? new float?(value7 + num) : null);
+						num += ArrangeInitiativeBlock(item, list2, lowestInCombat, entities);
+						CollectionPool<List<MechanicEntity>, MechanicEntity>.Release(list2);
+					}
+				}
+			}
+		}
+	}
+
+	private static float ArrangeInitiativeBlock(BlueprintFact initiativeBlock, List<MechanicEntity> members, float? lowestInCombat, List<MechanicEntity> entities)
+	{
+		float num = (lowestInCombat - 1f) ?? members.Max((MechanicEntity i) => i.Initiative.Roll);
+		float num2 = Math.Max(0f, 1f - (num - (float)(members.Count - 1) * 1f));
+		if (num2 > 0f)
+		{
+			ShiftInitiative(entities, num2);
+		}
+		OrderInitiativeBlock(initiativeBlock, members);
+		for (int j = 0; j < members.Count; j++)
+		{
+			members[j].Initiative.Roll = num + num2 - (float)j * 1f;
+		}
+		return num2;
+	}
+
+	private static void OrderInitiativeBlock(BlueprintFact initiativeBlock, List<MechanicEntity> members)
+	{
+		if (initiativeBlock.GetComponent<InitiativeBlock>().RandomizeOrder)
+		{
+			members.Shuffle(PFStatefulRandom.Mechanics);
+			return;
+		}
+		members.Sort((MechanicEntity e1, MechanicEntity e2) => e2.Initiative.Roll.CompareTo(e1.Initiative.Roll));
+	}
+
+	private static void ShiftInitiative(List<MechanicEntity> entities, float shift)
+	{
+		foreach (MechanicEntity allUnit in Game.Instance.TurnController.AllUnits)
+		{
+			if (allUnit.IsInCombat && !allUnit.Initiative.Empty)
+			{
+				allUnit.Initiative.Value += shift;
+			}
+		}
+		foreach (MechanicEntity entity in entities)
+		{
+			if (entity.GetInitiativeRollProvider() == entity)
+			{
+				entity.Initiative.Roll += shift;
+			}
+		}
+	}
+
+	[CanBeNull]
+	private static BlueprintFact GetInitiativeBlock(MechanicEntity entity)
+	{
+		if (entity.GetInitiativeRollProvider() != entity)
+		{
+			return null;
+		}
+		foreach (EntityFact item in entity.Facts.List)
+		{
+			if (item.Blueprint.GetComponent<InitiativeBlock>() != null)
+			{
+				return item.Blueprint;
+			}
+		}
+		return null;
 	}
 
 	private static void ApplyInitiative(MechanicEntity entity)

@@ -15,7 +15,9 @@ public class CheatMethodInfo
 
 	public string ReturnType { get; set; }
 
-	public CheatMethodInfo(string name, string description, string exampleUsage, ExecutionPolicy executionPolicy, CheatParameter[] parameters, string returnType)
+	public string Category { get; set; }
+
+	public CheatMethodInfo(string name, string description, string exampleUsage, ExecutionPolicy executionPolicy, CheatParameter[] parameters, string returnType, string category = null)
 	{
 		Name = name;
 		Description = description;
@@ -23,6 +25,7 @@ public class CheatMethodInfo
 		ExecutionPolicy = executionPolicy;
 		Parameters = parameters;
 		ReturnType = returnType;
+		Category = category;
 	}
 
 	public CheatMethodInfo()

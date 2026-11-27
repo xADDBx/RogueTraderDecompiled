@@ -17,6 +17,8 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Progression.Features;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.Random;
+using Kingmaker.Utility.StatefulRandom;
 using Kingmaker.View;
 using Kingmaker.View.Animation;
 using Kingmaker.View.Covers;
@@ -53,6 +55,9 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 
 	private static readonly LogChannel Logger = PFLog.Animations;
 
+	[NonSerialized]
+	public bool IsInDollRoom;
+
 	private UnitAnimationActionHandle m_LocoMotionHandle;
 
 	private UnitAnimationActionHandle m_CurrentMainHandAttackForPrepare;
@@ -85,9 +90,50 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 
 	private static readonly LogChannel Debug = LogChannelFactory.GetOrCreate("ExclusiveState");
 
+	public override StatefulRandom StatefulRandom
+	{
+		get
+		{
+			if (!IsInDollRoom)
+			{
+				return PFStatefulRandom.Visuals.Animation3;
+			}
+			return PFStatefulRandom.Visuals.DollRoom;
+		}
+	}
+
+	public StatefulRandom IdleStatefulRandom
+	{
+		get
+		{
+			if (!IsInDollRoom)
+			{
+				return PFStatefulRandom.Visuals.AnimationIdle;
+			}
+			return PFStatefulRandom.Visuals.DollRoom;
+		}
+	}
+
 	public ExclusiveStateType ExclusiveState => m_ExclusiveState;
 
 	public UnitAnimationActionHandle BuffLoopAction { get; set; }
+
+	public bool HasLiveBuffLoopAction
+	{
+		get
+		{
+			UnitAnimationActionHandle buffLoopAction = BuffLoopAction;
+			if (buffLoopAction != null && !buffLoopAction.IsReleased && !buffLoopAction.IsFinished && buffLoopAction.Action is WarhammerBuffLoopAction warhammerBuffLoopAction && !warhammerBuffLoopAction.IsExiting(BuffLoopAction))
+			{
+				if (!base.ActiveActions.Contains(BuffLoopAction))
+				{
+					return base.SequencedActions.Contains(BuffLoopAction);
+				}
+				return true;
+			}
+			return false;
+		}
+	}
 
 	public AbstractUnitEntityView View { get; private set; }
 
@@ -96,6 +142,8 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 	public bool IsStopping { get; set; }
 
 	public bool IsInCombat { get; set; }
+
+	public bool SuppressCombatMicroIdle { get; set; }
 
 	public WeaponAnimationStyle ActiveMainHandWeaponStyle { get; set; }
 
@@ -388,6 +436,20 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 
 	public UnitAnimationActionHandle LocoMotionHandle => m_LocoMotionHandle;
 
+	private bool IsAttackWaitingForItsActEvent
+	{
+		get
+		{
+			AnimationActionHandle currentAction = base.CurrentAction;
+			if (currentAction is UnitAnimationActionHandle unitAnimationActionHandle && currentAction.ActEventsCounter == 0 && !unitAnimationActionHandle.IsPreparingForShooting)
+			{
+				UnitAnimationAction action = unitAnimationActionHandle.Action;
+				return action is UnitAnimationActionHandAttack || action is WarhammerUnitAnimationActionHandAttack || action is UnitAnimationActionCastSpell || action is WarhammerUnitAnimationActionCastSpell;
+			}
+			return false;
+		}
+	}
+
 	private void GetCurrentClipFromPlayableController(AnimatorControllerPlayable controller, out AnimationClip clip, out float time)
 	{
 		float weight = 0f;
@@ -584,6 +646,12 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 	{
 		if (IsInCombat && (bool)m_MicroIdle)
 		{
+			if (SuppressCombatMicroIdle)
+			{
+				m_MicroIdleHandle?.Release();
+				m_MicroIdleHandle = null;
+				return;
+			}
 			if (IsInDollRoom && GetAction(UnitAnimationType.DollRoomMicroIdle) != null)
 			{
 				CombatMicroIdle = CombatMicroIdle.Weapon;
@@ -598,15 +666,15 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 			case CombatMicroIdle.Weapon:
 				if (m_RandomIdleTracker == null)
 				{
-					m_RandomIdleTracker = m_MicroIdle.TriggerProbability.Track(base.StatefulRandom);
+					m_RandomIdleTracker = m_MicroIdle.TriggerProbability.Track(IdleStatefulRandom);
 				}
 				if (m_MicroIdleHandle.NullOrFinished() && m_RandomIdleTracker.Tick(deltaTime))
 				{
 					m_MicroIdleHandle = ((IsInDollRoom && GetAction(UnitAnimationType.DollRoomMicroIdle) != null) ? ExecuteIfIdle(UnitAnimationType.DollRoomMicroIdle) : ExecuteIfIdle(UnitAnimationType.MicroIdle));
-					m_RandomIdleTracker = m_MicroIdle.TriggerProbability.Track(base.StatefulRandom);
+					m_RandomIdleTracker = m_MicroIdle.TriggerProbability.Track(IdleStatefulRandom);
 					if (m_MicroIdleHandle != null)
 					{
-						m_MicroIdleHandle.SpeedScale = base.StatefulRandom.Range(0.9f, 1.2f);
+						m_MicroIdleHandle.SpeedScale = IdleStatefulRandom.Range(0.9f, 1.2f);
 					}
 				}
 				break;
@@ -628,12 +696,12 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 		}
 		if (m_RandomIdleTracker == null)
 		{
-			m_RandomIdleTracker = m_VariantIdle.RetriggerProbability.Track(base.StatefulRandom);
+			m_RandomIdleTracker = m_VariantIdle.RetriggerProbability.Track(IdleStatefulRandom);
 		}
 		if (m_MicroIdleHandle.NullOrFinished() && m_RandomIdleTracker.Tick(deltaTime))
 		{
 			m_MicroIdleHandle = ((IsInDollRoom && GetAction(UnitAnimationType.DollRoomVariantIdle) != null) ? ExecuteIfIdle(UnitAnimationType.DollRoomVariantIdle) : ExecuteIfIdle(UnitAnimationType.VariantIdle));
-			m_RandomIdleTracker = m_VariantIdle.RetriggerProbability.Track(base.StatefulRandom);
+			m_RandomIdleTracker = m_VariantIdle.RetriggerProbability.Track(IdleStatefulRandom);
 		}
 	}
 
@@ -789,7 +857,7 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 		base.OnAnimationSetChanged();
 		m_MicroIdle = (UnitAnimationActionMicroIdle)GetAction(UnitAnimationType.MicroIdle);
 		m_VariantIdle = (UnitAnimationActionVariantIdle)GetAction(UnitAnimationType.VariantIdle);
-		m_RandomIdleTracker = ((m_VariantIdle != null) ? m_VariantIdle.RetriggerProbability.Track(base.StatefulRandom) : null);
+		m_RandomIdleTracker = ((m_VariantIdle != null) ? m_VariantIdle.RetriggerProbability.Track(IdleStatefulRandom) : null);
 	}
 
 	public override AnimationActionHandle CreateHandle(AnimationActionBase animationAction)
@@ -883,6 +951,10 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 		if (!unitAnimationAction)
 		{
 			return true;
+		}
+		if (unitAnimationAction.Type == UnitAnimationType.Hit && handle is UnitAnimationActionHandle { DoesNotInterruptPendingAttack: not false } && IsAttackWaitingForItsActEvent)
+		{
+			return false;
 		}
 		UnitAnimationType type = unitAnimationAction.Type;
 		if (type == UnitAnimationType.Dodge || type == UnitAnimationType.JumpAsideDodge || type == UnitAnimationType.Hit)

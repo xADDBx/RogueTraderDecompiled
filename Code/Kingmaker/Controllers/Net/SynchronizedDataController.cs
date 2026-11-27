@@ -160,7 +160,7 @@ public class SynchronizedDataController : IControllerTick, IController, IControl
 		{
 			foreach (SynchronizedData command in player.Commands)
 			{
-				if (!command.IsEmpty)
+				if (command.camera != null)
 				{
 					num = Mathf.Min(CameraRig.Instance.CalculateScrollTime(command.camera.parentPosition, targetPos, maxTime, maxSpeed, cameraSpeed), num);
 				}
@@ -180,7 +180,7 @@ public class SynchronizedDataController : IControllerTick, IController, IControl
 		{
 			foreach (SynchronizedData command in player.Commands)
 			{
-				if (!command.IsEmpty)
+				if (command.camera != null)
 				{
 					float sourceAngle = Mathf.Repeat(command.camera.rotation.eulerAngles.y + 180f, 360f);
 					num = Mathf.Min(CameraRig.Instance.CalculateRotateTime(sourceAngle, targetAngle, maxTime, cameraSpeed), num);
