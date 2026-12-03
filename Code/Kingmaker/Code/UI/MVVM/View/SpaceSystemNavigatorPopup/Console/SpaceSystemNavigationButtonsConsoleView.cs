@@ -88,9 +88,9 @@ public class SpaceSystemNavigationButtonsConsoleView : SpaceSystemNavigationButt
 	private void BuildNavigation(InputLayer inputLayer)
 	{
 		CreateInputImpl(inputLayer);
-		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsWayUpgrading, base.ViewModel.IsInformationWindowsInspectMode, base.ViewModel.IsWayCreating, (bool isScanning, bool isTraveling, bool isDialogActive, bool isWayUpgrading, bool isInfoWindowsInspectMode, bool isWayCreating) => new { isScanning, isTraveling, isDialogActive, isWayUpgrading, isInfoWindowsInspectMode, isWayCreating }).Subscribe(isLocked =>
+		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsWayUpgrading, base.ViewModel.IsInformationWindowsInspectMode, base.ViewModel.IsWayCreating, base.ViewModel.IsInArrival, (bool isScanning, bool isTraveling, bool isDialogActive, bool isWayUpgrading, bool isInfoWindowsInspectMode, bool isWayCreating, bool isInArrival) => new { isScanning, isTraveling, isDialogActive, isWayUpgrading, isInfoWindowsInspectMode, isWayCreating, isInArrival }).Subscribe(isLocked =>
 		{
-			bool locked = isLocked.isScanning || isLocked.isTraveling || isLocked.isDialogActive || isLocked.isWayUpgrading || isLocked.isInfoWindowsInspectMode || isLocked.isWayCreating;
+			bool locked = isLocked.isScanning || isLocked.isTraveling || isLocked.isDialogActive || isLocked.isWayUpgrading || isLocked.isInfoWindowsInspectMode || isLocked.isWayCreating || isLocked.isInArrival;
 			CheckButtons(locked);
 		}));
 	}

@@ -98,6 +98,11 @@ public class SpaceSystemNavigationButtonsPCView : SpaceSystemNavigationButtonsBa
 		m_TravelButton.transform.parent.gameObject.SetActive(open);
 	}
 
+	protected override void LockButtons(bool isLocked)
+	{
+		m_TravelButton.Interactable = !isLocked;
+	}
+
 	protected override void CheckUpgradeButtonsVisible()
 	{
 		base.CheckUpgradeButtonsVisible();

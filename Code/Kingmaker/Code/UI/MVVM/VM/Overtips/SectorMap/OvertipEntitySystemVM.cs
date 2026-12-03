@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker.AreaLogic.QuestSystem;
 using Kingmaker.Code.UI.MVVM.VM.SpaceSystemNavigatorPopup;
 using Kingmaker.Controllers.GlobalMap;
 using Kingmaker.DialogSystem.Blueprints;
@@ -18,7 +19,7 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Overtips.SectorMap;
 
-public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandler, ISubscriber<ISectorMapObjectEntity>, ISubscriber, INavigatorResourceCountChangedHandler, INetRoleSetHandler
+public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandler, ISubscriber<ISectorMapObjectEntity>, ISubscriber, INavigatorResourceCountChangedHandler, INetRoleSetHandler, IQuestHandler, IQuestObjectiveHandler
 {
 	public readonly SectorMapObjectEntity SectorMapObject;
 
@@ -43,6 +44,10 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 	public readonly ReactiveProperty<bool> IsTradeActive = new ReactiveProperty<bool>(initialValue: false);
 
 	public readonly ReactiveProperty<bool> IsDialogActive = new ReactiveProperty<bool>(initialValue: false);
+
+	public readonly ReactiveProperty<bool> IsInArrival = new ReactiveProperty<bool>(initialValue: false);
+
+	public readonly ReactiveProperty<bool> HasQuests = new ReactiveProperty<bool>();
 
 	public readonly ReactiveProperty<string> QuestObjectiveName = new ReactiveProperty<string>();
 
@@ -96,6 +101,7 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 		}
 		m_CanVisit = sectorMapObjectEntity.View.StarSystemToTransit != null;
 		CurrentValueOfResources.Value = Game.Instance.Player.WarpTravelState.NavigatorResource;
+		UpdateQuests();
 	}
 
 	protected override void DisposeImplementation()
@@ -111,6 +117,7 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 		ReactiveProperty<bool> isDialogActive = IsDialogActive;
 		BlueprintDialog blueprintDialog = Game.Instance.DialogController?.Dialog;
 		isDialogActive.Value = blueprintDialog != null && (bool)blueprintDialog;
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
 		if (Game.Instance.SectorMapController.CurrentStarSystem != null)
 		{
 			SectorMapObjectEntity currentStarSystem = Game.Instance.SectorMapController.CurrentStarSystem;
@@ -136,36 +143,18 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 
 	public bool CheckQuests()
 	{
+		UpdateQuests();
+		return HasQuests.Value;
+	}
+
+	private void UpdateQuests()
+	{
 		List<QuestBookEntityEntry> questsForSystem = UIUtilitySpaceQuests.GetQuestsForSystem(SectorMapObject.View);
 		List<QuestBookEntityEntry> questsForSpaceSystem = UIUtilitySpaceQuests.GetQuestsForSpaceSystem(SectorMapObject?.StarSystemArea);
-		int num;
-		if (questsForSystem == null || questsForSystem.Empty())
-		{
-			if (questsForSpaceSystem != null)
-			{
-				num = ((!questsForSpaceSystem.Empty()) ? 1 : 0);
-				if (num != 0)
-				{
-					goto IL_0049;
-				}
-			}
-			else
-			{
-				num = 0;
-			}
-			goto IL_006f;
-		}
-		num = 1;
-		goto IL_0049;
-		IL_0049:
-		List<string> questsStringList = UIUtilitySpaceQuests.GetQuestsStringList(questsForSystem, questsForSpaceSystem);
-		if (questsStringList.Any())
-		{
-			QuestObjectiveName.Value = string.Join(Environment.NewLine, questsStringList);
-		}
-		goto IL_006f;
-		IL_006f:
-		return (byte)num != 0;
+		bool flag = (questsForSystem != null && !questsForSystem.Empty()) || (questsForSpaceSystem != null && !questsForSpaceSystem.Empty());
+		List<string> list = (flag ? UIUtilitySpaceQuests.GetQuestsStringList(questsForSystem, questsForSpaceSystem) : null);
+		QuestObjectiveName.Value = ((list != null && list.Any()) ? string.Join(Environment.NewLine, list) : null);
+		HasQuests.Value = flag;
 	}
 
 	public bool CheckRumours()
@@ -271,6 +260,7 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 
 	public void HandleWarpTravelStopped()
 	{
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
 		IsTraveling.Value = false;
 		if (Game.Instance.SectorMapController.CurrentStarSystem == SectorMapObject && Game.Instance.IsControllerMouse)
 		{
@@ -328,5 +318,45 @@ public class OvertipEntitySystemVM : OvertipEntityVM, ISectorMapWarpTravelHandle
 		{
 			HideSpaceSystemPopup.Execute();
 		}
+	}
+
+	void IQuestHandler.HandleQuestStarted(Quest quest)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestHandler.HandleQuestCompleted(Quest objective)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestHandler.HandleQuestFailed(Quest objective)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestHandler.HandleQuestUpdated(Quest objective)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestObjectiveHandler.HandleQuestObjectiveStarted(QuestBookEntityEntry objective, bool silentStart)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestObjectiveHandler.HandleQuestObjectiveBecameVisible(QuestBookEntityEntry objective, bool silentStart)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestObjectiveHandler.HandleQuestObjectiveCompleted(QuestBookEntityEntry objective)
+	{
+		UpdateQuests();
+	}
+
+	void IQuestObjectiveHandler.HandleQuestObjectiveFailed(QuestBookEntityEntry objective)
+	{
+		UpdateQuests();
 	}
 }

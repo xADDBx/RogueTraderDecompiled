@@ -16,6 +16,10 @@ public class PartyUnitBySlot : AbstractUnitEvaluator
 	[Min(0f)]
 	public int Slot;
 
+	[Tooltip("Эти юниты пропускаются при нумерации слотов 1..N")]
+	[SerializeReference]
+	public AbstractUnitEvaluator[] ExceptThese;
+
 	protected override AbstractUnitEntity GetAbstractUnitEntityInternal()
 	{
 		Player player = Game.Instance.Player;
@@ -27,12 +31,29 @@ public class PartyUnitBySlot : AbstractUnitEvaluator
 		int num = 0;
 		foreach (BaseUnitEntity item in player.Party)
 		{
-			if (item != mainCharacterEntity && ++num == Slot)
+			if (item != mainCharacterEntity && !IsExcepted(item) && ++num == Slot)
 			{
 				return item;
 			}
 		}
 		return null;
+	}
+
+	private bool IsExcepted(AbstractUnitEntity unit)
+	{
+		if (ExceptThese == null)
+		{
+			return false;
+		}
+		AbstractUnitEvaluator[] exceptThese = ExceptThese;
+		foreach (AbstractUnitEvaluator abstractUnitEvaluator in exceptThese)
+		{
+			if (abstractUnitEvaluator != null && abstractUnitEvaluator.TryGetValue(out var value) && value == unit)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public override string GetCaption()

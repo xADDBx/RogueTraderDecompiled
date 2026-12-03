@@ -32,8 +32,6 @@ public class UnitProgressionConsoleView : UnitProgressionCommonView, ICharInfoCo
 
 	private readonly BoolReactiveProperty m_CanHookDecline = new BoolReactiveProperty();
 
-	private readonly BoolReactiveProperty m_CanFuncAdditional = new BoolReactiveProperty();
-
 	private CareerPathsListsConsoleView CareerPathsListsConsoleView => m_CareerPathsListsCommonView as CareerPathsListsConsoleView;
 
 	private CareerPathProgressionConsoleView CareerPathProgressionConsoleView => m_CareerPathProgressionCommonView as CareerPathProgressionConsoleView;
@@ -78,9 +76,15 @@ public class UnitProgressionConsoleView : UnitProgressionCommonView, ICharInfoCo
 			InputBindStruct inputBindStruct = m_InputLayer.AddButton(delegate
 			{
 				OnFuncAdditionalClick();
-			}, 17, m_CanFuncAdditional, InputActionEventType.ButtonJustReleased);
+			}, 17, CareerPathProgressionConsoleView.CanToggleFavourites, InputActionEventType.ButtonJustReleased);
 			AddDisposable(inputBindStruct);
 			AddDisposable(hintsWidget.BindHint(inputBindStruct, UIStrings.Instance.CharacterSheet.ToggleFavorites));
+			InputBindStruct inputBindStruct2 = m_InputLayer.AddButton(delegate
+			{
+				CareerPathProgressionConsoleView.ToggleFavouritesMode();
+			}, 17, CareerPathProgressionConsoleView.CanToggleFavouritesMode, InputActionEventType.ButtonJustLongPressed);
+			AddDisposable(inputBindStruct2);
+			AddDisposable(hintsWidget.BindHint(inputBindStruct2, UIStrings.Instance.InventoryScreen.FavoriteCategory));
 			m_InputAdded = true;
 		}
 	}
@@ -123,7 +127,6 @@ public class UnitProgressionConsoleView : UnitProgressionCommonView, ICharInfoCo
 	private void CreateNavigation()
 	{
 		AddDisposable(m_NavigationBehaviour = new GridConsoleNavigationBehaviour());
-		AddDisposable(m_NavigationBehaviour.DeepestFocusAsObservable.Subscribe(OnFocusChanged));
 		UpdateNavigation();
 	}
 
@@ -156,14 +159,9 @@ public class UnitProgressionConsoleView : UnitProgressionCommonView, ICharInfoCo
 		}
 	}
 
-	private void OnFocusChanged(IConsoleEntity entity)
-	{
-		m_CanFuncAdditional.Value = (entity as IFuncAdditionalClickHandler)?.CanFuncAdditionalClick() ?? false;
-	}
-
 	private void OnFuncAdditionalClick()
 	{
-		if (m_NavigationBehaviour.DeepestNestedFocus is IFuncAdditionalClickHandler funcAdditionalClickHandler)
+		if (m_NavigationBehaviour.DeepestNestedFocus is IFuncAdditionalClickHandler funcAdditionalClickHandler && funcAdditionalClickHandler.CanFuncAdditionalClick())
 		{
 			funcAdditionalClickHandler.OnFuncAdditionalClick();
 		}

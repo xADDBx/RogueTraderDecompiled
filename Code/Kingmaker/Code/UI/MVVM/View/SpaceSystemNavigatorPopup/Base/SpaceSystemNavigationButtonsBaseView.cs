@@ -87,7 +87,7 @@ public class SpaceSystemNavigationButtonsBaseView : ViewBase<SpaceSystemNavigati
 			m_CreateWayCostText.text = cost.ToString();
 		}));
 		AddDisposable(base.ViewModel.IsTravelNewSectorAvailable.Subscribe(WayIsOpen));
-		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsWayUpgrading, base.ViewModel.IsWayCreating, (bool isScanning, bool isTraveling, bool isDialogActive, bool isWayUpgrading, bool isWayCreating) => isScanning || isTraveling || isDialogActive || isWayUpgrading || isWayCreating).Subscribe(LockButtons));
+		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsWayUpgrading, base.ViewModel.IsWayCreating, base.ViewModel.IsInArrival, (bool isScanning, bool isTraveling, bool isDialogActive, bool isWayUpgrading, bool isWayCreating, bool isInArrival) => isScanning || isTraveling || isDialogActive || isWayUpgrading || isWayCreating || isInArrival).Subscribe(LockButtons));
 	}
 
 	protected override void DestroyViewImplementation()

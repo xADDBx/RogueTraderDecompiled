@@ -32,7 +32,7 @@ public class ProcessionalScanVM : BaseDisposable, IViewModel, IBaseDisposable, I
 	public ProcessionalScanVM(Action closeAction)
 	{
 		m_CloseAction = closeAction;
-		m_MapObject = Game.Instance.ProcessionalMapController.CurrentMapObject;
+		m_MapObject = Game.Instance.ProcessionalMapController.SavedCurrentMapObject;
 		Title.Value = m_MapObject?.DisplayName;
 		IsScanned.Value = m_MapObject?.IsScanned ?? false;
 		IsLockedForDialog.Value = Game.Instance.CurrentMode == GameModeType.Dialog;

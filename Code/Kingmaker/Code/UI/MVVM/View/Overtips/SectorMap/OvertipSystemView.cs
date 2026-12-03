@@ -62,10 +62,12 @@ public abstract class OvertipSystemView : BaseOvertipView<OvertipEntitySystemVM>
 				m_CircleBackgroundAnimator.DisappearAnimation();
 			}
 		}));
-		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, (bool isScanning, bool isTraveling, bool isDialogActive) => isScanning || isTraveling || isDialogActive).Subscribe(LockButtons));
+		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsInArrival, (bool isScanning, bool isTraveling, bool isDialogActive, bool isInArrival) => isScanning || isTraveling || isDialogActive || isInArrival).Subscribe(LockButtons));
 		base.name = base.ViewModel.SectorMapObject.View.name + "_Overtip";
 		AddDisposable(base.ViewModel.SectorResourceBlockVM.Subscribe(m_ResourceBlockView.Bind));
 		CheckIconsState();
+		AddDisposable(base.ViewModel.HasQuests.Subscribe(m_QuestIcon.gameObject.SetActive));
+		AddDisposable(m_QuestIcon.SetHint(base.ViewModel.QuestObjectiveName));
 		AddDisposable(base.ViewModel.HideSpaceSystemPopup.Subscribe(delegate
 		{
 			ClosePopup(withCircle: true, force: true);
@@ -100,11 +102,6 @@ public abstract class OvertipSystemView : BaseOvertipView<OvertipEntitySystemVM>
 		if (m_ColonizedIcon.gameObject.activeSelf)
 		{
 			AddDisposable(m_ColonizedIcon.SetHint(UIUtilitySpaceColonization.GetColonizationInformation(base.ViewModel.Colony.Value)));
-		}
-		m_QuestIcon.gameObject.SetActive(base.ViewModel.CheckQuests());
-		if (m_QuestIcon.gameObject.activeSelf)
-		{
-			AddDisposable(m_QuestIcon.SetHint(base.ViewModel.QuestObjectiveName.Value));
 		}
 		m_RumourIcon.gameObject.SetActive(base.ViewModel.CheckRumours());
 		if (m_RumourIcon.gameObject.activeSelf)

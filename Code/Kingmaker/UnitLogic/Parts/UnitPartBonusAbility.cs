@@ -89,6 +89,10 @@ public class UnitPartBonusAbility : BaseUnitPart, IInitiatorRulebookHandler<Rule
 
 	private BonusAbilityData GetBestBonusAbilityUsage(AbilityData ability)
 	{
+		if (ability.IsFreeAction)
+		{
+			return null;
+		}
 		BonusAbilityData bonusAbilityData = null;
 		for (int i = 0; i < m_Bonuses.Count; i++)
 		{

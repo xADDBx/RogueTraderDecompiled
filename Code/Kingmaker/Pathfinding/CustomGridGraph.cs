@@ -1852,10 +1852,30 @@ public class CustomGridGraph : NavGraph, IUpdatableGraph, ITransformedGraph, IRa
 		}
 		for (int i = 0; i < m_UnwalkableNodesFromStart.Count; i++)
 		{
-			if (m_UnwalkableNodesFromStart[i] && nodes[i].Tag != 31)
+			CustomGridNode customGridNode = nodes[i];
+			if (m_UnwalkableNodesFromStart[i] && customGridNode.Tag != 31)
 			{
-				nodes[i].Walkable = false;
-				nodes[i].SetAllConnectionInternal(0);
+				bool walkable = customGridNode.Walkable;
+				customGridNode.Walkable = false;
+				customGridNode.SetAllConnectionInternal(0);
+				if (walkable)
+				{
+					RecalculateNeighbourConnections(i % width, i / width);
+				}
+			}
+		}
+	}
+
+	private void RecalculateNeighbourConnections(int x, int z)
+	{
+		for (int i = Math.Max(z - 1, 0); i <= Math.Min(z + 1, depth - 1); i++)
+		{
+			for (int j = Math.Max(x - 1, 0); j <= Math.Min(x + 1, width - 1); j++)
+			{
+				if (j != x || i != z)
+				{
+					CalculateConnections(j, i);
+				}
 			}
 		}
 	}

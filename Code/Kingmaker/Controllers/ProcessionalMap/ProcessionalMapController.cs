@@ -14,11 +14,12 @@ using Kingmaker.Globalmap.Interaction;
 using Kingmaker.Globalmap.ProcessionalMap;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
+using Kingmaker.PubSubSystem.Core.Interfaces;
 using UnityEngine;
 
 namespace Kingmaker.Controllers.ProcessionalMap;
 
-public class ProcessionalMapController : IControllerEnable, IController, IControllerDisable, IProcessionalMapModel
+public class ProcessionalMapController : IControllerEnable, IController, IControllerDisable, IProcessionalMapModel, IAreaHandler, ISubscriber
 {
 	private readonly List<ProcessionalMapObjectEntity> m_MapObjects = new List<ProcessionalMapObjectEntity>();
 
@@ -48,6 +49,8 @@ public class ProcessionalMapController : IControllerEnable, IController, IContro
 			State.CurrentMapObject = value;
 		}
 	}
+
+	public ProcessionalMapObjectEntity SavedCurrentMapObject => State.CurrentMapObject.Entity;
 
 	public IReadOnlyList<ProcessionalMapObjectEntity> MapObjects => m_MapObjects;
 
@@ -124,7 +127,6 @@ public class ProcessionalMapController : IControllerEnable, IController, IContro
 			ApplyPointsExploredOutsideMap();
 			RestoreCurrentMapObject();
 			TryApplyPendingMove();
-			MarkAreaAsPreviousVisited();
 		}
 	}
 
@@ -139,11 +141,23 @@ public class ProcessionalMapController : IControllerEnable, IController, IContro
 		m_IsAutosavingBeforeTravel = false;
 	}
 
+	public void OnAreaDidLoad()
+	{
+		MarkAreaAsPreviousVisited();
+	}
+
+	public void OnAreaBeginUnloading()
+	{
+	}
+
 	private static void MarkAreaAsPreviousVisited()
 	{
-		Player player = Game.Instance.Player;
-		player.PreviousVisitedArea = Game.Instance.CurrentlyLoadedArea;
-		player.LastPositionOnPreviousVisitedArea = null;
+		if (Game.Instance.CurrentlyLoadedArea is BlueprintProcessionalMap)
+		{
+			Player player = Game.Instance.Player;
+			player.PreviousVisitedArea = Game.Instance.CurrentlyLoadedArea;
+			player.LastPositionOnPreviousVisitedArea = null;
+		}
 	}
 
 	private void CollectGraph()

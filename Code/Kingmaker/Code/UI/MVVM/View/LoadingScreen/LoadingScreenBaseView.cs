@@ -15,7 +15,6 @@ using Kingmaker.Designers;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Persistence;
 using Kingmaker.GameModes;
-using Kingmaker.Localization;
 using Kingmaker.Mechanics.Entities;
 using Kingmaker.Networking;
 using Kingmaker.PubSubSystem;
@@ -652,11 +651,7 @@ public class LoadingScreenBaseView : ViewBase<LoadingScreenVM>
 			return;
 		}
 		CompanionStoriesManager companionsStories = Game.Instance.Player.CompanionStories;
-		list2 = list2.Where(delegate(BaseUnitEntity c)
-		{
-			BlueprintCompanionStory blueprintCompanionStory2 = companionsStories.Get(c.ToBaseUnitEntity()).LastOrDefault();
-			return blueprintCompanionStory2 != null && !string.IsNullOrWhiteSpace(blueprintCompanionStory2.Title) && !string.IsNullOrWhiteSpace(blueprintCompanionStory2.Description);
-		}).ToList();
+		list2 = list2.Where((BaseUnitEntity c) => GetDisplayableStories(companionsStories, c.ToBaseUnitEntity()).Any()).ToList();
 		if (list2.Empty())
 		{
 			StandartKeyArtAndHint(locationEnum);
@@ -668,15 +663,20 @@ public class LoadingScreenBaseView : ViewBase<LoadingScreenVM>
 			StandartKeyArtAndHint(locationEnum);
 			return;
 		}
-		BlueprintCompanionStory blueprintCompanionStory = companionsStories.Get(unitReference.Entity.ToBaseUnitEntity()).LastOrDefault();
-		TextMeshProUGUI characterNameText = m_CharacterNameText;
-		LocalizedString localizedString = blueprintCompanionStory?.Title;
-		characterNameText.text = ((localizedString != null) ? ((string)localizedString) : string.Empty);
-		TextMeshProUGUI characterDescriptionText = m_CharacterDescriptionText;
-		localizedString = blueprintCompanionStory?.Description;
-		characterDescriptionText.text = ((localizedString != null) ? ((string)localizedString) : string.Empty);
-		SetCharacterSprites(unitReference.Entity.ToBaseUnitEntity().Portrait.LoadingPortrait, unitReference.Entity.ToBaseUnitEntity().Portrait.LoadingGlitchPortrait);
+		List<BlueprintCompanionStory> list3 = GetDisplayableStories(companionsStories, unitReference.Entity.ToBaseUnitEntity()).ToList();
+		BlueprintCompanionStory blueprintCompanionStory = list3[base.ViewModel.Random.Range(0, list3.Count)];
+		PortraitData portraitData = blueprintCompanionStory.LoadingScreenPortrait?.Data ?? unitReference.Entity.ToBaseUnitEntity().Portrait;
+		m_CharacterNameText.text = blueprintCompanionStory.Title;
+		m_CharacterDescriptionText.text = blueprintCompanionStory.Description;
+		SetCharacterSprites(portraitData.LoadingPortrait, portraitData.LoadingGlitchPortrait);
 		m_CompanionOnLoadingScreen = unitReference.Entity.ToBaseUnitEntity();
+	}
+
+	private static IEnumerable<BlueprintCompanionStory> GetDisplayableStories(CompanionStoriesManager stories, BaseUnitEntity unit)
+	{
+		return from s in stories.Get(unit)
+			where !string.IsNullOrWhiteSpace(s.Title) && !string.IsNullOrWhiteSpace(s.Description)
+			select s;
 	}
 
 	private void UpdateThreshold()

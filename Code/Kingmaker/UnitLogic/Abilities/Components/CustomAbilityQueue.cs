@@ -38,6 +38,9 @@ public class CustomAbilityQueue : AbilityCustomLogic, IAbilityIsValidToCast
 
 	public bool CastOnCasterInsteadOfInitialTarget;
 
+	[Tooltip("AbilityToCast is cast even while it is on cooldown and does not start its cooldown")]
+	public bool IgnoreCooldown;
+
 	[Space(8f)]
 	[Tooltip("Conditions that are awaiting after first ability cast while they are true")]
 	public ConditionsChecker AbilityWaitConditions;
@@ -74,7 +77,8 @@ public class CustomAbilityQueue : AbilityCustomLogic, IAbilityIsValidToCast
 		{
 			UnitUseAbilityParams cmdParams = new UnitUseAbilityParams(abilityData, CastOnCasterInsteadOfInitialTarget ? ((TargetWrapper)context.Caster) : target)
 			{
-				FreeAction = true
+				FreeAction = true,
+				IgnoreCooldown = IgnoreCooldown
 			};
 			UnitCommandHandle cmdHandle = commands.AddToQueue(cmdParams);
 			AbilityExecutionProcess executionProcess = null;

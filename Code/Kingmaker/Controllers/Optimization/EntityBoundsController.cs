@@ -22,6 +22,8 @@ public class EntityBoundsController : IControllerTick, IController, IAsyncDispos
 
 	private readonly LinkedList<IHasTick> m_UpdateList = new LinkedList<IHasTick>();
 
+	private readonly List<IHasTick> m_Followers = new List<IHasTick>();
+
 	private Scene m_Scene;
 
 	private PhysicsScene2D? m_PhysicsScene;
@@ -59,6 +61,10 @@ public class EntityBoundsController : IControllerTick, IController, IAsyncDispos
 
 	public void Tick()
 	{
+		for (int i = 0; i < m_Followers.Count; i++)
+		{
+			TickEntitySafe(m_Followers[i]);
+		}
 		foreach (IHasTick update in m_UpdateList)
 		{
 			TickEntitySafe(update);
@@ -122,9 +128,23 @@ public class EntityBoundsController : IControllerTick, IController, IAsyncDispos
 		}
 	}
 
+	public void AddFollower(IHasTick part)
+	{
+		if (!m_Followers.Contains(part))
+		{
+			m_Followers.Add(part);
+		}
+	}
+
+	public void RemoveFollower(IHasTick part)
+	{
+		m_Followers.Remove(part);
+	}
+
 	public void HandleAreaBeginUnloading()
 	{
 		EntityDataLink.ClearCache();
+		m_Followers.Clear();
 	}
 
 	public async ValueTask DisposeAsync()

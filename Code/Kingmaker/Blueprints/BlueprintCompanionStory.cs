@@ -23,10 +23,18 @@ public class BlueprintCompanionStory : BlueprintScriptableObject
 
 	public Sprite Image;
 
+	[Tooltip("Portrait whose loading images are shown with this story on the loading screen. Empty — the companion's current portrait.")]
+	[SerializeField]
+	[CanBeNull]
+	private BlueprintPortraitReference m_LoadingScreenPortrait;
+
 	[Header("For Employee")]
 	public Gender Gender;
 
 	public BlueprintUnit Companion => m_Companion?.Get();
+
+	[CanBeNull]
+	public BlueprintPortrait LoadingScreenPortrait => m_LoadingScreenPortrait?.Get();
 
 	public void Unlock()
 	{

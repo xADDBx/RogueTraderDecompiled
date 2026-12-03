@@ -24,7 +24,6 @@ using Owlcat.Runtime.UI.Controls.Button;
 using Owlcat.Runtime.UI.MVVM;
 using Owlcat.Runtime.UI.VirtualListSystem;
 using Owlcat.Runtime.UniRx;
-using Rewired;
 using TMPro;
 using UniRx;
 using UnityEngine;
@@ -215,85 +214,91 @@ public class RankEntryFeatureSelectionConsoleView : BaseCareerPathSelectionTabCo
 		{
 			m_PrevFilterHint?.Dispose();
 			m_NextFilterHint?.Dispose();
-			return;
 		}
-		if ((bool)m_PrevFilterHint)
+		else
 		{
-			InputBindStruct inputBindStruct = inputLayer.AddButton(delegate
+			if (InputAdded)
 			{
-				bool isFocused3 = m_Navigation.IsFocused;
-				if (base.ViewModel.IsShipContext)
-				{
-					m_FeaturesFilter.Or(null)?.SetPrevFilter();
-				}
-				else
-				{
-					base.ViewModel.SetGroupingMode(FeatureGroupingMode.BySource);
-				}
-				if (isFocused3)
-				{
-					UpdateFocus();
-				}
-			}, 14);
-			AddDisposable(m_PrevFilterHint.Bind(inputBindStruct));
-			AddDisposable(inputBindStruct);
-		}
-		if ((bool)m_NextFilterHint)
-		{
-			InputBindStruct inputBindStruct2 = inputLayer.AddButton(delegate
-			{
-				bool isFocused2 = m_Navigation.IsFocused;
-				if (base.ViewModel.IsShipContext)
-				{
-					m_FeaturesFilter.Or(null)?.SetNextFilter();
-				}
-				else
-				{
-					base.ViewModel.SetGroupingMode(FeatureGroupingMode.ByType);
-				}
-				if (isFocused2)
-				{
-					UpdateFocus();
-				}
-			}, 15);
-			AddDisposable(m_NextFilterHint.Bind(inputBindStruct2));
-			AddDisposable(inputBindStruct2);
-		}
-		if (base.ViewModel.IsShipContext)
-		{
-			return;
-		}
-		InputBindStruct inputBindStruct3 = inputLayer.AddButton(delegate
-		{
-			bool isFocused = m_Navigation.IsFocused;
-			base.ViewModel.ToggleFavouritesMode();
-			if (isFocused)
-			{
-				UpdateFocus();
+				return;
 			}
-		}, 17, InputActionEventType.ButtonJustLongPressed);
-		AddDisposable(hintsWidget.BindHint(inputBindStruct3, UIStrings.Instance.InventoryScreen.FavoriteCategory));
-		AddDisposable(inputBindStruct3);
-		IDisposable disposable = m_SearchView.Or(null)?.AddInputDisposable(inputLayer, null, useLevelUpSearchButton: true);
-		if (disposable != null)
-		{
-			AddDisposable(disposable);
-		}
-		void UpdateFocus()
-		{
-			DelayedInvoker.InvokeInFrames(delegate
+			if ((bool)m_PrevFilterHint)
 			{
-				m_VirtualList.GetNavigationBehaviour().SetCurrentEntity(m_VirtualList.ActiveElements.FirstOrDefault(delegate(VirtualListElement i)
+				InputBindStruct inputBindStruct = inputLayer.AddButton(delegate
 				{
-					IVirtualListElementData data = i.Data;
-					return !(data is ExpandableTitleVM) && !(data is AvailableTalentsDropDownVM);
-				}));
-			}, 1);
-			EventBus.RaiseEvent(delegate(IUpdateFocusHandler h)
+					bool isFocused2 = m_Navigation.IsFocused;
+					if (base.ViewModel.IsShipContext)
+					{
+						m_FeaturesFilter.Or(null)?.SetPrevFilter();
+					}
+					else
+					{
+						base.ViewModel.SetGroupingMode(FeatureGroupingMode.BySource);
+					}
+					if (isFocused2)
+					{
+						UpdateFocus();
+					}
+				}, 14);
+				AddDisposable(m_PrevFilterHint.Bind(inputBindStruct));
+				AddDisposable(inputBindStruct);
+			}
+			if ((bool)m_NextFilterHint)
 			{
-				h.HandleFocus();
-			});
+				InputBindStruct inputBindStruct2 = inputLayer.AddButton(delegate
+				{
+					bool isFocused = m_Navigation.IsFocused;
+					if (base.ViewModel.IsShipContext)
+					{
+						m_FeaturesFilter.Or(null)?.SetNextFilter();
+					}
+					else
+					{
+						base.ViewModel.SetGroupingMode(FeatureGroupingMode.ByType);
+					}
+					if (isFocused)
+					{
+						UpdateFocus();
+					}
+				}, 15);
+				AddDisposable(m_NextFilterHint.Bind(inputBindStruct2));
+				AddDisposable(inputBindStruct2);
+			}
+			if (!base.ViewModel.IsShipContext)
+			{
+				IDisposable disposable = m_SearchView.Or(null)?.AddInputDisposable(inputLayer, null, useLevelUpSearchButton: true);
+				if (disposable != null)
+				{
+					AddDisposable(disposable);
+				}
+			}
+			InputAdded = true;
 		}
+	}
+
+	public void ToggleFavouritesMode()
+	{
+		bool isFocused = m_Navigation.IsFocused;
+		base.ViewModel.ToggleFavouritesMode();
+		if (isFocused)
+		{
+			UpdateFocus();
+		}
+	}
+
+	private void UpdateFocus()
+	{
+		DelayedInvoker.InvokeInFrames(delegate
+		{
+			m_VirtualList.GetNavigationBehaviour().SetCurrentEntity(m_VirtualList.ActiveElements.FirstOrDefault(delegate(VirtualListElement i)
+			{
+				IVirtualListElementData data = i.Data;
+				return !(data is ExpandableTitleVM) && !(data is AvailableTalentsDropDownVM);
+			}));
+		}, 1);
+		EventBus.RaiseEvent(delegate(IUpdateFocusHandler h)
+		{
+			h.HandleFocus();
+		});
 	}
 
 	private void UpdateCollection()

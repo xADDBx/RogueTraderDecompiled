@@ -166,8 +166,9 @@ public sealed class UnitMoveToProper : UnitCommand<UnitMoveToProperParams>
 
 	protected override void OnEnded()
 	{
+		bool isStarted = base.IsStarted;
 		Vector3 position = base.Executor.Position;
-		if (!base.Executor.State.IsProne && base.Result != ResultType.Fail)
+		if (isStarted && !base.Executor.State.IsProne && base.Result != ResultType.Fail)
 		{
 			if (base.ForcedPath.vectorPath.Count > 0)
 			{
@@ -181,11 +182,15 @@ public sealed class UnitMoveToProper : UnitCommand<UnitMoveToProperParams>
 		}
 		base.OnEnded();
 		GraphNode node = AstarPath.active.GetNearest(position).node;
-		if (!WarhammerBlockManager.Instance.NodeContainsInvisibleAnyExcept(node, base.Executor.View.MovementAgent.Blocker))
+		if (isStarted && !WarhammerBlockManager.Instance.NodeContainsInvisibleAnyExcept(node, base.Executor.View.MovementAgent.Blocker))
 		{
 			base.Executor.Position = position;
-			Vector3 forward = CustomGraphHelper.AdjustDirection(base.Executor.MovementAgent.FinalDirection);
-			base.Executor.SetOrientation(Quaternion.LookRotation(forward).eulerAngles.y);
+			Vector3 finalDirection = base.Executor.MovementAgent.FinalDirection;
+			if (finalDirection != Vector3.zero)
+			{
+				Vector3 forward = CustomGraphHelper.AdjustDirection(finalDirection);
+				base.Executor.SetOrientation(Quaternion.LookRotation(forward).eulerAngles.y);
+			}
 		}
 		UnitPredictionManager.Instance.ClearMovementHologram(base.Executor);
 		UnitPathManager.Instance.RemovePath(base.Executor);

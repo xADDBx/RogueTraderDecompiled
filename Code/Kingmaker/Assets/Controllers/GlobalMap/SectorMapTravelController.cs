@@ -76,6 +76,8 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 
 	public bool IsTravelling => Game.Instance.Player.WarpTravelState.IsInWarpTravel;
 
+	public bool IsInArrival => Game.Instance.Player.WarpTravelState.IsArrivalPending;
+
 	public void OnEnable()
 	{
 		m_IsTravelling = Game.Instance.Player.WarpTravelState.IsInWarpTravel && !Game.Instance.Player.CombatRandomEncounterState.IsInCombatRandomEncounter;
@@ -355,10 +357,6 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		Game.Instance.SectorMapController.UpdateCurrentStarSystem(m_To);
 		m_WaitingForEndAnimationToStop = true;
 		m_TravelStopped = CurrentTime;
-		EventBus.RaiseEvent((ISectorMapObjectEntity)m_From, (Action<ISectorMapWarpTravelHandler>)delegate(ISectorMapWarpTravelHandler h)
-		{
-			h.HandleWarpTravelStopped();
-		}, isCheckRuntime: true);
 		if (IsArrivalEtude(warpTravelState.TriggeredEtude))
 		{
 			warpTravelState.IsArrivalPending = true;
@@ -370,6 +368,10 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 			warpTravelState.EtudesInWarpQueue.Remove(Game.Instance.Player.WarpTravelState.TriggeredEtude);
 			warpTravelState.TriggeredEtude = null;
 		}
+		EventBus.RaiseEvent((ISectorMapObjectEntity)m_From, (Action<ISectorMapWarpTravelHandler>)delegate(ISectorMapWarpTravelHandler h)
+		{
+			h.HandleWarpTravelStopped();
+		}, isCheckRuntime: true);
 		m_EtudeTriggerIndex = 0;
 		warpTravelState.TriggeredEtudeInMiddleOfJump.Clear();
 	}

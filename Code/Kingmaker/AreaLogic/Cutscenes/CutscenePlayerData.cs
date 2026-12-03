@@ -743,6 +743,7 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		}
 		catch (Exception e)
 		{
+			ReleaseControlledUnitsOfPlayingTracks();
 			m_ActivatedGates.Clear();
 			IsFinished = true;
 			HandleException(e, null, null);
@@ -762,6 +763,34 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		if (IsFinished && !PreventDestruction)
 		{
 			Game.Instance.EntityDestroyer.Destroy(this);
+		}
+	}
+
+	private void ReleaseControlledUnitsOfPlayingTracks()
+	{
+		foreach (CutscenePlayerGateData activatedGate in m_ActivatedGates)
+		{
+			if (activatedGate.StartedTracks == null)
+			{
+				continue;
+			}
+			foreach (CutscenePlayerTrackData startedTrack in activatedGate.StartedTracks)
+			{
+				try
+				{
+					if (startedTrack.IsPlaying)
+					{
+						using (Parameters.RequestContextData())
+						{
+							startedTrack.ReleaseControlledUnits(startedTrack.Command);
+						}
+					}
+				}
+				catch (Exception ex)
+				{
+					PFLog.Cutscene.Exception(ex);
+				}
+			}
 		}
 	}
 
@@ -1211,6 +1240,11 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 				LogError($"Cutscene {Cutscene}, gate {gate.Gate} track #{startedTrack.TrackIndex} has incorrect EndGate, fixing.");
 				startedTrack.EndGate?.IncomingTracks.Remove(startedTrack);
 				startedTrack.EndGate = orCreateAndFillGateData;
+				CutscenePlayerGateData cutscenePlayerGateData = orCreateAndFillGateData;
+				if (cutscenePlayerGateData.IncomingTracks == null)
+				{
+					cutscenePlayerGateData.IncomingTracks = new List<CutscenePlayerTrackData>();
+				}
 				orCreateAndFillGateData.IncomingTracks.Add(startedTrack);
 			}
 		}

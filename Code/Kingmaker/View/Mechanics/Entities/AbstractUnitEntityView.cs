@@ -518,8 +518,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		{
 			return;
 		}
-		bool isDead = EntityData.LifeState.IsDead;
-		if (!isDead && (bool)RigidbodyController)
+		if ((bool)RigidbodyController)
 		{
 			PartSavedRagdollState savedRagdoll = EntityData.SavedRagdoll;
 			if (savedRagdoll != null && savedRagdoll.Active)
@@ -528,7 +527,7 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 				return;
 			}
 		}
-		if (!isDead && (bool)DismembermentManager)
+		if ((bool)DismembermentManager)
 		{
 			SavedDismembermentState savedDismemberment = EntityData.SavedDismemberment;
 			if (savedDismemberment != null && savedDismemberment.Active)

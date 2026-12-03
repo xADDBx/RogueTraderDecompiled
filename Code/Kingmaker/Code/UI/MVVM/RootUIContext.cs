@@ -625,7 +625,7 @@ public class RootUIContext : BaseDisposable, IFullScreenUIHandler, ISubscriber, 
 
 	public bool IsBlockedFullScreenUIType()
 	{
-		if (!(Game.Instance.CurrentMode == GameModeType.Cutscene) && !(Game.Instance.CurrentMode == GameModeType.Dialog) && !LoadingProcess.Instance.IsLoadingScreenActive && (!Game.Instance.SectorMapTravelController.IsTravelling || !(Game.Instance.CurrentMode == GameModeType.GlobalMap)))
+		if (!(Game.Instance.CurrentMode == GameModeType.Cutscene) && !(Game.Instance.CurrentMode == GameModeType.Dialog) && !LoadingProcess.Instance.IsLoadingScreenActive && ((!Game.Instance.SectorMapTravelController.IsTravelling && !Game.Instance.SectorMapTravelController.IsInArrival) || !(Game.Instance.CurrentMode == GameModeType.GlobalMap)) && (!Game.Instance.ProcessionalMapController.IsTravelling || !(Game.Instance.CurrentMode == GameModeType.ProcessionalMap)))
 		{
 			FullScreenUIType fullScreenUIType = m_FullScreenUIType;
 			if (fullScreenUIType != FullScreenUIType.EscapeMenu && fullScreenUIType != FullScreenUIType.TransitionMap && fullScreenUIType != FullScreenUIType.Vendor && fullScreenUIType != FullScreenUIType.Credits && fullScreenUIType != FullScreenUIType.Chargen && fullScreenUIType != FullScreenUIType.NewGame && fullScreenUIType != FullScreenUIType.DlcModManager)

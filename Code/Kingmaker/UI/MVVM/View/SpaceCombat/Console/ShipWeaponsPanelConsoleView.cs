@@ -98,7 +98,19 @@ public class ShipWeaponsPanelConsoleView : ViewBase<ShipWeaponsPanelVM>
 
 	protected override void DestroyViewImplementation()
 	{
+		ReleaseInputLayer();
 		m_ShowTooltip = false;
+	}
+
+	private void ReleaseInputLayer()
+	{
+		if (base.ViewModel.IsActive.Value)
+		{
+			GamePad.Instance.PopLayer(m_InputLayer);
+			m_NavigationBehaviour.UnFocusCurrentEntity();
+			TooltipHelper.HideTooltip();
+			base.ViewModel.IsActive.Value = false;
+		}
 	}
 
 	private void SetConsoleEntities()

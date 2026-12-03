@@ -280,6 +280,9 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 
 		public Gender Gender;
 
+		[Tooltip("Played only for units with this animation set (rigs that are not told apart by race). Empty = any.")]
+		public AnimationSet AnimationSet;
+
 		public bool IsVariant => !string.IsNullOrEmpty(VariantGroup);
 
 		public int GetMatchScore([CanBeNull] AbstractUnitEntity unit)
@@ -297,6 +300,14 @@ public class DirectorAdapter : EntityViewBase, IUpdatable, IInterpolatable
 			if (CheckGender)
 			{
 				if (unit == null || unit.Gender != Gender)
+				{
+					return -1;
+				}
+				num++;
+			}
+			if (AnimationSet != null)
+			{
+				if (unit?.AnimationManager?.AnimationSet != AnimationSet)
 				{
 					return -1;
 				}

@@ -10,7 +10,7 @@ public class HideAwayStrategy : AiStrategy
 {
 	public override BehaviourTreeNode CreateBehaviourTree()
 	{
-		return new Sequence(new Succeeder(new Sequence(new AsyncTaskNodeCreateMoveVariants(), new TaskNodeFindBetterPlace(new ProtectionTileScorer()), TaskNodeSetupMoveCommand.ToBetterPosition(), new TaskNodeExecuteMoveCommand())), new TaskNodeExecute(delegate(Blackboard b)
+		return new Sequence(new Succeeder(new Sequence(new AsyncTaskNodeCreateMoveVariants(), new TaskNodeFindBetterPlace(new ProtectionTileScorer()), TaskNodeSetupMoveCommand.ToBetterPosition(), new TaskNodeExecuteMoveCommand(), new TaskNodeWaitCommandsDone())), new TaskNodeExecute(delegate(Blackboard b)
 		{
 			DecisionContext decisionContext = b.DecisionContext;
 			AbilityData ability = decisionContext.Ability;

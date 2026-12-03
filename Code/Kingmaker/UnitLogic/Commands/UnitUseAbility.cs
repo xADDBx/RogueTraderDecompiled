@@ -834,7 +834,7 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 					return ResultType.Fail;
 				}
 			}
-			bool isBonusUsage = Ability.IsBonusUsage;
+			bool flag = !base.IsFreeAction && Ability.IsBonusUsage;
 			int num = Ability.CalculateActionPointCost();
 			EventBus.RaiseEvent((IMechanicEntity)base.Executor, (Action<IUnitCommandWillActHandler>)delegate(IUnitCommandWillActHandler h)
 			{
@@ -894,7 +894,7 @@ public class UnitUseAbility : UnitCommand<UnitUseAbilityParams>
 					h.HandleActionPointsSpent(base.Executor);
 				});
 			}
-			if (!base.FromCutscene && !IgnoreCooldown && !isBonusUsage)
+			if (!base.FromCutscene && !IgnoreCooldown && !flag)
 			{
 				base.Executor.GetAbilityCooldownsOptional()?.StartCooldown(Ability);
 			}

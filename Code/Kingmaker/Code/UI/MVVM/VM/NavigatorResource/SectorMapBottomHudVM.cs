@@ -27,6 +27,8 @@ public class SectorMapBottomHudVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	public readonly ReactiveProperty<bool> IsDialogActive = new ReactiveProperty<bool>(initialValue: false);
 
+	public readonly ReactiveProperty<bool> IsInArrival = new ReactiveProperty<bool>(initialValue: false);
+
 	public readonly ReactiveProperty<bool> IsScanning = new ReactiveProperty<bool>(initialValue: false);
 
 	public readonly ReactiveProperty<bool> IsExitAvailable = new ReactiveProperty<bool>(initialValue: true);
@@ -40,6 +42,8 @@ public class SectorMapBottomHudVM : BaseDisposable, IViewModel, IBaseDisposable,
 	public int CurrentValueOfResourcesChangeCount;
 
 	public static SectorMapBottomHudVM Instance;
+
+	private bool m_IsControlMainCharacter;
 
 	public SectorMapBottomHudVM()
 	{
@@ -65,14 +69,21 @@ public class SectorMapBottomHudVM : BaseDisposable, IViewModel, IBaseDisposable,
 		ReactiveProperty<bool> isDialogActive = IsDialogActive;
 		BlueprintDialog blueprintDialog = Game.Instance.DialogController?.Dialog;
 		isDialogActive.Value = blueprintDialog != null && (bool)blueprintDialog;
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
+		UpdateExitAvailable();
 	}
 
 	private void CheckPlayerRole()
 	{
 		SectorMapObjectEntity currentStarSystem = Game.Instance.SectorMapController.CurrentStarSystem;
-		bool flag = UINetUtility.IsControlMainCharacter();
-		IsScanAvailable.Value = !currentStarSystem.IsScannedFrom && flag;
-		IsExitAvailable.Value = flag;
+		m_IsControlMainCharacter = UINetUtility.IsControlMainCharacter();
+		IsScanAvailable.Value = !currentStarSystem.IsScannedFrom && m_IsControlMainCharacter;
+		UpdateExitAvailable();
+	}
+
+	private void UpdateExitAvailable()
+	{
+		IsExitAvailable.Value = m_IsControlMainCharacter && !Game.Instance.SectorMapTravelController.IsInArrival;
 	}
 
 	public void SetCurrentValue()
@@ -121,6 +132,7 @@ public class SectorMapBottomHudVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	public void HandleWarpTravelStopped()
 	{
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
 		IsTraveling.Value = false;
 		CheckPlayerRole();
 	}

@@ -15,7 +15,7 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.VM.ProcessionalMap;
 
-public class ProcessionalMapBottomHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IGameModeHandler, ISubscriber, INetRoleSetHandler, INetStopPlayingHandler, IAreaHandler
+public class ProcessionalMapBottomHUDVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IGameModeHandler, ISubscriber, INetRoleSetHandler, INetStopPlayingHandler, IAreaHandler, IProcessionalMapTravelStartedHandler, IProcessionalMapCurrentNodeHandler
 {
 	private const float ShipOnScreenAreaPercent = 35f;
 
@@ -40,12 +40,14 @@ public class ProcessionalMapBottomHUDVM : BaseDisposable, IViewModel, IBaseDispo
 		}
 	}
 
+	private static bool IsTravelling => ProcessionalMapModel.Current?.IsTravelling ?? false;
+
 	private static bool IsInQuestNotification => QuestNotificatorVM.Instance?.IsShowUp.Value ?? false;
 
 	public ProcessionalMapBottomHUDVM()
 	{
 		AddDisposable(ShipHealthAndRepairVM = new ShipHealthAndRepairVM());
-		IsExitAvailable.Value = UINetUtility.IsControlMainCharacter();
+		RefreshExitAvailable();
 		HasAccessStarshipInventory.Value = Game.Instance.Player.CanAccessStarshipInventory;
 		AddDisposable(EventBus.Subscribe(this));
 		AddDisposable(MainThreadDispatcher.UpdateAsObservable().Subscribe(delegate
@@ -60,7 +62,10 @@ public class ProcessionalMapBottomHUDVM : BaseDisposable, IViewModel, IBaseDispo
 
 	public void ExitToShip()
 	{
-		Game.Instance.SectorMapController.JumpToShipArea();
+		if (!IsTravelling)
+		{
+			Game.Instance.SectorMapController.JumpToShipArea();
+		}
 	}
 
 	public void OpenShipCustomization()
@@ -108,11 +113,26 @@ public class ProcessionalMapBottomHUDVM : BaseDisposable, IViewModel, IBaseDispo
 
 	public void HandleRoleSet(string entityId)
 	{
-		IsExitAvailable.Value = UINetUtility.IsControlMainCharacter();
+		RefreshExitAvailable();
 	}
 
 	public void HandleStopPlaying()
 	{
-		IsExitAvailable.Value = UINetUtility.IsControlMainCharacter();
+		RefreshExitAvailable();
+	}
+
+	void IProcessionalMapTravelStartedHandler.HandleProcessionalMapTravelStarted()
+	{
+		RefreshExitAvailable();
+	}
+
+	void IProcessionalMapCurrentNodeHandler.HandleProcessionalMapCurrentNodeChanged()
+	{
+		RefreshExitAvailable();
+	}
+
+	private void RefreshExitAvailable()
+	{
+		IsExitAvailable.Value = UINetUtility.IsControlMainCharacter() && !IsTravelling;
 	}
 }

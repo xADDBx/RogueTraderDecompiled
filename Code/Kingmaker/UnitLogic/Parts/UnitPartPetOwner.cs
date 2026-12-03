@@ -173,6 +173,10 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 
 	public void PlacePet()
 	{
+		if (!base.Owner.IsInGame)
+		{
+			return;
+		}
 		CustomGridNode currentUnwalkableNode = base.Owner.CurrentUnwalkableNode;
 		if (currentUnwalkableNode != null)
 		{

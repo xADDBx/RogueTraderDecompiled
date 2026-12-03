@@ -58,6 +58,8 @@ public class SpaceSystemNavigationButtonsVM : BaseDisposable, IViewModel, IBaseD
 
 	public readonly ReactiveProperty<bool> IsDialogActive = new ReactiveProperty<bool>();
 
+	public readonly ReactiveProperty<bool> IsInArrival = new ReactiveProperty<bool>();
+
 	public readonly ReactiveProperty<bool> IsVisitAvailable = new ReactiveProperty<bool>();
 
 	public readonly ReactiveProperty<bool> IsScanAvailable = new ReactiveProperty<bool>();
@@ -120,6 +122,7 @@ public class SpaceSystemNavigationButtonsVM : BaseDisposable, IViewModel, IBaseD
 		ReactiveProperty<bool> isDialogActive = IsDialogActive;
 		BlueprintDialog blueprintDialog = Game.Instance.DialogController?.Dialog;
 		isDialogActive.Value = blueprintDialog != null && (bool)blueprintDialog;
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
 		bool flag = UINetUtility.IsControlMainCharacter();
 		SectorMapObjectEntity sectorMapObjectEntity = SectorMapController?.CurrentStarSystem;
 		SomeServiceWindowIsOpened.Value = m_UIContext.CurrentServiceWindow != ServiceWindowsType.None;
@@ -260,6 +263,7 @@ public class SpaceSystemNavigationButtonsVM : BaseDisposable, IViewModel, IBaseD
 		{
 			IsCurrentSystem = SectorMapObject == Game.Instance.SectorMapController.CurrentStarSystem;
 		}
+		IsInArrival.Value = Game.Instance.SectorMapTravelController.IsInArrival;
 		IsTraveling.Value = false;
 	}
 

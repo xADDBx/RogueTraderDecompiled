@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.Annotations;
+using Kingmaker.AreaLogic.SceneControllables;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.EntitySystem.Interfaces;
@@ -11,6 +12,7 @@ using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.View;
+using Kingmaker.View.Mechanics.Entities;
 using Owlcat.Runtime.Core.Utility;
 using StateHasher.Core;
 using UnityEngine;
@@ -21,6 +23,8 @@ namespace Kingmaker.Controllers.Optimization;
 public class EntityBoundsPart : EntityPart, IEntityPositionChangedHandler<EntitySubscriber>, IEntityPositionChangedHandler, ISubscriber<IEntity>, ISubscriber, IEventTag<IEntityPositionChangedHandler, EntitySubscriber>, IUnitSizeHandler<EntitySubscriber>, IUnitSizeHandler, ISubscriber<IMechanicEntity>, IEntitySubscriber, IEventTag<IUnitSizeHandler, EntitySubscriber>, IInGameHandler<EntitySubscriber>, IInGameHandler, IEventTag<IInGameHandler, EntitySubscriber>, BaseUnitEntity.IUnitAsleepHandler<EntitySubscriber>, AbstractUnitEntity.IUnitAsleepHandler, IEventTag<AbstractUnitEntity.IUnitAsleepHandler, EntitySubscriber>, EntityBoundsController.IHasTick, IHashable
 {
 	private readonly LinkedListNode<EntityBoundsController.IHasTick> m_UpdateNode;
+
+	private bool m_FollowsMovingParent;
 
 	[CanBeNull]
 	public CircleCollider2D SphereBoundsCollider { get; private set; }
@@ -48,6 +52,11 @@ public class EntityBoundsPart : EntityPart, IEntityPositionChangedHandler<Entity
 		base.OnViewWillDetach();
 		DestroyColliders();
 		Game.Instance.EntityBoundsController.CancelUpdate(m_UpdateNode);
+		if (m_FollowsMovingParent)
+		{
+			Game.Instance.EntityBoundsController.RemoveFollower(this);
+			m_FollowsMovingParent = false;
+		}
 	}
 
 	private void DestroyColliders()
@@ -165,6 +174,25 @@ public class EntityBoundsPart : EntityPart, IEntityPositionChangedHandler<Entity
 			SetupSphereVisionCollider(entityViewBase, abstractUnitEntity.GetVisionOptional()?.RangeMeters);
 		}
 		SetupSphereBoundsCollider(entityViewBase, radius);
+		if (!(base.Owner is AbstractUnitEntity) && HasMovingParent(entityViewBase.ViewTransform))
+		{
+			m_FollowsMovingParent = true;
+			Game.Instance.EntityBoundsController.AddFollower(this);
+		}
+	}
+
+	private static bool HasMovingParent(Transform viewTransform)
+	{
+		Transform parent = viewTransform.parent;
+		while (parent != null)
+		{
+			if (parent.TryGetComponent<ControllableAnimator>(out var _) || parent.TryGetComponent<PlatformObjectView>(out var _))
+			{
+				return true;
+			}
+			parent = parent.parent;
+		}
+		return false;
 	}
 
 	private static float ScaleRadius(float radius, Vector3 lossyScale)
@@ -182,7 +210,7 @@ public class EntityBoundsPart : EntityPart, IEntityPositionChangedHandler<Entity
 		SceneManager.MoveGameObjectToScene(obj, Game.Instance.EntityBoundsController.Scene);
 		CircleCollider2D circleCollider2D = obj.AddComponent<CircleCollider2D>();
 		circleCollider2D.radius = radius;
-		circleCollider2D.transform.position = view.ViewTransform.position.To2D();
+		circleCollider2D.transform.position = base.Owner.Position.To2D();
 		SphereBoundsCollider = circleCollider2D;
 		circleCollider2D.gameObject.AddComponent<EntityDataLink>().Entity = base.ConcreteOwner;
 		Rigidbody2D rigidbody2D = circleCollider2D.gameObject.AddComponent<Rigidbody2D>();
@@ -201,7 +229,7 @@ public class EntityBoundsPart : EntityPart, IEntityPositionChangedHandler<Entity
 			SceneManager.MoveGameObjectToScene(obj, Game.Instance.EntityBoundsController.Scene);
 			CircleCollider2D circleCollider2D = obj.AddComponent<CircleCollider2D>();
 			circleCollider2D.radius = radius.Value;
-			circleCollider2D.transform.position = view.ViewTransform.position.To2D();
+			circleCollider2D.transform.position = base.Owner.Position.To2D();
 			circleCollider2D.isTrigger = true;
 			SphereVisionCollider = circleCollider2D;
 			Rigidbody2D rigidbody2D = circleCollider2D.gameObject.AddComponent<Rigidbody2D>();

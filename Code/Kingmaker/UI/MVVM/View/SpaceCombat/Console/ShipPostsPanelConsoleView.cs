@@ -74,8 +74,25 @@ public class ShipPostsPanelConsoleView : ShipPostsPanelBaseView
 
 	protected override void DestroyViewImplementation()
 	{
+		ReleaseInputLayer();
 		m_ShowTooltip = false;
 		m_Entities.Clear();
+	}
+
+	private void ReleaseInputLayer()
+	{
+		if (base.ViewModel.IsActive.Value)
+		{
+			GamePad.Instance.PopLayer(m_InputLayer);
+			m_NavigationBehaviour.UnFocusCurrentEntity();
+			TooltipHelper.HideTooltip();
+			if (m_CurrentPostIndex > -1)
+			{
+				HighlightPost(m_CurrentPostIndex, isHighlighted: false);
+				m_CurrentPostIndex = -1;
+			}
+			base.ViewModel.IsActive.Value = false;
+		}
 	}
 
 	private void SetConsoleEntities()

@@ -22,6 +22,10 @@ public class BlueprintProcessionalMap : BlueprintArea
 	[Min(0f)]
 	private float m_TravelAutosaveCooldownMinutes = 1f;
 
+	[Header("SpaceCombatBackgroundComposer")]
+	[Tooltip("Space background shown by BackgroundComposerStandAlone while the ship is in the procession.")]
+	public SpaceCombatBackgroundComposerConfigs BackgroundComposerConfig;
+
 	public BlueprintProcessionalMapObject StartMapObject => m_StartMapObject?.Get();
 
 	public TimeSpan TravelAutosaveCooldown => TimeSpan.FromMinutes(m_TravelAutosaveCooldownMinutes);

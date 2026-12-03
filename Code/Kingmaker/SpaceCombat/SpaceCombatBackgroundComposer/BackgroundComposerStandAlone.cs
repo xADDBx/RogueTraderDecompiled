@@ -1,5 +1,7 @@
+using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Globalmap.Blueprints;
+using Kingmaker.Utility.Attributes;
 using UnityEngine;
 
 namespace Kingmaker.SpaceCombat.SpaceCombatBackgroundComposer;
@@ -8,12 +10,21 @@ public class BackgroundComposerStandAlone : MonoBehaviour
 {
 	public Material m_DefaultSkyDomeMaterial;
 
+	[Tooltip("Force use Default Sky Dome Material, ignoring the star system and previous visited area configs.")]
+	public bool m_ForceUseDefaultMaterial;
+
+	[Space]
 	[Tooltip("Optional shader override for the generated sky dome, preserving the selected system material properties.")]
 	public Shader m_SkyDomeShaderOverride;
 
 	public float m_SkyDomeScale = 300f;
 
 	public float m_CommonFadeOverride = 0.3f;
+
+	[Space]
+	[Tooltip("Take the sky dome from the space map the ship was last on (Player.PreviousVisitedArea). Falls back to the current star system, then to the default material.")]
+	[HideIf("m_ForceUseDefaultMaterial")]
+	public bool m_TakeMaterialFromPreviousVisitedArea;
 
 	[HideInInspector]
 	public BoxCollider m_FogOverrideCollider;
@@ -98,10 +109,10 @@ public class BackgroundComposerStandAlone : MonoBehaviour
 
 	private void GetSkyDomeMaterial()
 	{
-		BlueprintStarSystemMap currentStarSystem = Game.Instance.Player.CurrentStarSystem;
-		if (currentStarSystem != null)
+		SpaceCombatBackgroundComposerConfigs spaceCombatBackgroundComposerConfigs = (m_ForceUseDefaultMaterial ? null : GetBackgroundComposerConfig());
+		if ((bool)spaceCombatBackgroundComposerConfigs)
 		{
-			m_SkyDomeMaterial = Object.Instantiate(currentStarSystem.BackgroundComposerConfig.SkyDomeMaterial.Load());
+			m_SkyDomeMaterial = Object.Instantiate(spaceCombatBackgroundComposerConfigs.SkyDomeMaterial.Load());
 		}
 		else if ((bool)m_DefaultSkyDomeMaterial)
 		{
@@ -120,6 +131,22 @@ public class BackgroundComposerStandAlone : MonoBehaviour
 			}
 			m_SkyDomeMaterial.SetFloat("_Common_fade", m_CommonFadeOverride);
 		}
+	}
+
+	private SpaceCombatBackgroundComposerConfigs GetBackgroundComposerConfig()
+	{
+		Player player = Game.Instance.Player;
+		if (m_TakeMaterialFromPreviousVisitedArea)
+		{
+			BlueprintArea previousVisitedArea = player.PreviousVisitedArea;
+			SpaceCombatBackgroundComposerConfigs spaceCombatBackgroundComposerConfigs = ((previousVisitedArea is BlueprintProcessionalMap blueprintProcessionalMap) ? blueprintProcessionalMap.BackgroundComposerConfig : ((!(previousVisitedArea is BlueprintStarSystemMap blueprintStarSystemMap)) ? null : blueprintStarSystemMap.BackgroundComposerConfig));
+			SpaceCombatBackgroundComposerConfigs spaceCombatBackgroundComposerConfigs2 = spaceCombatBackgroundComposerConfigs;
+			if ((bool)spaceCombatBackgroundComposerConfigs2)
+			{
+				return spaceCombatBackgroundComposerConfigs2;
+			}
+		}
+		return player.CurrentStarSystem?.BackgroundComposerConfig;
 	}
 
 	public void CreateSkyDome(float skyDomeScale)

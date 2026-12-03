@@ -57,7 +57,7 @@ public class SectorMapBottomHudPCView : SectorMapBottomHudBaseView
 		{
 			HandleScanSystem();
 		}));
-		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, (bool isScanning, bool isTraveling, bool isDialogActive) => isScanning || isTraveling || isDialogActive).Subscribe(delegate(bool isLocked)
+		AddDisposable(base.ViewModel.IsScanning.CombineLatest(base.ViewModel.IsTraveling, base.ViewModel.IsDialogActive, base.ViewModel.IsInArrival, (bool isScanning, bool isTraveling, bool isDialogActive, bool isInArrival) => isScanning || isTraveling || isDialogActive || isInArrival).Subscribe(delegate(bool isLocked)
 		{
 			m_ScanButton.Interactable = !isLocked;
 		}));
@@ -83,7 +83,7 @@ public class SectorMapBottomHudPCView : SectorMapBottomHudBaseView
 
 	private void HandleScanSystem()
 	{
-		if (base.ViewModel.IsScanAvailable.Value && !base.ViewModel.IsTraveling.Value && !base.ViewModel.IsDialogActive.Value && !base.ViewModel.IsScanning.Value)
+		if (base.ViewModel.IsScanAvailable.Value && !base.ViewModel.IsTraveling.Value && !base.ViewModel.IsDialogActive.Value && !base.ViewModel.IsInArrival.Value && !base.ViewModel.IsScanning.Value)
 		{
 			m_ScanButton.SetInteractable(state: false);
 			base.ViewModel.ScanSystem();

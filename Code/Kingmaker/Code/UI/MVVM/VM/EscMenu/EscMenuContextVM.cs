@@ -26,7 +26,7 @@ public class EscMenuContextVM : BaseDisposable, IViewModel, IBaseDisposable, IDi
 
 	private void RequestEscMenu()
 	{
-		if (!Game.Instance.Player.Tutorial.HasShownData && !Game.Instance.RootUiContext.IsMainMenu && !LoadingProcess.Instance.IsLoadingScreenActive && !Game.Instance.RootUiContext.ServiceWindowNowIsOpening && (!Game.Instance.Player.WarpTravelState.IsInWarpTravel || !(Game.Instance.CurrentMode == GameModeType.GlobalMap)) && EscMenu.Value == null)
+		if (!Game.Instance.Player.Tutorial.HasShownData && !Game.Instance.RootUiContext.IsMainMenu && !LoadingProcess.Instance.IsLoadingScreenActive && !Game.Instance.RootUiContext.ServiceWindowNowIsOpening && ((!Game.Instance.Player.WarpTravelState.IsInWarpTravel && !Game.Instance.Player.WarpTravelState.IsArrivalPending) || !(Game.Instance.CurrentMode == GameModeType.GlobalMap)) && EscMenu.Value == null)
 		{
 			EscMenu.Value = new EscMenuVM(DisposeEscMenu);
 		}

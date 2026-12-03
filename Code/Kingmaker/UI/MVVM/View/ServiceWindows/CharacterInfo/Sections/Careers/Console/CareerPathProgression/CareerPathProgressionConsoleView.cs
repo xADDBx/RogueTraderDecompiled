@@ -96,9 +96,18 @@ public class CareerPathProgressionConsoleView : CareerPathProgressionCommonView,
 
 	private CareerPathSelectionTabsConsoleView CareerPathSelectionTabsConsoleView => m_CareerPathSelectionPartCommonView as CareerPathSelectionTabsConsoleView;
 
+	public IReadOnlyReactiveProperty<bool> CanToggleFavourites => CareerPathSelectionTabsConsoleView.CanToggleFavourites;
+
+	public IReadOnlyReactiveProperty<bool> CanToggleFavouritesMode => CareerPathSelectionTabsConsoleView.CanToggleFavouritesMode;
+
 	private ConsoleNavigationBehaviour LeftNavigation => m_CareerPathRoundProgressionCommonView.GetNavigationBehaviour();
 
 	private GridConsoleNavigationBehaviour RightNavigation => CareerPathSelectionTabsConsoleView.GetNavigationBehaviour();
+
+	public void ToggleFavouritesMode()
+	{
+		CareerPathSelectionTabsConsoleView.ToggleFavouritesMode();
+	}
 
 	public override void Initialize(Action<bool> returnAction)
 	{

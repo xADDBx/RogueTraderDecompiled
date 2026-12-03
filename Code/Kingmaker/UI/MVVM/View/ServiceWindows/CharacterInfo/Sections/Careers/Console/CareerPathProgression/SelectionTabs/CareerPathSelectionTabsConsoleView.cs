@@ -8,6 +8,7 @@ using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.ConsoleTools.HintTool;
 using Owlcat.Runtime.UI.ConsoleTools.NavigationTool;
 using Owlcat.Runtime.UniRx;
+using UniRx;
 using UnityEngine;
 
 namespace Kingmaker.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Careers.Console.CareerPathProgression.SelectionTabs;
@@ -32,6 +33,14 @@ public class CareerPathSelectionTabsConsoleView : CareerPathSelectionTabsCommonV
 
 	private ConsoleHintsWidget m_HintsWidget;
 
+	private readonly BoolReactiveProperty m_CanToggleFavourites = new BoolReactiveProperty();
+
+	private readonly BoolReactiveProperty m_CanToggleFavouritesMode = new BoolReactiveProperty();
+
+	public IReadOnlyReactiveProperty<bool> CanToggleFavourites => m_CanToggleFavourites;
+
+	public IReadOnlyReactiveProperty<bool> CanToggleFavouritesMode => m_CanToggleFavouritesMode;
+
 	public override void Initialize()
 	{
 		Tabs = new List<ICareerPathSelectionTabView> { m_CareerPathDescriptionConsoleView, m_CareerPathSelectionsSummaryConsoleView, m_RankEntryFeatureDescriptionConsoleView, m_RankEntryFeatureSelectionConsoleView };
@@ -55,6 +64,9 @@ public class CareerPathSelectionTabsConsoleView : CareerPathSelectionTabsCommonV
 			m_RankEntryFeatureSelectionConsoleView.Bind(currentItem as RankEntrySelectionVM);
 			break;
 		}
+		RankEntrySelectionVM rankEntrySelectionVM = ((newTab == SelectionTab.FeatureSelection) ? (currentItem as RankEntrySelectionVM) : null);
+		m_CanToggleFavourites.Value = rankEntrySelectionVM != null && rankEntrySelectionVM.FeaturesFilterVM != null;
+		m_CanToggleFavouritesMode.Value = rankEntrySelectionVM != null && rankEntrySelectionVM.FeaturesFilterVM != null && !rankEntrySelectionVM.IsShipContext;
 		DelayedInvoker.InvokeInFrames(delegate
 		{
 			if (!(currentItem is RankEntrySelectionVM selectionVM))
@@ -67,6 +79,21 @@ public class CareerPathSelectionTabsConsoleView : CareerPathSelectionTabsCommonV
 			}
 			UpdateNavigation();
 		}, 1);
+	}
+
+	protected override void DestroyViewImplementation()
+	{
+		base.DestroyViewImplementation();
+		m_CanToggleFavourites.Value = false;
+		m_CanToggleFavouritesMode.Value = false;
+	}
+
+	public void ToggleFavouritesMode()
+	{
+		if (m_CanToggleFavouritesMode.Value && m_RankEntryFeatureSelectionConsoleView.IsBinded)
+		{
+			m_RankEntryFeatureSelectionConsoleView.ToggleFavouritesMode();
+		}
 	}
 
 	private bool GetOrderButtonsState(RankEntrySelectionVM selectionVM)
