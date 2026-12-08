@@ -31,7 +31,8 @@ public class MovePartyItemsAction : GameAction
 		Shield = 2,
 		Armor = 4,
 		Usable = 8,
-		Simple = 0x10
+		Simple = 0x10,
+		EquippedAugment = 0x20
 	}
 
 	public ItemType PickupTypes = ItemType.Weapon;
@@ -88,7 +89,20 @@ public class MovePartyItemsAction : GameAction
 					{
 						if (!(item7 is ItemEntityUsable item5))
 						{
-							if (item7 is ItemEntitySimple item6 && PickupTypes.HasFlag(ItemType.Simple))
+							if (!(item7 is ItemEntitySimple itemEntitySimple))
+							{
+								continue;
+							}
+							if (item7.HoldingSlot is AugmentSlot)
+							{
+								if (PickupTypes.HasFlag(ItemType.EquippedAugment))
+								{
+									list.Add(itemEntitySimple);
+								}
+								continue;
+							}
+							ItemEntitySimple item6 = itemEntitySimple;
+							if (PickupTypes.HasFlag(ItemType.Simple))
 							{
 								list.Add(item6);
 							}

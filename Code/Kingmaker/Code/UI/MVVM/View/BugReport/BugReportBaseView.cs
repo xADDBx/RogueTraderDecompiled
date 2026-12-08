@@ -79,6 +79,9 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 	[SerializeField]
 	private TextMeshProUGUI m_EmailUpdatesDescriptionText;
 
+	[SerializeField]
+	private TextMeshProUGUI m_PersonalDataWarningText;
+
 	[Header("Other")]
 	[SerializeField]
 	private OwlcatMultiButton m_CloseButton;
@@ -807,6 +810,7 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 		m_BottomDescriptionText.text = UIStrings.Instance.UIBugReport.ButtomDescription;
 		m_PrivacyDescriptionText.text = UIStrings.Instance.UIBugReport.PrivacyCheckBoxDescription;
 		m_EmailUpdatesDescriptionText.text = UIStrings.Instance.UIBugReport.EmailUpdatesCheckBoxDescription;
+		m_PersonalDataWarningText.text = UIStrings.Instance.UIBugReport.PersonalDataWarning;
 	}
 
 	private string GetIssueType()

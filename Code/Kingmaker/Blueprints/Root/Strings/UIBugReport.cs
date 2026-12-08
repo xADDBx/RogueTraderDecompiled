@@ -1,5 +1,6 @@
 using System;
 using Kingmaker.Localization;
+using Owlcat.Runtime.Core.Utility.EditorAttributes;
 
 namespace Kingmaker.Blueprints.Root.Strings;
 
@@ -63,4 +64,7 @@ public class UIBugReport
 	public LocalizedString OpenJiraTask;
 
 	public LocalizedString OpenMet;
+
+	[InfoBox("Warning above the bug description field in the bug report window: asks the player not to include personal data in the report.")]
+	public LocalizedString PersonalDataWarning;
 }
