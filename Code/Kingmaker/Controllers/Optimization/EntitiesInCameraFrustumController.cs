@@ -224,16 +224,28 @@ public class EntitiesInCameraFrustumController : IControllerDisable, IController
 
 	private static bool GetBoundsWithoutPosition(MechanicEntity entity, out Bounds viewBounds, out Bounds simBounds)
 	{
-		if (entity is AbstractUnitEntity abstractUnitEntity)
+		if (entity is AbstractUnitEntity { View: var view })
 		{
-			viewBounds = abstractUnitEntity.View.RenderersBounds;
-			simBounds = new Bounds(Vector3.zero, abstractUnitEntity.View.BoundsSize);
+			if (view == null)
+			{
+				viewBounds = default(Bounds);
+				simBounds = default(Bounds);
+				return false;
+			}
+			viewBounds = view.RenderersBounds;
+			simBounds = new Bounds(Vector3.zero, view.BoundsSize);
 			return true;
 		}
-		if (entity is DestructibleEntity destructibleEntity)
+		if (entity is DestructibleEntity { View: var view2 })
 		{
-			viewBounds = destructibleEntity.View.RenderersBounds;
-			simBounds = destructibleEntity.View.ColliderBounds;
+			if (view2 == null)
+			{
+				viewBounds = default(Bounds);
+				simBounds = default(Bounds);
+				return false;
+			}
+			viewBounds = view2.RenderersBounds;
+			simBounds = view2.ColliderBounds;
 			return true;
 		}
 		Bounds? bounds = entity.GetOptional<EntityBoundsPart>()?.SphereBoundsCollider?.bounds;

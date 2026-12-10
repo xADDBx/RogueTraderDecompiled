@@ -144,7 +144,7 @@ public class UnitCombatJoinController : IControllerEnable, IController, IControl
 
 	public static bool CanJoinCombat(BaseUnitEntity unit)
 	{
-		if (unit.LifeState.IsConscious && !unit.IsExtra && !unit.Features.IsIgnoredByCombat && !unit.Passive && !unit.Faction.NeverJoinCombat)
+		if (unit.LifeState.IsConscious && !unit.IsExtra && !unit.Features.IsIgnoredByCombat && !unit.Passive && !unit.IsUncontrollableRemoteCompanion && !unit.Faction.NeverJoinCombat)
 		{
 			return !unit.IsInLockControlCutscene;
 		}

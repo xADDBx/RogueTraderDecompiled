@@ -158,6 +158,18 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 
 	public bool IsSoftUnit => base.Owner.Blueprint.IsSoftUnit;
 
+	public bool AvoidSoftUnitsAtMoveEnd
+	{
+		get
+		{
+			if (IsSoftUnit)
+			{
+				return !IsSuicideAttacker;
+			}
+			return false;
+		}
+	}
+
 	private PartStarship PartStarship => base.Owner.GetRequired<PartStarship>();
 
 	private PartUnitCombatState CombatState => base.Owner.GetRequired<PartUnitCombatState>();
@@ -385,7 +397,7 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 	private ShipPath FindReachableTiles(OnPathDelegate callback, ReachableTilesArgs data)
 	{
 		ShipPath path = ShipPath.Construct(base.Owner.Position, data.Direction, data.LastStraightMoveLength, data.LastDiagonalCount, data.Inertia, data.MovementPoints, BlueprintRoot.Instance.DeadEndTurnCost, base.Owner.SizeRect, turnAngles);
-		path.nnConstraint = new ConstraintWithRespectToTraversalProvider(nodeBlocker);
+		path.nnConstraint = PathNNConstraint.Default;
 		path.traversalProvider = traversalProvider;
 		path.persistentPath = true;
 		path.callback = Callback;
@@ -492,20 +504,48 @@ public class PartStarshipNavigation : StarshipPart, ITurnEndHandler<EntitySubscr
 	private void PostProcessReachableTiles(Path path)
 	{
 		ShipPath shipPath = (ShipPath)path;
-		if (IsSoftUnit)
+		if (!IsSoftUnit)
+		{
+			foreach (GraphNode item in shipPath.Result.Keys.ToList())
+			{
+				ShipPath.PathCell value = shipPath.Result[item];
+				int direction = value.Direction;
+				if (base.Owner.SizeRect.Width == 1 && base.Owner.SizeRect.Height == 2 && direction > 3 && CheckFrigateCrossing(item, direction))
+				{
+					value.CanStand = false;
+					shipPath.Result[item] = value;
+				}
+			}
+			return;
+		}
+		if (!AvoidSoftUnitsAtMoveEnd)
 		{
 			return;
 		}
-		foreach (GraphNode item in shipPath.Result.Keys.ToList())
+		foreach (GraphNode item2 in shipPath.Result.Keys.ToList())
 		{
-			ShipPath.PathCell value = shipPath.Result[item];
-			int direction = value.Direction;
-			if (base.Owner.SizeRect.Width == 1 && base.Owner.SizeRect.Height == 2 && direction > 3 && CheckFrigateCrossing(item, direction))
+			if (item2 != shipPath.startNode)
 			{
-				value.CanStand = false;
-				shipPath.Result[item] = value;
+				ShipPath.PathCell value2 = shipPath.Result[item2];
+				if (value2.CanStand && IsEndNodeTakenBySoftUnit(item2, value2.Direction))
+				{
+					value2.CanStand = false;
+					shipPath.Result[item2] = value2;
+				}
 			}
 		}
+	}
+
+	public bool IsEndNodeTakenBySoftUnit(GraphNode node, int direction)
+	{
+		foreach (CustomGridNodeBase node2 in GridAreaHelper.GetNodes(node, base.Owner.SizeRect, direction))
+		{
+			if (WarhammerBlockManager.Instance.NodeContainsOtherSoftUnit(node2, nodeBlocker))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private bool CheckFrigateCrossing(GraphNode node, int direction)

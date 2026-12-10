@@ -352,6 +352,19 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 		}
 	}
 
+	public bool IsOnDiagonalSegment
+	{
+		get
+		{
+			ForcedPath path = Path;
+			if (path != null && !path.error && m_NextPointIndex > 0 && m_NextPointIndex < Path.vectorPath.Count)
+			{
+				return Path.vectorPath[m_NextPointIndex - 1].To2D().IsDiagonal(Path.vectorPath[m_NextPointIndex].To2D());
+			}
+			return false;
+		}
+	}
+
 	public bool PathFailed
 	{
 		get

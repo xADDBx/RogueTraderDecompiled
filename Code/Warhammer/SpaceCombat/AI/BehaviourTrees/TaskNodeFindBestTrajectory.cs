@@ -118,9 +118,10 @@ public class TaskNodeFindBestTrajectory : TaskNode
 			yield return Status.Success;
 			yield break;
 		}
+		bool avoidSoftUnitsAtEnd = navigation.AvoidSoftUnitsAtMoveEnd;
 		foreach (ShipPath.DirectionalPathNode rawReachableTile in navigation.RawReachableTiles)
 		{
-			if (rawReachableTile.canStand && CanEndTurnAtNode(context, rawReachableTile, navigation, maxPathLength))
+			if (rawReachableTile.canStand && CanEndTurnAtNode(context, rawReachableTile, navigation, maxPathLength) && (!avoidSoftUnitsAtEnd || !navigation.IsEndNodeTakenBySoftUnit(rawReachableTile.node, rawReachableTile.direction)))
 			{
 				float num = CalculateTrajectoryScore(context, navigation.RawReachableTiles, rawReachableTile);
 				if (num > maxScore)

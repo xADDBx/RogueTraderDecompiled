@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Slots;
+using Kingmaker.ElementsSystem.ContextData;
 using Kingmaker.Items;
 using Kingmaker.Twitch;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.StatefulRandom;
 using Owlcat.Runtime.UI.MVVM;
 using UniRx;
 
@@ -63,14 +65,17 @@ public class TwitchDropsRewardsVM : BaseDisposable, IViewModel, IBaseDisposable,
 
 	private void ReceiveRewards(List<TwitchDropsManager.DropsRewardsResult.RewardItem> rewards)
 	{
-		m_Items.RemoveAll();
-		foreach (TwitchDropsManager.DropsRewardsResult.RewardItem reward in rewards)
+		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
-			m_Items.Add(reward.Item, reward.Count);
+			m_Items.RemoveAll();
+			foreach (TwitchDropsManager.DropsRewardsResult.RewardItem reward in rewards)
+			{
+				m_Items.Add(reward.Item, reward.Count);
+			}
+			HasItems.Value = m_Items != null && !m_Items.Empty();
+			AddDisposable(SlotsGroup = new ItemSlotsGroupVM(m_Items, m_Items, 0, 0));
+			UpdateRewards.Execute();
 		}
-		HasItems.Value = m_Items != null && !m_Items.Empty();
-		AddDisposable(SlotsGroup = new ItemSlotsGroupVM(m_Items, m_Items, 0, 0));
-		UpdateRewards.Execute();
 	}
 
 	private void SetStatus(TwitchDropsClaimStatus status)

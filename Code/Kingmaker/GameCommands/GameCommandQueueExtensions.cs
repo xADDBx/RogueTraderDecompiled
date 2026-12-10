@@ -156,6 +156,11 @@ public static class GameCommandQueueExtensions
 		gameCommandQueue.AddCommand(new AddRemoveItemAsFavoriteCommand(item));
 	}
 
+	public static void ClaimTwitchDrops([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] List<string> twitchIds)
+	{
+		gameCommandQueue.AddCommand(new ClaimTwitchDropsGameCommand(twitchIds));
+	}
+
 	public static void SwapSlots([NotNull] this GameCommandQueue gameCommandQueue, [NotNull] MechanicEntity entity, [NotNull] ItemSlotRef from, [NotNull] ItemSlotRef to, bool isLoot)
 	{
 		gameCommandQueue.AddCommand(new SwapSlotsGameCommand(entity, from, to, isLoot));

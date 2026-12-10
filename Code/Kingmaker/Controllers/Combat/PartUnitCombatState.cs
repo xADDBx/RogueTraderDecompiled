@@ -299,6 +299,11 @@ public class PartUnitCombatState : BaseUnitPart, IRoundStartHandler, ISubscriber
 		{
 			return;
 		}
+		BaseUnitEntity owner = base.Owner;
+		if (owner != null && owner.IsUncontrollableRemoteCompanion)
+		{
+			return;
+		}
 		Clear();
 		base.Owner.CombatGroup.IsInCombat.Retain();
 		m_InCombat = true;

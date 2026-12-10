@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Code.Visual.Animation;
 using Kingmaker.Mechanics.Entities;
+using Kingmaker.Pathfinding;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility.DotNetExtensions;
@@ -147,6 +148,8 @@ public class WarhammerUnitAnimationActionLocoMotionHuman : UnitAnimationAction
 		}
 	}
 
+	private static readonly float DiagonalCellLengthFactor = Mathf.Sqrt(2f);
+
 	[SerializeField]
 	private float m_CrossfadeToRun;
 
@@ -155,6 +158,10 @@ public class WarhammerUnitAnimationActionLocoMotionHuman : UnitAnimationAction
 
 	[SerializeField]
 	private bool m_ForDollRoom;
+
+	[SerializeField]
+	[Tooltip("Синхронизирует скорость клипа ходьбы с текущей скоростью юнита так, чтобы один цикл клипа проходил ровно одну клетку (не важно по диагонали или по осям)")]
+	private bool m_SyncAnimClipSpeedToUnitMoveSpeed;
 
 	private HashSet<AnimationClipWrapper> m_ClipWrappersHashSet;
 
@@ -434,12 +441,29 @@ public class WarhammerUnitAnimationActionLocoMotionHuman : UnitAnimationAction
 		UpdateMovementSpeed(actionData, handle, currentWalkingStyleLayer);
 	}
 
-	private static void UpdateMovementSpeed(ActionData data, UnitAnimationActionHandle handle, CurrentWalkingStyleLayer walkingStyleLayer)
+	private void UpdateMovementSpeed(ActionData data, UnitAnimationActionHandle handle, CurrentWalkingStyleLayer walkingStyleLayer)
 	{
 		if (walkingStyleLayer != null)
 		{
 			handle.Manager.NewSpeed = GetMovementSpeed(data, handle, walkingStyleLayer);
+			if (m_SyncAnimClipSpeedToUnitMoveSpeed && data.State == MovementState.Run && handle.ActiveAnimation != null)
+			{
+				handle.ActiveAnimation.SetSpeed(GetAnimClipSpeedSyncedToUnitMoveSpeed(handle, handle.ActiveAnimation));
+			}
 		}
+	}
+
+	private static float GetAnimClipSpeedSyncedToUnitMoveSpeed(UnitAnimationActionHandle handle, AnimationBase animation)
+	{
+		UnitMovementAgentBase unitMovementAgentBase = handle.Unit.Or(null)?.MovementAgent;
+		if (unitMovementAgentBase == null)
+		{
+			return 0f;
+		}
+		AnimationClip playableClip = animation.GetPlayableClip();
+		float num = ((playableClip != null) ? playableClip.length : 0f);
+		float num2 = GraphParamsMechanicsCache.GridCellSize * (unitMovementAgentBase.IsOnDiagonalSegment ? DiagonalCellLengthFactor : 1f);
+		return unitMovementAgentBase.Speed * num / num2;
 	}
 
 	private static float GetMovementSpeed(ActionData data, UnitAnimationActionHandle handle, CurrentWalkingStyleLayer walkingStyleLayer)

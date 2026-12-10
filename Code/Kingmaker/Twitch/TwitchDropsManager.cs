@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Kingmaker.Blueprints.Items;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.EOSSDK;
+using Kingmaker.GameCommands;
 using Kingmaker.Stores;
 using Kingmaker.Twitch.DropsService;
 using Kingmaker.Twitch.DropsService.Model;
@@ -198,17 +199,27 @@ public class TwitchDropsManager
 	private void ProcessDropRewards(IReadOnlyDictionary<string, RewardStatus> rewardsStatusMap, ICollection<DropsRewardsResult.RewardItem> itemsAdded, ICollection<string> rewardsFulfilled)
 	{
 		Log.Log($"Processing {rewardsStatusMap.Count} reward ID's...");
+		List<string> list = new List<string>();
 		foreach (string rewardId in rewardsStatusMap.Keys)
 		{
 			RewardStatus rewardStatus = rewardsStatusMap[rewardId];
-			if (rewardStatus == RewardStatus.Claimed || rewardStatus == RewardStatus.Fulfilled)
+			if (rewardStatus != RewardStatus.Claimed && rewardStatus != RewardStatus.Fulfilled)
 			{
-				BlueprintTwitchRoot.DropsReward dropsReward = m_Config.DropsRewards.FirstOrDefault((BlueprintTwitchRoot.DropsReward dr) => dr.TwitchId == rewardId);
-				if (dropsReward != null && TryGiveDropRewardToPlayer(dropsReward, itemsAdded) && rewardsStatusMap[rewardId] == RewardStatus.Claimed)
+				continue;
+			}
+			BlueprintTwitchRoot.DropsReward dropsReward = m_Config.DropsRewards.FirstOrDefault((BlueprintTwitchRoot.DropsReward dr) => dr.TwitchId == rewardId);
+			if (dropsReward != null && TryCollectDropReward(dropsReward, itemsAdded))
+			{
+				list.Add(rewardId);
+				if (rewardsStatusMap[rewardId] == RewardStatus.Claimed)
 				{
 					rewardsFulfilled.Add(rewardId);
 				}
 			}
+		}
+		if (list.Count > 0)
+		{
+			Game.Instance.GameCommandQueue.ClaimTwitchDrops(list);
 		}
 	}
 
@@ -221,23 +232,20 @@ public class TwitchDropsManager
 		}
 	}
 
-	private static bool TryGiveDropRewardToPlayer(BlueprintTwitchRoot.DropsReward reward, ICollection<DropsRewardsResult.RewardItem> itemsAdded)
+	private static bool TryCollectDropReward(BlueprintTwitchRoot.DropsReward reward, ICollection<DropsRewardsResult.RewardItem> itemsAdded)
 	{
-		Player player = Game.Instance.Player;
-		if (player.ClaimedTwitchDrops.Contains(reward.TwitchId))
+		if (Game.Instance.Player.ClaimedTwitchDrops.Contains(reward.TwitchId))
 		{
 			return false;
 		}
 		foreach (BlueprintTwitchRoot.DropsRewardItem rewardItem in reward.RewardItems)
 		{
-			player.Inventory.Add(rewardItem.Item, rewardItem.Count);
 			itemsAdded.Add(new DropsRewardsResult.RewardItem
 			{
 				Item = rewardItem.Item,
 				Count = rewardItem.Count
 			});
 		}
-		player.ClaimedTwitchDrops.Add(reward.TwitchId);
 		return true;
 	}
 

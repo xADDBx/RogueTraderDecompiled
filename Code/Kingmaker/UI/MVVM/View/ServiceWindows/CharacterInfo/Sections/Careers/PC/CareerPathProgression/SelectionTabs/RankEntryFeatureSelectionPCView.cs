@@ -28,6 +28,10 @@ namespace Kingmaker.UI.MVVM.View.ServiceWindows.CharacterInfo.Sections.Careers.P
 
 public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<RankEntrySelectionVM>, IUIHighlighter, ISubscriber
 {
+	private const string ShowUnavailableOnLayer = "Opened";
+
+	private const string ShowUnavailableOffLayer = "Closed";
+
 	[Header("UltimateFeatures")]
 	[SerializeField]
 	private CharInfoFeatureSimpleBaseView m_UltimateFeaturePCView;
@@ -111,7 +115,7 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 		}));
 		AddDisposable(m_VirtualList.Subscribe(m_VMCollection));
 		m_FeaturesFilter.Or(null)?.Bind(base.ViewModel.FeaturesFilterVM);
-		m_ShowUnavailableButton.gameObject.SetActive(value: false);
+		m_ShowUnavailableButton.gameObject.SetActive(!base.ViewModel.IsShipContext);
 		if (base.ViewModel.IsShipContext)
 		{
 			m_FeaturesFilter.gameObject.SetActive(base.ViewModel.FeaturesFilterVM != null);
@@ -149,6 +153,12 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 				}));
 				AddDisposable(m_FavouriteGroupingButton.SetHint(UIStrings.Instance.InventoryScreen.FavoriteCategory));
 			}
+			UpdateShowUnavailableButton();
+			AddDisposable(ObservableExtensions.Subscribe(m_ShowUnavailableButton.OnLeftClickAsObservable(), delegate
+			{
+				base.ViewModel.ToggleShowUnavailableFeatures();
+				UpdateShowUnavailableButton();
+			}));
 			AddDisposable(base.ViewModel.GroupingMode.Subscribe(delegate(FeatureGroupingMode mode)
 			{
 				m_GroupByTypeButton.SetActiveLayer((mode == FeatureGroupingMode.ByType) ? "On" : "Off");
@@ -211,6 +221,7 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 		m_HintsDisposables?.Dispose();
 		m_HighlightButton.Or(null)?.gameObject.SetActive(value: false);
 		m_FeaturesFilter.gameObject.SetActive(value: false);
+		m_ShowUnavailableButton.gameObject.SetActive(value: false);
 		m_GroupByTypeButton.gameObject.SetActive(value: false);
 		m_GroupBySourceButton.gameObject.SetActive(value: false);
 		if (m_FavouriteGroupingButton != null)
@@ -315,6 +326,7 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 			if (base.ViewModel.ContainsFeature(key) && !Game.Instance.Player.UISettings.ShowUnavailableFeatures)
 			{
 				base.ViewModel.ToggleShowUnavailableFeatures();
+				UpdateShowUnavailableButton();
 				HighlightOnce(key);
 			}
 			return;
@@ -330,10 +342,12 @@ public class RankEntryFeatureSelectionPCView : BaseCareerPathSelectionTabPCView<
 		}, 1);
 	}
 
-	private void UpdateUnavailableFeaturesButtonHint()
+	private void UpdateShowUnavailableButton()
 	{
+		bool showUnavailableFeatures = Game.Instance.Player.UISettings.ShowUnavailableFeatures;
+		m_ShowUnavailableButton.SetActiveLayer(showUnavailableFeatures ? "Opened" : "Closed");
 		m_HintsDisposables?.Dispose();
-		string text = (Game.Instance.Player.UISettings.ShowUnavailableFeatures ? UIStrings.Instance.CharacterSheet.HideUnavailableFeaturesHint : UIStrings.Instance.CharacterSheet.ShowUnavailableFeaturesHint);
+		string text = (showUnavailableFeatures ? UIStrings.Instance.CharacterSheet.HideUnavailableFeaturesHint : UIStrings.Instance.CharacterSheet.ShowUnavailableFeaturesHint);
 		m_HintsDisposables = m_ShowUnavailableButton.SetHint(text);
 	}
 }

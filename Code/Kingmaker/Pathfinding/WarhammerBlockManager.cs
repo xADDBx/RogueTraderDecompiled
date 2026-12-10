@@ -187,6 +187,30 @@ public class WarhammerBlockManager : MonoBehaviour
 		}
 	}
 
+	public bool NodeContainsOtherSoftUnit(GraphNode node, WarhammerSingleNodeBlocker blocker)
+	{
+		lock (m_Blocked)
+		{
+			if (!m_Blocked.TryGetValue(node, out var value))
+			{
+				return false;
+			}
+			return ContainsOtherSoftUnit(value.Enemies, blocker) || ContainsOtherSoftUnit(value.Friends, blocker);
+		}
+	}
+
+	private static bool ContainsOtherSoftUnit(HashSet<WarhammerSingleNodeBlocker> blockers, WarhammerSingleNodeBlocker blocker)
+	{
+		foreach (WarhammerSingleNodeBlocker blocker2 in blockers)
+		{
+			if (!blocker2.IsSameUnit(blocker) && blocker2.IsBlockerSoftUnit)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public bool NodeContainsAnyExcept(in NodeList nodes, WarhammerSingleNodeBlocker blocker)
 	{
 		lock (m_Blocked)

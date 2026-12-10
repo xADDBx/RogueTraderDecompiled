@@ -34,7 +34,7 @@ public class UnitCombatLeaveController : IControllerTick, IController
 		s_SpawnPsychicPhenomenaCache.Clear();
 		foreach (BaseUnitEntity allBaseAwakeUnit in Game.Instance.State.AllBaseAwakeUnits)
 		{
-			if (allBaseAwakeUnit.IsInCombat && ((bool)allBaseAwakeUnit.Features.IsIgnoredByCombat || (bool)allBaseAwakeUnit.Passive))
+			if (allBaseAwakeUnit.IsInCombat && ((bool)allBaseAwakeUnit.Features.IsIgnoredByCombat || (bool)allBaseAwakeUnit.Passive || allBaseAwakeUnit.IsUncontrollableRemoteCompanion))
 			{
 				allBaseAwakeUnit.CombatState.LeaveCombat();
 			}

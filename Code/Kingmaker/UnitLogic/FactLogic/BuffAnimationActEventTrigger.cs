@@ -36,7 +36,7 @@ public class BuffAnimationActEventTrigger : UnitBuffComponentDelegate, IAnimatio
 	private bool m_AllowNotInCombat;
 
 	[SerializeField]
-	[Tooltip("Fire only while the owner moves along a path, at most once per path cell it heads into. A walk loop longer than a cell (a diagonal step) fires Act twice per cell; the extra events are skipped")]
+	[Tooltip("Fire only while the owner moves along a path, at most once per path cell it heads into. Extra Act events within the same cell are skipped")]
 	private bool m_OncePerPathCell;
 
 	public void HandleAnimationEvent(MappedAnimationEventType eventType)

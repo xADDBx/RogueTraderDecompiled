@@ -255,6 +255,22 @@ public abstract class BaseUnitEntity : AbstractUnitEntity, PartUnitAlignment.IOw
 		}
 	}
 
+	public bool IsUncontrollableRemoteCompanion
+	{
+		get
+		{
+			if (base.IsPlayerFaction)
+			{
+				UnitPartCompanion obj = Master?.GetOptional<UnitPartCompanion>() ?? GetOptional<UnitPartCompanion>();
+				if (obj != null && obj.State == CompanionState.Remote && !this.HasMechanicFeature(MechanicsFeatureType.ForceAIControl))
+				{
+					return base.IsInPlayerParty;
+				}
+			}
+			return false;
+		}
+	}
+
 	public override bool AreHandsBusyWithAnimation
 	{
 		get

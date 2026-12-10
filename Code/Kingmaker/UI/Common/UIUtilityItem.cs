@@ -1387,11 +1387,7 @@ public static class UIUtilityItem
 					{
 						itemTooltipData.Texts[TooltipElement.Qualities] = GetQualities(shield);
 					}
-					if (!string.IsNullOrEmpty(enchantment.Blueprint.Description))
-					{
-						enchantmentDescription += $"<b><align=\"center\">{enchantment.Blueprint.Name}</align></b>\n";
-						enchantmentDescription = enchantmentDescription + enchantment.Blueprint.Description + "\n\n";
-					}
+					enchantmentDescription = AppendEnchantmentDescription(enchantmentDescription, enchantment.Blueprint);
 				}
 			}
 		}
@@ -1412,11 +1408,7 @@ public static class UIUtilityItem
 				{
 					itemTooltipData.Texts[TooltipElement.Qualities] = GetQualities(armor);
 				}
-				if (!string.IsNullOrEmpty(enchantment.Blueprint.Description))
-				{
-					enchantmentDescription += $"<b><align=\"center\">{enchantment.Blueprint.Name}</align></b>\n";
-					enchantmentDescription = enchantmentDescription + enchantment.Blueprint.Description + "\n\n";
-				}
+				enchantmentDescription = AppendEnchantmentDescription(enchantmentDescription, enchantment.Blueprint);
 			}
 		}
 		return enchantmentDescription;
@@ -1429,11 +1421,7 @@ public static class UIUtilityItem
 			itemTooltipData.Texts[TooltipElement.Qualities] = GetQualities(weapon);
 			foreach (ItemEnchantment enchantment in weapon.Enchantments)
 			{
-				if (!string.IsNullOrEmpty(enchantment.Blueprint.Description))
-				{
-					enchantmentDescription += $"<b><align=\"center\">{enchantment.Blueprint.Name}</align></b>\n";
-					enchantmentDescription = enchantmentDescription + enchantment.Blueprint.Description + "\n\n";
-				}
+				enchantmentDescription = AppendEnchantmentDescription(enchantmentDescription, enchantment.Blueprint);
 			}
 			if (weapon.Enchantments.Any() && !itemTooltipData.Texts.ContainsKey(TooltipElement.Qualities))
 			{
@@ -1445,6 +1433,16 @@ public static class UIUtilityItem
 			}
 		}
 		return enchantmentDescription;
+	}
+
+	private static string AppendEnchantmentDescription(string enchantmentDescription, BlueprintItemEnchantment blueprint)
+	{
+		string text = ((blueprint.LocalizedDescription == null) ? null : blueprint.Description);
+		if (string.IsNullOrEmpty(text))
+		{
+			return enchantmentDescription;
+		}
+		return enchantmentDescription + $"<b><align=\"center\">{blueprint.Name}</align></b>\n" + text + "\n\n";
 	}
 
 	public static bool IsReload(BlueprintAbility blueprintAbility)
