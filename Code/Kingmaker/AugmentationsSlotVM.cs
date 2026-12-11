@@ -67,6 +67,8 @@ public class AugmentationsSlotVM : ItemSlotVM, IInsertItemHandler, ISubscriber, 
 		}
 	}
 
+	public ItemEntity InstalledItem => m_ItemCache;
+
 	public AugmentationsSlotVM(BaseUnitEntity unit, BlueprintAugmentSlot augmentSlot, ItemSlot itemSlot, int index = -1, bool isLocked = false, bool isOverchargeSlot = false, bool hasTrauma = false)
 		: base(itemSlot.MaybeItem, index)
 	{

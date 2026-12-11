@@ -22,6 +22,9 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 
 		public BlueprintAugmentSlotReference Slot;
 
+		[Tooltip("The lore visual can't be changed: the entry applies whatever is in the slot, an empty slot included. Items is not checked.")]
+		public bool IsLocked;
+
 		[Tooltip("Lore augments of the unit for the slot; the entry applies while one of them is in the slot.")]
 		public BlueprintItemAugmentReference[] Items = Array.Empty<BlueprintItemAugmentReference>();
 
@@ -45,13 +48,17 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 			return false;
 		}
 
-		public bool HasItem(BlueprintItemAugment item)
+		public bool AppliesTo(BlueprintItemAugment item)
 		{
-			if (item != null && Items != null)
+			if (!IsLocked)
 			{
-				return Items.Any((BlueprintItemAugmentReference r) => r?.Get() == item);
+				if (item != null && Items != null)
+				{
+					return Items.Any((BlueprintItemAugmentReference r) => r?.Get() == item);
+				}
+				return false;
 			}
-			return false;
+			return true;
 		}
 	}
 
@@ -80,7 +87,7 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 		AugmentDollRoomVisual[] dollRoomVisuals = m_DollRoomVisuals;
 		foreach (AugmentDollRoomVisual augmentDollRoomVisual in dollRoomVisuals)
 		{
-			if (augmentDollRoomVisual != null && augmentDollRoomVisual.Slot?.Get() == slot.Blueprint && augmentDollRoomVisual.MatchesUnit(unit) && augmentDollRoomVisual.HasItem(slot.ItemBlueprint))
+			if (augmentDollRoomVisual != null && augmentDollRoomVisual.Slot?.Get() == slot.Blueprint && augmentDollRoomVisual.MatchesUnit(unit) && augmentDollRoomVisual.AppliesTo(slot.ItemBlueprint))
 			{
 				return augmentDollRoomVisual.EquipmentEntity?.Get();
 			}
@@ -106,7 +113,7 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 			if (blueprintAugmentSlot != null)
 			{
 				PartUnitBody body = unit.Body;
-				if (body != null && body.Augments?.Slots.TryGetValue(blueprintAugmentSlot, out value) == true && augmentDollRoomVisual.HasItem(value.ItemBlueprint))
+				if (body != null && body.Augments?.Slots.TryGetValue(blueprintAugmentSlot, out value) == true && augmentDollRoomVisual.AppliesTo(value.ItemBlueprint))
 				{
 					continue;
 				}

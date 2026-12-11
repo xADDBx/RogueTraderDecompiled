@@ -29,6 +29,8 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 
 	private readonly float m_MaxLength;
 
+	private readonly float m_ThreateningAreaCellCost;
+
 	[CanBeNull]
 	private readonly CustomGridNodeBase m_TargetNode;
 
@@ -43,6 +45,7 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 		m_TargetNode = targetNode ?? targetEntity?.CurrentUnwalkableNode;
 		m_TargetEntity = targetEntity;
 		m_OverrideCosts = overrideCosts;
+		m_ThreateningAreaCellCost = unit.GetWarhammerMovementApPerCellThreateningArea();
 	}
 
 	public WarhammerPathPlayerMetric Calc(in WarhammerPathPlayerMetric distanceFrom, in GraphNode from, in GraphNode to)
@@ -82,7 +85,7 @@ public class WarhammerPathPlayerMetricCostProvider : ITraversalCostProvider<Warh
 		return cellType switch
 		{
 			CellType.Normal => m_Unit.Blueprint.WarhammerMovementApPerCell, 
-			CellType.ThreateningArea => m_Unit.GetWarhammerMovementApPerCellThreateningArea(), 
+			CellType.ThreateningArea => m_ThreateningAreaCellCost, 
 			_ => throw new ArgumentOutOfRangeException("cellType", cellType, null), 
 		};
 	}

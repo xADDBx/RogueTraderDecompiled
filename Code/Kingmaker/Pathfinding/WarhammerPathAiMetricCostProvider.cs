@@ -23,6 +23,8 @@ public class WarhammerPathAiMetricCostProvider : ITraversalCostProvider<Warhamme
 
 	private readonly int m_MaxLength;
 
+	private readonly float m_ThreateningAreaCellCost;
+
 	private static readonly AiBrainHelper.ThreatsInfo DefaultThreatsInfo = new AiBrainHelper.ThreatsInfo();
 
 	public WarhammerPathAiMetricCostProvider(AbstractUnitEntity unit, int maxLength, IReadOnlyDictionary<GraphNode, AiBrainHelper.ThreatsInfo> threateningAreaCells)
@@ -30,6 +32,7 @@ public class WarhammerPathAiMetricCostProvider : ITraversalCostProvider<Warhamme
 		m_Unit = unit;
 		m_MaxLength = maxLength;
 		m_ThreateningAreaCells = threateningAreaCells;
+		m_ThreateningAreaCellCost = unit.GetWarhammerMovementApPerCellThreateningArea();
 	}
 
 	public WarhammerPathAiMetric Calc(in WarhammerPathAiMetric distanceFrom, in GraphNode from, in GraphNode to)
@@ -88,7 +91,7 @@ public class WarhammerPathAiMetricCostProvider : ITraversalCostProvider<Warhamme
 		return cellType switch
 		{
 			CellType.Normal => m_Unit.Blueprint.WarhammerMovementApPerCell, 
-			CellType.ThreateningArea => m_Unit.GetWarhammerMovementApPerCellThreateningArea(), 
+			CellType.ThreateningArea => m_ThreateningAreaCellCost, 
 			_ => throw new ArgumentOutOfRangeException("cellType", cellType, null), 
 		};
 	}

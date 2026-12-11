@@ -653,7 +653,15 @@ public class AugmentationsVM : BaseDisposable, IViewModel, IBaseDisposable, IDis
 		{
 			if (allAugmentSlot.IsDirty.Value && !allAugmentSlot.IsOverchargeSlot && !allAugmentSlot.IsDefault)
 			{
-				Game.Instance.GameCommandQueue.UnequipItem(unit, allAugmentSlot.ToSlotRef(), null);
+				ItemEntity installedItem = allAugmentSlot.InstalledItem;
+				if (installedItem != null && installedItem.HoldingSlot == null && installedItem.Collection == Game.Instance.Player.Inventory)
+				{
+					Game.Instance.GameCommandQueue.EquipItem(installedItem, unit, allAugmentSlot.ToSlotRef());
+				}
+				else
+				{
+					Game.Instance.GameCommandQueue.UnequipItem(unit, allAugmentSlot.ToSlotRef(), null);
+				}
 			}
 		}
 	}
