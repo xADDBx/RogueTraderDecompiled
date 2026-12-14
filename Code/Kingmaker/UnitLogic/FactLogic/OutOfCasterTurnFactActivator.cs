@@ -20,7 +20,7 @@ namespace Kingmaker.UnitLogic.FactLogic;
 
 [Serializable]
 [TypeId("c7894d09190e4f30b6455a035db59a28")]
-public class OutOfCasterTurnFactActivator : MechanicEntityFactComponentDelegate, ITurnStartHandler, ISubscriber<IMechanicEntity>, ISubscriber, IHashable
+public class OutOfCasterTurnFactActivator : MechanicEntityFactComponentDelegate, ITurnStartHandler, ISubscriber<IMechanicEntity>, ISubscriber, IPreparationTurnBeginHandler, ITurnBasedModeHandler, IHashable
 {
 	public class SavableData : IEntityFactComponentSavableData, IHashable
 	{
@@ -47,7 +47,7 @@ public class OutOfCasterTurnFactActivator : MechanicEntityFactComponentDelegate,
 	protected override void OnActivate()
 	{
 		TurnController turnController = Game.Instance.TurnController;
-		if (turnController != null && turnController.TbActive && turnController.CurrentUnit != base.Context.MaybeCaster)
+		if (turnController != null && turnController.TbActive && !turnController.IsPreparationTurn && turnController.CurrentUnit != base.Context.MaybeCaster)
 		{
 			UpdateFact(add: true);
 		}
@@ -60,9 +60,22 @@ public class OutOfCasterTurnFactActivator : MechanicEntityFactComponentDelegate,
 
 	public void HandleUnitStartTurn(bool isTurnBased)
 	{
-		if (isTurnBased)
+		if (isTurnBased && !Game.Instance.TurnController.IsPreparationTurn)
 		{
 			UpdateFact(EventInvokerExtensions.MechanicEntity != base.Context.MaybeCaster);
+		}
+	}
+
+	public void HandleBeginPreparationTurn(bool canDeploy)
+	{
+		UpdateFact(add: false);
+	}
+
+	public void HandleTurnBasedModeSwitched(bool isTurnBased)
+	{
+		if (!isTurnBased)
+		{
+			UpdateFact(add: false);
 		}
 	}
 
