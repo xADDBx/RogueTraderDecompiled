@@ -79,11 +79,11 @@ public class EtudeTriggerActionInWarpDelayed : EtudeBracketTrigger, ISectorMapWa
 	{
 		List<BlueprintComponentReference<EtudeTriggerActionInWarpDelayed>> etudesInWarpQueue = Game.Instance.Player.WarpTravelState.EtudesInWarpQueue;
 		SavableData savableData = RequestSavableData<SavableData>();
-		if ((savableData.IsCompleted || EtudeBracketTrigger.Etude.IsCompleted) && etudesInWarpQueue.Contains(this))
+		if (savableData.IsCompleted || EtudeBracketTrigger.Etude.IsCompleted)
 		{
 			etudesInWarpQueue.Remove(this);
 		}
-		else if (!savableData.IsReadyToTrigger && IsReadyToTrigger())
+		else if (savableData.IsReadyToTrigger || IsReadyToTrigger())
 		{
 			savableData.IsReadyToTrigger = true;
 			if (IsOncePerTravel && !etudesInWarpQueue.Contains(this))

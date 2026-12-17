@@ -4,6 +4,7 @@ using System.Linq;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Bark;
+using Kingmaker.Designers.Mechanics.Buffs;
 using Kingmaker.EntitySystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
@@ -23,7 +24,6 @@ using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.Enums;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Parts;
-using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Visual.Animation.Kingmaker;
 using UnityEngine;
 
@@ -325,7 +325,7 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 		{
 			Result = AttackResult.Parried;
 			ResultIsHit = false;
-			if (!IsMelee || targetUnit.HasMechanicFeature(MechanicsFeatureType.RangedParry) || !(targetUnit.View != null) || !(targetUnit.View.AnimationManager != null))
+			if (!IsMelee || IsInRangedParryStance(targetUnit) || !(targetUnit.View != null) || !(targetUnit.View.AnimationManager != null))
 			{
 				return;
 			}
@@ -342,13 +342,21 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 			return;
 		}
 		List<EntityRef<BaseUnitEntity>> list = CombatEngagementHelper.CollectUnitsAround(targetUnit, (BaseUnitEntity entity) => entity.IsAlly(targetUnit) && entity.Facts.HasComponent<WarhammerAllyParry>());
-		if (list.Empty())
+		try
 		{
-			return;
+			TryParryByAllies(list);
 		}
-		foreach (EntityRef<BaseUnitEntity> item in list)
+		finally
 		{
-			BaseUnitEntity baseUnitEntity = item;
+			CombatEngagementHelper.ReleaseList(list);
+		}
+	}
+
+	private void TryParryByAllies(List<EntityRef<BaseUnitEntity>> allyDefenders)
+	{
+		foreach (EntityRef<BaseUnitEntity> allyDefender in allyDefenders)
+		{
+			BaseUnitEntity baseUnitEntity = allyDefender;
 			WarhammerAllyParry warhammerAllyParry = baseUnitEntity.Facts.GetComponents<WarhammerAllyParry>().First();
 			if (IsMelee && warhammerAllyParry.ParryMelee && CanParryMelee(baseUnitEntity))
 			{
@@ -363,18 +371,18 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 				}
 				if (ResultParryRule == null)
 				{
-					resultParryRule = (ResultParryRule = ruleRollParry);
+					RuleRollParry ruleRollParry3 = (ResultParryRule = ruleRollParry);
 				}
 			}
 			if (IsMelee || !warhammerAllyParry.ParryRanged || !CanParryRanged(baseUnitEntity))
 			{
 				continue;
 			}
-			int hitChance2;
+			int hitChance;
 			if (Ability.IsScatter)
 			{
-				RuleCalculateScatterShotHitDirectionProbability ruleCalculateScatterShotHitDirectionProbability2 = Rulebook.Trigger(new RuleCalculateScatterShotHitDirectionProbability(base.ConcreteInitiator, Ability, 1));
-				hitChance2 = (base.ConcreteInitiator.InRangeInCells(baseUnitEntity, Ability.Weapon?.Blueprint.AttackOptimalRange ?? 1) ? ruleCalculateScatterShotHitDirectionProbability2.ResultMainLineNear : ruleCalculateScatterShotHitDirectionProbability2.ResultMainLine);
+				RuleCalculateScatterShotHitDirectionProbability ruleCalculateScatterShotHitDirectionProbability = Rulebook.Trigger(new RuleCalculateScatterShotHitDirectionProbability(base.ConcreteInitiator, Ability, 1));
+				hitChance = (base.ConcreteInitiator.InRangeInCells(baseUnitEntity, Ability.Weapon?.Blueprint.AttackOptimalRange ?? 1) ? ruleCalculateScatterShotHitDirectionProbability.ResultMainLineNear : ruleCalculateScatterShotHitDirectionProbability.ResultMainLine);
 			}
 			else
 			{
@@ -382,12 +390,12 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 				{
 					continue;
 				}
-				hitChance2 = HitChanceRule.ResultHitChanceNoUpperLimit;
+				hitChance = HitChanceRule.ResultHitChanceNoUpperLimit;
 			}
-			RuleRollParry ruleRollParry3 = Rulebook.Trigger(new RuleRollParry(baseUnitEntity as UnitEntity, base.ConcreteInitiator, Ability, HitChanceRule.ResultSuperiorityNumber, rangedParry: true, hitChance2));
-			if (ruleRollParry3 != null && ruleRollParry3.Result)
+			RuleRollParry ruleRollParry4 = Rulebook.Trigger(new RuleRollParry(baseUnitEntity as UnitEntity, base.ConcreteInitiator, Ability, HitChanceRule.ResultSuperiorityNumber, rangedParry: true, hitChance));
+			if (ruleRollParry4 != null && ruleRollParry4.Result)
 			{
-				ResultParryRule = ruleRollParry3;
+				ResultParryRule = ruleRollParry4;
 				Result = AttackResult.Parried;
 				ResultIsHit = false;
 				ActualParryUnit = baseUnitEntity;
@@ -395,7 +403,7 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 			}
 			if (ResultParryRule == null)
 			{
-				resultParryRule = (ResultParryRule = ruleRollParry3);
+				RuleRollParry ruleRollParry3 = (ResultParryRule = ruleRollParry4);
 			}
 		}
 	}
@@ -413,6 +421,15 @@ public class RulePerformAttackRoll : RulebookTargetEvent
 				return false;
 			}
 			return true;
+		}
+		return false;
+	}
+
+	private static bool IsInRangedParryStance(BaseUnitEntity unit)
+	{
+		if (unit.HasMechanicFeature(MechanicsFeatureType.RangedParry))
+		{
+			return unit.Facts.HasComponent<PlayLoopAnimationByBuff>();
 		}
 		return false;
 	}

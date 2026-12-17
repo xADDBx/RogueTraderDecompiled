@@ -286,6 +286,18 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 		}
 	}
 
+	private bool AnyActionBlocksHitReaction
+	{
+		get
+		{
+			if (!base.ActiveActions.Contains((AnimationActionHandle x) => x.Action is UnitAnimationAction unitAnimationAction2 && unitAnimationAction2.BlocksHitReaction))
+			{
+				return base.SequencedActions.Contains((AnimationActionHandle x) => x.Action is UnitAnimationAction unitAnimationAction && unitAnimationAction.BlocksHitReaction);
+			}
+			return true;
+		}
+	}
+
 	public bool NeedStepOut
 	{
 		get
@@ -722,27 +734,28 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 			break;
 		case ExclusiveStateType.Cover:
 		{
-			UnitAnimationActionCover unitAnimationActionCover3 = (UnitAnimationActionCover)GetAction(UnitAnimationType.Cover);
-			if (unitAnimationActionCover3 == null)
+			UnitAnimationActionCover unitAnimationActionCover = (UnitAnimationActionCover)GetAction(UnitAnimationType.Cover);
+			if (unitAnimationActionCover == null)
 			{
-				return;
+				state = ExclusiveStateType.None;
+				break;
 			}
-			m_ExclusiveHandle = (UnitAnimationActionHandle)CreateHandle(unitAnimationActionCover3);
+			m_ExclusiveHandle = (UnitAnimationActionHandle)CreateHandle(unitAnimationActionCover);
 			m_ExclusiveHandle.IsAdditive = false;
-			unitAnimationActionCover3 = m_ExclusiveHandle?.Action as UnitAnimationActionCover;
-			if (unitAnimationActionCover3 != null)
+			unitAnimationActionCover = m_ExclusiveHandle?.Action as UnitAnimationActionCover;
+			if (unitAnimationActionCover != null)
 			{
-				unitAnimationActionCover3.PrepareEnteringCoverData(m_ExclusiveHandle);
+				unitAnimationActionCover.PrepareEnteringCoverData(m_ExclusiveHandle);
 			}
 			Execute(m_ExclusiveHandle);
 			break;
 		}
 		case ExclusiveStateType.StandUpInCover:
 		{
-			UnitAnimationActionCover unitAnimationActionCover = m_ExclusiveHandle?.Action as UnitAnimationActionCover;
-			if (unitAnimationActionCover != null)
+			UnitAnimationActionCover unitAnimationActionCover3 = m_ExclusiveHandle?.Action as UnitAnimationActionCover;
+			if (unitAnimationActionCover3 != null)
 			{
-				unitAnimationActionCover.ForceExit(m_ExclusiveHandle);
+				unitAnimationActionCover3.ForceExit(m_ExclusiveHandle);
 				break;
 			}
 			m_ExclusiveHandle?.Release();
@@ -754,7 +767,8 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 			UnitAnimationActionCover unitAnimationActionCover2 = (UnitAnimationActionCover)GetAction(UnitAnimationType.Cover);
 			if (unitAnimationActionCover2 == null)
 			{
-				return;
+				state = ExclusiveStateType.None;
+				break;
 			}
 			m_ExclusiveHandle = (UnitAnimationActionHandle)CreateHandle(unitAnimationActionCover2);
 			m_ExclusiveHandle.IsAdditive = !(View.Data?.Commands.Current is UnitUseAbility) || base.CurrentAction == null;
@@ -953,6 +967,10 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 			return true;
 		}
 		if (unitAnimationAction.Type == UnitAnimationType.Hit && handle is UnitAnimationActionHandle { DoesNotInterruptPendingAttack: not false } && IsAttackWaitingForItsActEvent)
+		{
+			return false;
+		}
+		if (unitAnimationAction is UnitAnimationActionHit && AnyActionBlocksHitReaction)
 		{
 			return false;
 		}

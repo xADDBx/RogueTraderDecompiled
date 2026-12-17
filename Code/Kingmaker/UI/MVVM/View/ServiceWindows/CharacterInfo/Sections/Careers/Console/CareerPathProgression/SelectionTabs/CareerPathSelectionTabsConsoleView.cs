@@ -67,6 +67,7 @@ public class CareerPathSelectionTabsConsoleView : CareerPathSelectionTabsCommonV
 		RankEntrySelectionVM rankEntrySelectionVM = ((newTab == SelectionTab.FeatureSelection) ? (currentItem as RankEntrySelectionVM) : null);
 		m_CanToggleFavourites.Value = rankEntrySelectionVM != null && rankEntrySelectionVM.FeaturesFilterVM != null;
 		m_CanToggleFavouritesMode.Value = rankEntrySelectionVM != null && rankEntrySelectionVM.FeaturesFilterVM != null && !rankEntrySelectionVM.IsShipContext;
+		bool isShipUnit = base.IsShipUnit;
 		DelayedInvoker.InvokeInFrames(delegate
 		{
 			if (!(currentItem is RankEntrySelectionVM selectionVM))
@@ -75,7 +76,7 @@ public class CareerPathSelectionTabsConsoleView : CareerPathSelectionTabsCommonV
 			}
 			else
 			{
-				m_GroupByButtonsObject?.Or(null).SetActive(GetOrderButtonsState(selectionVM));
+				m_GroupByButtonsObject?.Or(null).SetActive(!isShipUnit && GetOrderButtonsState(selectionVM));
 			}
 			UpdateNavigation();
 		}, 1);

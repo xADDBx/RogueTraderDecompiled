@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints.Root.Strings.GameLog;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.RuleSystem.Rules;
@@ -24,20 +25,21 @@ public abstract class BaseRollSkillCheckLogThread : LogThreadBase, IGameLogRuleH
 	{
 		if (!evt.Silent)
 		{
-			LogRuleSkillCheck(evt);
+			AddMessage(CreateCombatLogMessage(evt));
 		}
 	}
 
-	private void LogRuleSkillCheck(RulePerformSkillCheck rule)
+	[CanBeNull]
+	public static CombatLogMessage CreateCombatLogMessage(RulePerformSkillCheck rule)
 	{
 		GameLogContext.SourceEntity = (GameLogContext.Property<IMechanicEntity>)(IMechanicEntity)rule.ConcreteInitiator;
 		GameLogContext.Text = UIUtility.GetStatText(rule.StatType);
-		CombatLogMessage combatLogMessage = (rule.ResultIsSuccess ? LogThreadBase.Strings.SkillCheckSuccess.CreateCombatLogMessage(null, null, isPerformAttackMessage: false, rule.ConcreteInitiator) : LogThreadBase.Strings.SkillCheckFail.CreateCombatLogMessage(null, null, isPerformAttackMessage: false, rule.ConcreteInitiator));
-		if (combatLogMessage?.Tooltip is TooltipTemplateCombatLogMessage tooltipTemplateCombatLogMessage)
+		CombatLogMessage obj = (rule.ResultIsSuccess ? LogThreadBase.Strings.SkillCheckSuccess.CreateCombatLogMessage(null, null, isPerformAttackMessage: false, rule.ConcreteInitiator) : LogThreadBase.Strings.SkillCheckFail.CreateCombatLogMessage(null, null, isPerformAttackMessage: false, rule.ConcreteInitiator));
+		if (obj?.Tooltip is TooltipTemplateCombatLogMessage tooltipTemplateCombatLogMessage)
 		{
 			tooltipTemplateCombatLogMessage.ExtraInfoBricks = (tooltipTemplateCombatLogMessage.ExtraTooltipBricks = CollectExtraBricks(rule).ToArray());
 		}
-		AddMessage(combatLogMessage);
+		return obj;
 	}
 
 	public static IEnumerable<ITooltipBrick> CollectExtraBricks(RulePerformSkillCheck rule)

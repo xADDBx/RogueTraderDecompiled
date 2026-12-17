@@ -27,6 +27,29 @@ public class QuestNotificationEntityVM : VMBase
 
 	public readonly ReactiveProperty<QuestNotificationEntityVM> AdditionalObjective = new ReactiveProperty<QuestNotificationEntityVM>();
 
+	private QuestNotificationQuestVM m_QuestHeader;
+
+	public QuestNotificationQuestVM QuestHeader
+	{
+		get
+		{
+			object obj;
+			if (!base.IsDisposed)
+			{
+				obj = m_QuestHeader;
+				if (obj == null)
+				{
+					return m_QuestHeader = QuestNotificationQuestVM.FromQuestState(Quest);
+				}
+			}
+			else
+			{
+				obj = null;
+			}
+			return (QuestNotificationQuestVM)obj;
+		}
+	}
+
 	public QuestNotificationEntityVM(QuestBookEntityEntry objective, QuestNotificationState state)
 	{
 		Objective = objective;
@@ -55,5 +78,7 @@ public class QuestNotificationEntityVM : VMBase
 	{
 		AdditionalObjective.Value?.Dispose();
 		AdditionalObjective.Value = null;
+		m_QuestHeader?.Dispose();
+		m_QuestHeader = null;
 	}
 }

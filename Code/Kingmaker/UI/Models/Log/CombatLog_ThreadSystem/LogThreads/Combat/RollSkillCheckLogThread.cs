@@ -16,9 +16,22 @@ public class RollSkillCheckLogThread : BaseRollSkillCheckLogThread
 
 	public override void HandleEvent(RulePerformSkillCheck check)
 	{
-		if ((check.StatType != StatType.SkillAwareness || check.ResultIsSuccess || Game.Instance.Player.UISettings.ShowFailedPerceptionChecks || check.ShowAnyway) && check.SkinningTarget == null)
+		if (!IsHiddenInLog(check))
 		{
 			base.HandleEvent(check);
 		}
+	}
+
+	public static bool IsHiddenInLog(RulePerformSkillCheck check)
+	{
+		if (check.Silent || check.SkinningTarget != null)
+		{
+			return true;
+		}
+		if (check.StatType == StatType.SkillAwareness && !check.ResultIsSuccess && !Game.Instance.Player.UISettings.ShowFailedPerceptionChecks)
+		{
+			return !check.ShowAnyway;
+		}
+		return false;
 	}
 }

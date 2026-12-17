@@ -159,7 +159,7 @@ public class ProcessionalMapObjectVisual : MonoBehaviour
 		{
 			m_Glow.enabled = flag && sprite != null;
 		}
-		Apply(m_Icon, flag, (processionalMapObjectEntity != null && blueprintProcessionalMapObject != null) ? GetIcon(processionalMapObjectEntity, blueprintProcessionalMapObject.Content) : null);
+		Apply(m_Icon, flag, (processionalMapObjectEntity != null && blueprintProcessionalMapObject != null) ? GetIcon(processionalMapObjectEntity, processionalMapObjectEntity.Content) : null);
 		RefreshUnvisitedGlow(processionalMapObjectEntity, flag);
 	}
 

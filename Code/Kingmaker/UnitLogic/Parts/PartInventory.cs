@@ -309,6 +309,11 @@ public class PartInventory : PartItemsCollection, IUnitFactionHandler<EntitySubs
 			PFLog.Items.Log("RestoreSharedInventory: skip " + text + " (is pet)");
 			return;
 		}
+		if (base.OwnerUnit is StarshipEntity)
+		{
+			PFLog.Items.Log("RestoreSharedInventory: skip " + text + " (is starship)");
+			return;
+		}
 		ItemsCollection inventory = Game.Instance.Player.Inventory;
 		if (inventory == null)
 		{

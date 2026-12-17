@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
+using Kingmaker.AreaLogic.Etudes;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.Pathfinding;
 using Kingmaker.View;
@@ -65,6 +66,8 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 
 	private Bounds m_GraphBounds;
 
+	private Bounds m_RenderedLocalMapBounds;
+
 	public Material LocalMapBakerMaterial;
 
 	public Downsample DownsampleFactor = Downsample.Half;
@@ -83,6 +86,8 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 	public Color MainColor = new Color(0.1f, 1f, 0.1f, 0.3f);
 
 	public Color BorderColor = new Color(0.4f, 1f, 0.4f, 0.5f);
+
+	private Bounds LocalMapBounds => EtudeBracketOverrideAreaBounds.GetLocalMapBounds(m_CachedArea);
 
 	public static WarhammerLocalMapRenderer Instance { get; private set; }
 
@@ -125,6 +130,10 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 		if (m_CachedArea != currentlyLoadedAreaPart)
 		{
 			m_CachedArea = currentlyLoadedAreaPart;
+			m_IsMapTextureDirty = true;
+		}
+		else if (m_CachedArea != null && m_CachedArea.Bounds != null && m_RenderedLocalMapBounds != LocalMapBounds)
+		{
 			m_IsMapTextureDirty = true;
 		}
 	}
@@ -236,7 +245,7 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 		{
 			Color color = Gizmos.color;
 			Gizmos.color = Color.magenta;
-			Gizmos.DrawWireCube(m_CachedArea.Bounds.LocalMapBounds.center, m_CachedArea.Bounds.LocalMapBounds.size);
+			Gizmos.DrawWireCube(LocalMapBounds.center, LocalMapBounds.size);
 			Gizmos.color = color;
 		}
 	}
@@ -252,11 +261,12 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 		{
 			return;
 		}
-		m_ColorRT = new RenderTexture((int)m_CachedArea.Bounds.LocalMapBounds.size.x * 5, (int)m_CachedArea.Bounds.LocalMapBounds.size.z * 5, 0, RenderTextureFormat.ARGB32);
+		m_RenderedLocalMapBounds = LocalMapBounds;
+		m_ColorRT = new RenderTexture((int)LocalMapBounds.size.x * 5, (int)LocalMapBounds.size.z * 5, 0, RenderTextureFormat.ARGB32);
 		m_ColorRT.name = "LocalMap_ColorRT";
-		float3 @float = m_CachedArea.Bounds.LocalMapBounds.min;
-		_ = (float3)m_CachedArea.Bounds.LocalMapBounds.max;
-		float3 float2 = m_CachedArea.Bounds.LocalMapBounds.size;
+		float3 @float = LocalMapBounds.min;
+		_ = (float3)LocalMapBounds.max;
+		float3 float2 = LocalMapBounds.size;
 		float3 float3 = m_GraphBounds.min;
 		_ = (float3)m_GraphBounds.max;
 		float3 float4 = m_GraphBounds.size;
@@ -319,9 +329,9 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 
 	private Vector4 CalculateFowScaleOffset()
 	{
-		float3 @float = m_CachedArea.Bounds.LocalMapBounds.size;
+		float3 @float = LocalMapBounds.size;
 		float3 float2 = m_CachedArea.Bounds.FogOfWarBounds.size;
-		float3 float3 = m_CachedArea.Bounds.LocalMapBounds.min;
+		float3 float3 = LocalMapBounds.min;
 		float3 float4 = m_CachedArea.Bounds.FogOfWarBounds.min;
 		float2 float5 = (float3.xz - float4.xz) / float2.xz;
 		float2 float6 = @float.xz / float2.xz;
@@ -348,9 +358,9 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 		float3 y = ray2.origin + ray2.direction * enter2;
 		float3 x2 = ray3.origin + ray3.direction * enter3;
 		float3 y2 = ray4.origin + ray4.direction * enter4;
-		float3 @float = m_CachedArea.Bounds.LocalMapBounds.min;
-		_ = (float3)m_CachedArea.Bounds.LocalMapBounds.max;
-		float3 float2 = m_CachedArea.Bounds.LocalMapBounds.size;
+		float3 @float = LocalMapBounds.min;
+		_ = (float3)LocalMapBounds.max;
+		float3 float2 = LocalMapBounds.size;
 		x -= @float;
 		y -= @float;
 		x2 -= @float;
@@ -368,7 +378,7 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 	public Vector3 ViewportToWorldPoint(Vector3 localPos)
 	{
 		int layerMask = 2359553;
-		Bounds localMapBounds = m_CachedArea.Bounds.LocalMapBounds;
+		Bounds localMapBounds = LocalMapBounds;
 		Vector3 origin = new Vector3(Mathf.Lerp(localMapBounds.min.x, localMapBounds.max.x, localPos.x), localMapBounds.max.y, Mathf.Lerp(localMapBounds.min.z, localMapBounds.max.z, localPos.y));
 		Ray ray = new Ray(origin, Vector3.down);
 		if (Physics.Raycast(ray, out var hitInfo, localMapBounds.size.y, layerMask))
@@ -382,8 +392,8 @@ public class WarhammerLocalMapRenderer : MonoBehaviour
 
 	public Vector3 WorldToViewportPoint(float3 worldPos)
 	{
-		float3 @float = m_CachedArea.Bounds.LocalMapBounds.min;
-		float3 float2 = m_CachedArea.Bounds.LocalMapBounds.size;
+		float3 @float = LocalMapBounds.min;
+		float3 float2 = LocalMapBounds.size;
 		float3 float3 = worldPos - @float;
 		float3 /= float2;
 		float3.y = 0f;

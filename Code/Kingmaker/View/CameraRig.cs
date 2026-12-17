@@ -6,6 +6,7 @@ using Cinemachine;
 using Core.Cheats;
 using DG.Tweening;
 using JetBrains.Annotations;
+using Kingmaker.AreaLogic.Etudes;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Camera;
 using Kingmaker.Blueprints.Root;
@@ -783,7 +784,8 @@ public class CameraRig : MonoBehaviour, IAreaHandler, ISubscriber, IAdditiveArea
 
 	public Vector3 ClampByLevelBounds(Vector3 point)
 	{
-		Bounds bounds = Game.Instance.CurrentlyLoadedAreaPart?.Bounds.CameraBounds ?? m_LevelBounds;
+		BlueprintAreaPart currentlyLoadedAreaPart = Game.Instance.CurrentlyLoadedAreaPart;
+		Bounds bounds = ((currentlyLoadedAreaPart != null) ? EtudeBracketOverrideAreaBounds.GetCameraBounds(currentlyLoadedAreaPart) : m_LevelBounds);
 		OnLevelBound = point.x > bounds.max.x || point.x < bounds.min.x || point.z > bounds.max.z || point.z < bounds.min.z;
 		point.x = Mathf.Min(Mathf.Max(point.x, bounds.min.x), bounds.max.x);
 		point.z = Mathf.Min(Mathf.Max(point.z, bounds.min.z), bounds.max.z);

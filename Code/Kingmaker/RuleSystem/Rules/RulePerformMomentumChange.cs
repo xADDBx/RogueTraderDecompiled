@@ -107,9 +107,12 @@ public class RulePerformMomentumChange : RulebookOptionalTargetEvent
 		};
 	}
 
-	public static RulePerformMomentumChange CreatePsychicPhenomena([NotNull] MechanicEntity entity, int cost)
+	public static RulePerformMomentumChange CreatePsychicPhenomena([NotNull] MechanicEntity entity, int cost, in RuleReason reason)
 	{
-		return new RulePerformMomentumChange(entity, null, null, cost, MomentumChangeReason.PsychicPhenomena);
+		return new RulePerformMomentumChange(entity, null, null, cost, MomentumChangeReason.PsychicPhenomena)
+		{
+			Reason = reason
+		};
 	}
 
 	private RulePerformMomentumChange([NotNull] MechanicEntity initiator, [CanBeNull] MechanicEntity target, [CanBeNull] MomentumGroup group, int value, MomentumChangeReason reason)

@@ -123,9 +123,10 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 				}
 			}
 			Vector3 followersFrontPosition = GetFollowersFrontPosition(leader.Owner, position, orientation);
+			CustomGridNodeBase nearestNodeXZ = position.GetNearestNodeXZ();
 			foreach (List<AbstractUnitEntity> item in list.Slice(20))
 			{
-				PrepareFormation(leader, item, followersFrontPosition, value);
+				PrepareFormation(leader, item, followersFrontPosition, value, nearestNodeXZ);
 			}
 			Dictionary<AbstractUnitEntity, FollowerAction> dictionary = new Dictionary<AbstractUnitEntity, FollowerAction>();
 			foreach (AbstractUnitEntity item2 in list)
@@ -177,7 +178,7 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 		return false;
 	}
 
-	private static void PrepareFormation(UnitPartFollowedByUnits leader, IList<AbstractUnitEntity> followers, Vector3 position, Dictionary<AbstractUnitEntity, FollowerActionType> desiredActions)
+	private static void PrepareFormation(UnitPartFollowedByUnits leader, IList<AbstractUnitEntity> followers, Vector3 position, Dictionary<AbstractUnitEntity, FollowerActionType> desiredActions, CustomGridNodeBase anchorPosConstraintNode = null)
 	{
 		if (!followers.Empty())
 		{
@@ -185,7 +186,7 @@ public class FollowersFormationController : BaseUnitController, IControllerEnabl
 			List<BaseUnitEntity> list = TempList.Get<BaseUnitEntity>();
 			list.Add(leader.Owner);
 			Span<Vector3> resultPositions = stackalloc Vector3[followers.Count];
-			PartyFormationHelper.FillFormationPositions(position, FormationAnchor.Front, ClickGroundHandler.GetDirection(position, list), followers, followers, followersFormation, resultPositions, -1, leader.Owner.GetNearestNodeXZ());
+			PartyFormationHelper.FillFormationPositions(position, FormationAnchor.Front, ClickGroundHandler.GetDirection(position, list), followers, followers, followersFormation, resultPositions, -1, anchorPosConstraintNode ?? leader.Owner.GetNearestNodeXZ());
 			for (int i = 0; i < followers.Count; i++)
 			{
 				CreateFollowerAction(followers[i], leader, resultPositions[i], desiredActions[followers[i]]);

@@ -163,6 +163,14 @@ public class WarhammerUnitAnimationActionLocoMotionHuman : UnitAnimationAction
 	[Tooltip("Синхронизирует скорость клипа ходьбы с текущей скоростью юнита так, чтобы один цикл клипа проходил ровно одну клетку (не важно по диагонали или по осям)")]
 	private bool m_SyncAnimClipSpeedToUnitMoveSpeed;
 
+	[SerializeField]
+	[Tooltip("Пока этот локомоушен активен, юнит не встаёт в позу укрытия рядом с кавером")]
+	private bool m_BlocksCover;
+
+	[SerializeField]
+	[Tooltip("Пока этот локомоушен активен, юнит не проигрывает реакцию на попадание, которая интерраптит клип движения локомоушена")]
+	private bool m_BlocksHitReaction;
+
 	private HashSet<AnimationClipWrapper> m_ClipWrappersHashSet;
 
 	public AnimationClipWrapper NonCombatIdle;
@@ -198,6 +206,10 @@ public class WarhammerUnitAnimationActionLocoMotionHuman : UnitAnimationAction
 			return m_CrossfadeToOut;
 		}
 	}
+
+	public override bool BlocksCover => m_BlocksCover;
+
+	public override bool BlocksHitReaction => m_BlocksHitReaction;
 
 	public override IEnumerable<AnimationClipWrapper> ClipWrappers
 	{

@@ -32,7 +32,7 @@ public abstract class BaseUseAbilityLogThread : LogThreadBase
 			if (rule != null && rule.Context.ExecutionFromPsychicPhenomena)
 			{
 				GameLogContext.SourceEntity = (GameLogContext.Property<IMechanicEntity>)(IMechanicEntity)rule.Context.Caster;
-				GameLogContext.Text = rule.Context.AbilityBlueprint.Name;
+				GameLogContext.Text = (string)rule.Context.AbilityBlueprint.LocalizedName;
 				CombatLogMessage newMessage = LogThreadBase.Strings.PerilsOfTheWarp.CreateCombatLogMessage();
 				AddMessage(newMessage);
 				return;

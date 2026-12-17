@@ -77,7 +77,7 @@ public class CustomUIVideoPlayerBaseView : ViewBase<CustomUIVideoPlayerVM>
 			if (!(m_Video.Or(null)?.VideoClip == base.ViewModel.Video))
 			{
 				m_Video.Or(null)?.Stop();
-				m_Video.Or(null)?.SetClip(base.ViewModel.Video, SoundStateType.VideoDLCManager, prepareVideo: false, base.ViewModel.SoundStart, base.ViewModel.SoundStop);
+				m_Video.Or(null)?.SetClip(base.ViewModel.Video, SoundStateType.VideoDLCManager, prepareVideo: true, base.ViewModel.SoundStart, base.ViewModel.SoundStop);
 				ResetVideoUi();
 			}
 		}));

@@ -168,10 +168,6 @@ public class RuleCalculateParryChance : RulebookOptionalTargetEvent<UnitEntity, 
 			AttackerWeaponSkill = AttackerWeaponSkillOverride;
 			num2 = AttackerWeaponSkill;
 		}
-		if (Defender.HasMechanicFeature(MechanicsFeatureType.HiveOutnumber) && m_ResultSuperiorityNumber > 0)
-		{
-			m_ResultSuperiorityNumber--;
-		}
 		if (Defender.HasMechanicFeature(MechanicsFeatureType.IgnoreMeleeOutnumbering) && m_ResultSuperiorityNumber > 0)
 		{
 			m_ResultSuperiorityNumber = 0;

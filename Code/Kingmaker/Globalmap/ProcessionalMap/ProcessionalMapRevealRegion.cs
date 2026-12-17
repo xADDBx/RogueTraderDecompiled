@@ -38,8 +38,14 @@ public class ProcessionalMapRevealRegion : MonoBehaviour
 	[Tooltip("Radius of the circle around Node, in world units. Used while Custom Shape is off. Only a region of a single map object can be a circle — not a corridor, the table or an always-on region. 0 on a region drawn before this field existed: the editor tools take it from the outline on first use.")]
 	public float Radius;
 
-	[Tooltip("Off: the outline is a circle of Radius around Node, rebuilt on every bake, so it follows the map object when that is moved. On: the spline outline is shaped by hand with the point handles.")]
+	[Tooltip("Off: the outline is generated on every bake — a circle of Radius around Node, or for a route corridor a band of Width along the route — so it follows the map objects and the route when they are moved. On: the spline outline is shaped by hand with the point handles.")]
 	public bool CustomShape;
+
+	[Tooltip("Width of a route corridor, in world units; its length is the route itself. Used while Custom Shape is off. 0 on a corridor made before this field existed: the editor tools take it from the outline on first use.")]
+	public float Width;
+
+	[Tooltip("For a route corridor while Custom Shape is off: a straight rectangle of Width from one map object to the other, ignoring the route's bends. Off: the band follows the route.")]
+	public bool Box;
 
 	[HideInInspector]
 	public Vector3 NodeAnchor;

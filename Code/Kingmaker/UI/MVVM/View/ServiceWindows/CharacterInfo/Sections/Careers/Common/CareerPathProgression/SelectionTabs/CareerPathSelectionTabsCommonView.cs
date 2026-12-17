@@ -5,6 +5,7 @@ using Kingmaker.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Careers.RankEnt
 using Kingmaker.UI.MVVM.VM.ServiceWindows.CharacterInfo.Sections.Careers.RankEntry.Feature;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Visual.Sound;
+using Owlcat.Runtime.Core.Utility;
 using Owlcat.Runtime.UI.MVVM;
 using UniRx;
 using UnityEngine;
@@ -30,12 +31,25 @@ public abstract class CareerPathSelectionTabsCommonView : ViewBase<CareerPathVM>
 
 	protected IRankEntrySelectItem SavedItem;
 
+	protected bool IsShipUnit
+	{
+		get
+		{
+			if (!base.ViewModel.Unit.IsStarship())
+			{
+				return base.ViewModel.Unit.IsPlayerShip();
+			}
+			return true;
+		}
+	}
+
 	public virtual void Initialize()
 	{
 	}
 
 	protected override void BindViewImplementation()
 	{
+		m_GroupByButtonsObject.Or(null)?.SetActive(value: false);
 		AddDisposable(base.ViewModel.UnitProgressionVM.CurrentRankEntryItem.Subscribe(delegate
 		{
 			UpdateActiveTab();
@@ -44,14 +58,6 @@ public abstract class CareerPathSelectionTabsCommonView : ViewBase<CareerPathVM>
 		{
 			UpdateActiveTab();
 		}));
-		if ((m_GroupByButtonsObject != null && base.ViewModel.Unit.IsStarship()) || base.ViewModel.Unit.IsPlayerShip())
-		{
-			m_GroupByButtonsObject.SetActive(value: false);
-		}
-		else
-		{
-			m_GroupByButtonsObject.SetActive(value: true);
-		}
 	}
 
 	protected override void DestroyViewImplementation()

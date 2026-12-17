@@ -80,6 +80,20 @@ public class ProcessionalMapObjectEntity : MechanicEntity<BlueprintProcessionalM
 
 	public ProcessionalMapDangerLevel DangerLevel => DangerLevelOverride ?? base.Blueprint?.DangerLevel ?? ProcessionalMapDangerLevel.None;
 
+	public ProcessionalMapObjectContent Content => ContentOverride ?? base.Blueprint?.Content ?? ProcessionalMapObjectContent.Empty;
+
+	private ProcessionalMapObjectContent? ContentOverride
+	{
+		get
+		{
+			if (!Game.HasInstance)
+			{
+				return null;
+			}
+			return Game.Instance.Player.ProcessionalMapState.GetContentOverride(base.Blueprint);
+		}
+	}
+
 	public new ProcessionalMapObject View => (ProcessionalMapObject)base.View;
 
 	public string DisplayName
@@ -363,6 +377,11 @@ public class ProcessionalMapObjectEntity : MechanicEntity<BlueprintProcessionalM
 	public void SetDangerLevel(ProcessionalMapDangerLevel? level)
 	{
 		DangerLevelOverride = level;
+		View?.RefreshVisual();
+	}
+
+	public void RefreshContent()
+	{
 		View?.RefreshVisual();
 	}
 

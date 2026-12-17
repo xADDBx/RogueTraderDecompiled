@@ -318,6 +318,10 @@ public class UITooltips
 
 	public LocalizedString PetCanNotEquipOverseerSchismatic;
 
+	[Header("ItemRestrictions")]
+	[InfoBox("Item tooltip, Prerequisites block: the item can be equipped only by the Rogue Trader")]
+	public LocalizedString OnlyRogueTraderCanEquip;
+
 	public LocalizedString AooDescriptionTooltip;
 
 	[Header("NecronTimer")]

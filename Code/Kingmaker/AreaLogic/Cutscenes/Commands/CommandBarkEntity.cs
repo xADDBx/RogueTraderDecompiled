@@ -101,11 +101,11 @@ public class CommandBarkEntity : CommandBase
 			Entity entity = Entity?.GetValue();
 			if ((bool)SharedText)
 			{
-				commandData.BarkHandle = (OverrideNameInLog ? BarkPlayer.Bark(entity, SharedText.String, duration, BarkDurationByText, null, synced: true, m_NameInLog, m_NameColorInLog) : BarkPlayer.Bark(entity, SharedText.String, duration, BarkDurationByText));
+				commandData.BarkHandle = (OverrideNameInLog ? BarkPlayer.Bark(entity, SharedText.String, duration, BarkDurationByText, null, synced: false, m_NameInLog, m_NameColorInLog) : BarkPlayer.Bark(entity, SharedText.String, duration, BarkDurationByText, null, synced: false));
 			}
 			else
 			{
-				commandData.BarkHandle = (OverrideNameInLog ? BarkPlayer.Bark(entity, Text, duration, null, null, synced: true, m_NameInLog, m_NameColorInLog) : BarkPlayer.Bark(entity, Text, duration));
+				commandData.BarkHandle = (OverrideNameInLog ? BarkPlayer.Bark(entity, Text, duration, null, null, synced: false, m_NameInLog, m_NameColorInLog) : BarkPlayer.Bark(entity, Text, duration, null, null, synced: false));
 			}
 		}
 		commandData.StopPlaySignal = SignalService.Instance.RegisterNext();

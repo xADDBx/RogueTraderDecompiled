@@ -32,6 +32,8 @@ public class ControllableAnimator : ControllableComponent, IUpdatable, IInterpol
 		public List<ActionsReference> ActionHolders = new List<ActionsReference>();
 	}
 
+	public const string StateParameterName = "State";
+
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("ControllableComponent");
 
 	private const int SubTickCount = 16;

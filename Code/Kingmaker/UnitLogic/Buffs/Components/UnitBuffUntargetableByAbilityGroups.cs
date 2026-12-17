@@ -25,15 +25,20 @@ public class UnitBuffUntargetableByAbilityGroups : UnitBuffComponentDelegate, IH
 
 	public bool IsBlocked(IEnumerable<BlueprintAbilityGroup> groups)
 	{
+		return IsBlocked(m_BlockedGroups, m_InvertCondition, groups);
+	}
+
+	public static bool IsBlocked(List<BlueprintAbilityGroupReference> blockedGroupRefs, bool invertCondition, IEnumerable<BlueprintAbilityGroup> groups)
+	{
 		List<BlueprintAbilityGroup> list = new List<BlueprintAbilityGroup>();
-		foreach (BlueprintAbilityGroupReference blockedGroup in m_BlockedGroups)
+		foreach (BlueprintAbilityGroupReference blockedGroupRef in blockedGroupRefs)
 		{
-			foreach (BlueprintAbilityGroup allAbilityGroup in VirtualAbilityGroupExtension.GetAllAbilityGroups(blockedGroup))
+			foreach (BlueprintAbilityGroup allAbilityGroup in VirtualAbilityGroupExtension.GetAllAbilityGroups(blockedGroupRef))
 			{
 				list.AddUnique(allAbilityGroup);
 			}
 		}
-		if (!m_InvertCondition)
+		if (!invertCondition)
 		{
 			return Enumerable.Any(list, (BlueprintAbilityGroup p) => groups.Contains(p));
 		}

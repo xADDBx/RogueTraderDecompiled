@@ -8,9 +8,15 @@ namespace Kingmaker.Code.UI.MVVM.View.Common.Console.InputField;
 
 public class CrossPlatformConsoleVirtualKeyboard : IVirtualKeyboard
 {
+	private const float PopLayerDelaySeconds = 0.5f;
+
 	private IVirtualKeyboard m_Keyboard;
 
 	private InputLayer m_InputLayer;
+
+	private bool m_IsLayerPushed;
+
+	private IDisposable m_PendingPop;
 
 	public static readonly string InputLayerContextName = "Virtual Keyboard";
 
@@ -26,7 +32,7 @@ public class CrossPlatformConsoleVirtualKeyboard : IVirtualKeyboard
 			successCallback?.Invoke(inputText + " (keyboard not supported)");
 			return;
 		}
-		GamePad.Instance.PushLayer(m_InputLayer);
+		PushLayer();
 		if (maxTextLength == 0)
 		{
 			maxTextLength = 128u;
@@ -60,9 +66,28 @@ public class CrossPlatformConsoleVirtualKeyboard : IVirtualKeyboard
 	public void Abort()
 	{
 		m_Keyboard?.Abort();
-		DelayedInvoker.InvokeInTime(delegate
+		if (m_IsLayerPushed && m_PendingPop == null)
+		{
+			m_PendingPop = DelayedInvoker.InvokeInTime(PopLayer, 0.5f);
+		}
+	}
+
+	private void PushLayer()
+	{
+		m_PendingPop?.Dispose();
+		m_PendingPop = null;
+		if (m_IsLayerPushed)
 		{
 			GamePad.Instance.PopLayer(m_InputLayer);
-		}, 0.5f);
+		}
+		GamePad.Instance.PushLayer(m_InputLayer);
+		m_IsLayerPushed = true;
+	}
+
+	private void PopLayer()
+	{
+		m_PendingPop = null;
+		m_IsLayerPushed = false;
+		GamePad.Instance.PopLayer(m_InputLayer);
 	}
 }

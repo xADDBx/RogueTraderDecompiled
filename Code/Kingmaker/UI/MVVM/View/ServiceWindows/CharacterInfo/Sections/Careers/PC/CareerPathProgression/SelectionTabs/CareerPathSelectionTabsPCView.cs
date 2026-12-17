@@ -64,7 +64,7 @@ public class CareerPathSelectionTabsPCView : CareerPathSelectionTabsCommonView
 
 	private bool GetOrderButtonsState(RankEntrySelectionVM selectionVM)
 	{
-		if (m_RankEntryFeatureSelectionPCView.gameObject.activeInHierarchy)
+		if (!base.IsShipUnit && m_RankEntryFeatureSelectionPCView.gameObject.activeInHierarchy)
 		{
 			return selectionVM.FeaturesFilterVM != null;
 		}

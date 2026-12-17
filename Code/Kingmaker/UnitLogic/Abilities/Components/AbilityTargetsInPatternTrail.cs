@@ -93,7 +93,8 @@ public class AbilityTargetsInPatternTrail : AbilitySelectTarget, IAbilityAoEPatt
 	{
 		MechanicEntity caster = context.Caster;
 		CustomGridNodeBase targetNode = (CustomGridNodeBase)ObstacleAnalyzer.GetNearestNode(anchor.Point).node;
-		CustomGridNodeBase casterNode = (CustomGridNodeBase)ObstacleAnalyzer.GetNearestNode(caster.Position).node;
+		Vector3 position = caster.Position;
+		CustomGridNodeBase casterNode = (CustomGridNodeBase)ObstacleAnalyzer.GetNearestNode(position).node;
 		AbilityAoEPatternSettings patternSettings = m_PatternSettings;
 		PartAbilityPatternSettings abilityPatternSettingsOptional = caster.GetAbilityPatternSettingsOptional();
 		_ = Pattern;
@@ -205,7 +206,7 @@ public class AbilityTargetsInPatternTrail : AbilitySelectTarget, IAbilityAoEPatt
 			if (!IsIgnoreLos)
 			{
 				CustomGridNodeBase applicationNode = context.Pattern.ApplicationNode;
-				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : caster.Position, context.Caster.SizeRect, entity).CoverType == LosCalculations.CoverType.Invisible)
+				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : casterNode.Vector3Position, context.Caster.SizeRect, entity).CoverType == LosCalculations.CoverType.Invisible)
 				{
 					return false;
 				}

@@ -57,6 +57,7 @@ public class LogThreadService : IService, IDisposable
 				new RulePerformMomentumChangeLogThread(),
 				new AddSeparatorLogThread(),
 				new MergeRulePerformSavingThrowLogThread(),
+				new MergeRulePerformSkillCheckLogThread(),
 				new PsychicPhenomenaAvoidedLogThread()
 			}
 		},

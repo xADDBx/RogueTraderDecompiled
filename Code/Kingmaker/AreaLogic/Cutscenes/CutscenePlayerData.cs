@@ -7,6 +7,7 @@ using Kingmaker.AreaLogic.Cutscenes.Commands;
 using Kingmaker.AreaLogic.Cutscenes.Components;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Root;
+using Kingmaker.Controllers;
 using Kingmaker.Designers;
 using Kingmaker.Designers.EventConditionActionSystem.Actions;
 using Kingmaker.Designers.EventConditionActionSystem.NamedParameters;
@@ -21,6 +22,8 @@ using Kingmaker.Mechanics.Entities;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.QA;
 using Kingmaker.StateHasher.Hashers;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.Utility.CodeTimer;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
@@ -43,6 +46,10 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 	}
 
 	public static readonly LogChannel Logger = PFLog.Cutscene;
+
+	private const int ExecutingAbilityWaitTimeoutSeconds = 10;
+
+	private static readonly TimeSpan ExecutingAbilityWaitTimeout = TimeSpan.FromSeconds(10.0);
 
 	private static CutscenePlayerData s_LastQueuedCutscene;
 
@@ -92,6 +99,10 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 
 	private bool m_TickInProgress;
 
+	private TimeSpan? m_ExecutingAbilityWaitTime;
+
+	private TimeSpan m_ExecutingAbilityProcessListChangeTime;
+
 	private bool m_AnchorsCollected;
 
 	private bool m_ResourcesCollected;
@@ -132,7 +143,17 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 
 	public ParametrizedContextSetter ParameterSetter { get; set; }
 
-	public bool Paused => m_Paused.Count > 0;
+	public bool Paused
+	{
+		get
+		{
+			if (m_Paused.Count <= 0)
+			{
+				return m_ExecutingAbilityWaitTime.HasValue;
+			}
+			return true;
+		}
+	}
 
 	public new CutscenePlayerView View => (CutscenePlayerView)base.View;
 
@@ -641,6 +662,10 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 				return;
 			}
 		}
+		if (IsWaitingForExecutingAbility())
+		{
+			return;
+		}
 		try
 		{
 			if (!m_RestoreCalled)
@@ -823,10 +848,88 @@ public class CutscenePlayerData : Entity, ICutscenePlayerData, IHashable
 		{
 			h.HandleCutsceneStarted(queued);
 		});
+		if (Cutscene.LockControl && Cutscene.WaitForExecutingAbilityEnd && IsAnyUnitUsingAbility())
+		{
+			Logger.Log("Cutscene " + Cutscene.NameSafe() + " waits for executing ability to finish");
+			m_ExecutingAbilityWaitTime = TimeSpan.Zero;
+			m_ExecutingAbilityProcessListChangeTime = Game.Instance.AbilityExecutor.LastExecutionProcessListChangeTime;
+		}
+		else
+		{
+			HidePetsIfNeeded();
+		}
+	}
+
+	private void HidePetsIfNeeded()
+	{
 		if (Cutscene.LockControl && !Cutscene.ShowPets)
 		{
 			TryHidePets();
 		}
+	}
+
+	private bool IsWaitingForExecutingAbility()
+	{
+		TimeSpan? executingAbilityWaitTime = m_ExecutingAbilityWaitTime;
+		if (executingAbilityWaitTime.HasValue)
+		{
+			TimeSpan timeSpan = executingAbilityWaitTime.GetValueOrDefault();
+			TimeSpan lastExecutionProcessListChangeTime = Game.Instance.AbilityExecutor.LastExecutionProcessListChangeTime;
+			if (lastExecutionProcessListChangeTime != m_ExecutingAbilityProcessListChangeTime)
+			{
+				m_ExecutingAbilityProcessListChangeTime = lastExecutionProcessListChangeTime;
+				timeSpan = TimeSpan.Zero;
+			}
+			timeSpan += Game.Instance.TimeController.GameDeltaTimeSpan;
+			bool flag = timeSpan >= ExecutingAbilityWaitTimeout;
+			if (!flag && IsAnyUnitUsingAbility())
+			{
+				m_ExecutingAbilityWaitTime = timeSpan;
+				return true;
+			}
+			if (flag)
+			{
+				Logger.Warning("Cutscene " + Cutscene.NameSafe() + " stopped waiting for executing ability by timeout!");
+			}
+			m_ExecutingAbilityWaitTime = null;
+			HidePetsIfNeeded();
+			CutsceneLock.CheckRequest();
+			return false;
+		}
+		return false;
+	}
+
+	private static bool IsAnyUnitUsingAbility()
+	{
+		bool flag;
+		foreach (BaseUnitEntity allBaseAwakeUnit in Game.Instance.State.AllBaseAwakeUnits)
+		{
+			flag = allBaseAwakeUnit.IsDoingJumping;
+			if (!flag)
+			{
+				AbstractUnitCommand current2 = allBaseAwakeUnit.Commands.Current;
+				bool flag2 = (((current2 is UnitUseAbility || current2 is UnitAttackOfOpportunity) && !current2.IsFinished && !current2.FromCutscene) ? true : false);
+				flag = flag2;
+			}
+			if (!flag)
+			{
+				continue;
+			}
+			flag = true;
+			goto IL_00c9;
+		}
+		foreach (AbilityExecutionProcess ability in Game.Instance.AbilityExecutor.Abilities)
+		{
+			if (ability.IsEnded)
+			{
+				continue;
+			}
+			flag = true;
+			goto IL_00c9;
+		}
+		return false;
+		IL_00c9:
+		return flag;
 	}
 
 	private void CollectResourcesFromAction(GameAction action, HashSet<EntityRef> result, HashSet<Gate> seenGates)

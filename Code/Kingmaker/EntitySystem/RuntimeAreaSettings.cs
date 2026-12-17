@@ -31,6 +31,8 @@ public class RuntimeAreaSettings
 
 	private readonly List<EtudeBracketForceInitiativeOrder> m_EtudeBracketForceInitiativeOrders = new List<EtudeBracketForceInitiativeOrder>();
 
+	private readonly List<EtudeBracketOverrideAreaBounds> m_AreaBoundsOverrides = new List<EtudeBracketOverrideAreaBounds>();
+
 	public bool CapitalModeTemporaryDisabled_Hack { get; set; }
 
 	public bool CapitalPartyMode
@@ -85,6 +87,45 @@ public class RuntimeAreaSettings
 		{
 			PFLog.Default.Error("EtudeBracketForceInitiativeOrders list didn't contain the order instance!");
 		}
+	}
+
+	public void AddAreaBoundsOverride([NotNull] EtudeBracketOverrideAreaBounds value)
+	{
+		if (!m_AreaBoundsOverrides.Contains(value))
+		{
+			m_AreaBoundsOverrides.Add(value);
+		}
+	}
+
+	public void RemoveAreaBoundsOverride([NotNull] EtudeBracketOverrideAreaBounds value)
+	{
+		m_AreaBoundsOverrides.Remove(value);
+	}
+
+	[CanBeNull]
+	public AreaPartBounds GetCameraBoundsOverride()
+	{
+		return GetAreaBoundsOverride(camera: true);
+	}
+
+	[CanBeNull]
+	public AreaPartBounds GetLocalMapBoundsOverride()
+	{
+		return GetAreaBoundsOverride(camera: false);
+	}
+
+	[CanBeNull]
+	private AreaPartBounds GetAreaBoundsOverride(bool camera)
+	{
+		EtudeBracketOverrideAreaBounds etudeBracketOverrideAreaBounds = null;
+		foreach (EtudeBracketOverrideAreaBounds areaBoundsOverride in m_AreaBoundsOverrides)
+		{
+			if ((camera ? areaBoundsOverride.OverrideCamera : areaBoundsOverride.OverrideLocalMap) && (etudeBracketOverrideAreaBounds == null || areaBoundsOverride.Priority >= etudeBracketOverrideAreaBounds.Priority))
+			{
+				etudeBracketOverrideAreaBounds = areaBoundsOverride;
+			}
+		}
+		return etudeBracketOverrideAreaBounds?.Bounds;
 	}
 
 	[Cheat(Name = "augments_ignore_viewonly", Description = "Toggles ignoring the 'view only' restriction on augments.", Category = "Items")]

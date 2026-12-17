@@ -1869,12 +1869,16 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 			bool flag = false;
 			if (target.HasEntity)
 			{
-				foreach (UnitBuffUntargetableByAbilityGroups item in target.Entity.Buffs.SelectComponents<UnitBuffUntargetableByAbilityGroups>())
+				flag = target.Entity.IsUntargetableByAbilityGroups(AbilityGroups);
+				if (!flag)
 				{
-					if (item.IsBlocked(AbilityGroups))
+					foreach (UnitBuffUntargetableByAbilityGroups item in target.Entity.Buffs.SelectComponents<UnitBuffUntargetableByAbilityGroups>())
 					{
-						flag = true;
-						break;
+						if (item.IsBlocked(AbilityGroups))
+						{
+							flag = true;
+							break;
+						}
 					}
 				}
 			}

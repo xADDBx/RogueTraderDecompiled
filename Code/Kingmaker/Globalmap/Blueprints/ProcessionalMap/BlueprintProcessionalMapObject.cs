@@ -45,7 +45,7 @@ public class BlueprintProcessionalMapObject : BlueprintMechanicEntityFact
 	[SerializeField]
 	private ProcessionalMapObjectRarity m_Rarity;
 
-	[Tooltip("What this map object holds: Loot, Dialogue, Dangerous or Empty — exactly one.")]
+	[Tooltip("What this map object holds: Loot, Dialogue, Dangerous or Empty — exactly one. SetProcessionalMapObjectContent changes it at runtime.")]
 	[SerializeField]
 	private ProcessionalMapObjectContent m_Content;
 

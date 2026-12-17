@@ -14,6 +14,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.UI.InputSystems;
 using Kingmaker.UI.MVVM.View.BugReport;
+using Kingmaker.UI.MVVM.VM.BugReport;
 using Kingmaker.Utility;
 using Kingmaker.Utility.BuildModeUtils;
 using Owlcat.Runtime.Core.Utility;
@@ -217,6 +218,8 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 
 	private bool m_IsLabelsShow;
 
+	private bool m_IsSubWindowOpen;
+
 	private List<GameObject> m_LabelsListItems = new List<GameObject>();
 
 	private List<IDisposable> m_LabelsDisposable = new List<IDisposable>();
@@ -270,8 +273,16 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 	protected override void BindViewImplementation()
 	{
 		Show(state: true);
-		AddDisposable(base.ViewModel.BugReportDrawingVM.Subscribe(m_BugReportDrawingView.Bind));
-		AddDisposable(base.ViewModel.BugReportDuplicatesVM.Subscribe(m_BugReportDuplicatesBaseView.Bind));
+		AddDisposable(base.ViewModel.BugReportDrawingVM.Subscribe(delegate(BugReportDrawingVM vm)
+		{
+			UpdateSubWindowState();
+			m_BugReportDrawingView.Bind(vm);
+		}));
+		AddDisposable(base.ViewModel.BugReportDuplicatesVM.Subscribe(delegate(BugReportDuplicatesVM vm)
+		{
+			UpdateSubWindowState();
+			m_BugReportDuplicatesBaseView.Bind(vm);
+		}));
 		AddDisposable(m_FeedbackToggle.IsOn.Subscribe(OnFeedbackToggleValueChanged));
 		m_PrivacyToggle.IsOn.Subscribe(delegate
 		{
@@ -314,6 +325,13 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 	protected override void DestroyViewImplementation()
 	{
 		Show(state: false);
+		if (m_IsSubWindowOpen)
+		{
+			m_IsSubWindowOpen = false;
+			m_MessageInputField.SetInteractable(value: true);
+			m_EmailInputField.SetInteractable(value: true);
+			m_DiscordInputField.SetInteractable(value: true);
+		}
 		m_NavigationBehaviour.Clear();
 		m_NavigationBehaviour = null;
 		m_InputLayer = null;
@@ -420,6 +438,30 @@ public abstract class BugReportBaseView : ViewBase<BugReportVM>
 	{
 		m_NavigationBehaviour.UnFocusCurrentEntity();
 		base.ViewModel.ShowDuplicates();
+	}
+
+	private void UpdateSubWindowState()
+	{
+		bool flag = base.ViewModel.BugReportDrawingVM.Value != null || base.ViewModel.BugReportDuplicatesVM.Value != null;
+		if (flag == m_IsSubWindowOpen)
+		{
+			return;
+		}
+		m_IsSubWindowOpen = flag;
+		m_MessageInputField.SetInteractable(!flag);
+		m_EmailInputField.SetInteractable(!flag);
+		m_DiscordInputField.SetInteractable(!flag);
+		if (flag)
+		{
+			if (EventSystem.current != null)
+			{
+				EventSystem.current.SetSelectedGameObject(null);
+			}
+		}
+		else if (Game.Instance.IsControllerGamepad)
+		{
+			m_NavigationBehaviour?.FocusOnCurrentEntity();
+		}
 	}
 
 	private void StoreUserData()

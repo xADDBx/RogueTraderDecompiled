@@ -5,6 +5,7 @@ using Kingmaker.AI.AreaScanning;
 using Kingmaker.AI.DebugUtilities;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Pathfinding;
+using Kingmaker.UnitLogic.Abilities;
 using Pathfinding;
 
 namespace Kingmaker.AI.BehaviourTrees.Nodes;
@@ -23,6 +24,7 @@ public class AsyncTaskNodeInitializeDecisionContext : AsyncTaskNode
 	protected override async Task<Status> Process(Blackboard blackboard)
 	{
 		AILogger.Instance.Log(AILogNode.Start(this));
+		AbilityTargetingCache.Instance.SetInactive();
 		DecisionContext decisionContext = blackboard.DecisionContext;
 		decisionContext.ReleaseUnit();
 		decisionContext.InitCurrentTurnEntity();

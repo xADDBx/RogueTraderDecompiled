@@ -185,27 +185,36 @@ internal class CheatsDebug
 		PFLog.Audio.Log((aKRESULT == AKRESULT.AK_Success) ? "Wwise Profiler Started" : $"Failed to start Wwise Profiler {aKRESULT}");
 	}
 
+	private static bool TryGetCaptureDirectory(out string path)
+	{
+		path = Application.temporaryCachePath;
+		return true;
+	}
+
 	[Cheat(Name = "unity_profile", Description = "Starts recording unity profiling data to profiler.raw")]
 	public static void UnityProfilerCapture(string name = null)
 	{
+		string path;
 		if (Profiler.enabled)
 		{
 			Profiler.enabled = false;
 			Profiler.logFile = "";
 			Profiler.enableBinaryLog = false;
 			PFLog.SmartConsole.Log("Unity Profiler Finished");
-			return;
 		}
-		if (string.IsNullOrEmpty(name))
+		else if (TryGetCaptureDirectory(out path))
 		{
-			name = "profiling";
+			if (string.IsNullOrEmpty(name))
+			{
+				name = "profiling";
+			}
+			CurrentUnityProfilingPath = Path.Combine(path, name) + ".raw";
+			Profiler.logFile = CurrentUnityProfilingPath;
+			Profiler.enableBinaryLog = true;
+			Profiler.enabled = true;
+			Profiler.maxUsedMemory = 268435456;
+			PFLog.SmartConsole.Log("Unity Profiler Started");
 		}
-		CurrentUnityProfilingPath = Path.Combine(Application.temporaryCachePath, name) + ".raw";
-		Profiler.logFile = CurrentUnityProfilingPath;
-		Profiler.enableBinaryLog = true;
-		Profiler.enabled = true;
-		Profiler.maxUsedMemory = 268435456;
-		PFLog.SmartConsole.Log("Unity Profiler Started");
 	}
 
 	private static void DebugPointerController(string parameters)
@@ -887,14 +896,17 @@ internal class CheatsDebug
 
 	private static void TakeSnapshotInternal(CaptureFlags captureFlags, string name)
 	{
-		if (string.IsNullOrEmpty(name))
+		if (TryGetCaptureDirectory(out var path2))
 		{
-			name = "snapshot";
+			if (string.IsNullOrEmpty(name))
+			{
+				name = "snapshot";
+			}
+			MemoryProfiler.TakeSnapshot(Path.Combine(path2, name) + ".snap", delegate(string path, bool success)
+			{
+				PFLog.Default.Log($"TakeSnapshot result: {success}, path: {path}");
+			}, captureFlags);
 		}
-		MemoryProfiler.TakeSnapshot(Path.Combine(Application.temporaryCachePath, name) + ".snap", delegate(string path, bool success)
-		{
-			PFLog.Default.Log($"TakeSnapshot result: {success}, path: {path}");
-		}, captureFlags);
 	}
 
 	[Cheat(Name = "snapshot", Description = "Takes a memory-profiler snapshot (managed + native objects + native allocations).")]

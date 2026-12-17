@@ -293,32 +293,36 @@ public class UnitPredictionManager : MonoBehaviour, IUnitCommandEndHandler, ISub
 
 	private void UpdateVirtualHologramPosition()
 	{
-		if (!(m_VirtualHologram == null))
+		if (m_VirtualHologram == null)
 		{
-			Vector3? position = m_VirtualHologramPosition ?? (HasAbility ? GetBestShootingPosition() : null);
-			Vector3? vector = null;
-			Vector3? vector2 = m_AbilityTargetPosition ?? m_HoveredUnit?.Position;
-			bool flag = m_SelectedAbility?.Blueprint.ShouldTurnToTarget ?? false;
-			if (position.HasValue && vector2.HasValue && flag)
-			{
-				Vector3 normalized = (vector2.Value - position.Value).normalized;
-				normalized.y = 0f;
-				vector = normalized;
-			}
-			Vector3? vector3 = vector;
-			if (!vector3.HasValue)
-			{
-				vector = m_VirtualHologramDirection;
-			}
-			if (position.HasValue)
-			{
-				UpdateHologram(m_VirtualHologram, position, vector);
-			}
-			else
-			{
-				ClearHologram();
-			}
+			return;
 		}
+		Vector3? position = m_VirtualHologramPosition ?? (HasAbility ? GetBestShootingPosition() : null);
+		if (!position.HasValue || IsUnitOwnPosition(m_VirtualHologram.Parent, position.Value))
+		{
+			ClearHologram();
+			return;
+		}
+		Vector3? vector = null;
+		Vector3? vector2 = m_AbilityTargetPosition ?? m_HoveredUnit?.Position;
+		bool flag = m_SelectedAbility?.Blueprint.ShouldTurnToTarget ?? false;
+		if (vector2.HasValue && flag)
+		{
+			Vector3 normalized = (vector2.Value - position.Value).normalized;
+			normalized.y = 0f;
+			vector = normalized;
+		}
+		Vector3? vector3 = vector;
+		if (!vector3.HasValue)
+		{
+			vector = m_VirtualHologramDirection;
+		}
+		UpdateHologram(m_VirtualHologram, position, vector);
+	}
+
+	private static bool IsUnitOwnPosition(BaseUnitEntity unit, Vector3 position)
+	{
+		return position.GetNearestNodeXZUnwalkable() == unit.Position.GetNearestNodeXZUnwalkable();
 	}
 
 	private void UpdateVirtualLoSPosition()

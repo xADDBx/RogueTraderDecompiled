@@ -54,7 +54,7 @@ public class SurfaceMainInputLayer : InputLayer, IDisposable, IAbilityTargetSele
 
 	private Entity m_ClosestInteract;
 
-	private GameObject m_LastChoosenInteract = new GameObject();
+	private GameObject m_LastChoosenInteract;
 
 	private List<GameObject> m_LastInteractableObjects = new List<GameObject>();
 

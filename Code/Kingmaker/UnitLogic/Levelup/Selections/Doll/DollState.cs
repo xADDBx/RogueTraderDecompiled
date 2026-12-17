@@ -250,7 +250,11 @@ public class DollState : ICanConvertPropertiesToReactive
 	{
 		get
 		{
-			return m_ShowHelmAboveAll;
+			if (m_ShowHelmAboveAll)
+			{
+				return m_ShowHelmTemp;
+			}
+			return false;
 		}
 		set
 		{

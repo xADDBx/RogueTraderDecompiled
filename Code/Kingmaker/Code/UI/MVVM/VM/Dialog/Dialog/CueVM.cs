@@ -75,7 +75,7 @@ public class CueVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 			string text;
 			if (dialogController.Dialog.IsNarratorText || dialogController.CurrentCue.IsNarratorText)
 			{
-				text = string.Format(DialogFormats.NarratorsTextFormat, ColorUtility.ToHtmlStringRGB(dialogColors.Narrator), dialogController.CurrentCue.DisplayText, UIUtility.SkillCheckText(SkillChecks, dialogColors));
+				text = UIUtility.SkillCheckText(SkillChecks, dialogColors) + string.Format(DialogFormats.NarratorsTextFormat, ColorUtility.ToHtmlStringRGB(dialogColors.Narrator), dialogController.CurrentCue.DisplayText);
 			}
 			else if (dialogController.CurrentSpeakerBlueprint == null)
 			{

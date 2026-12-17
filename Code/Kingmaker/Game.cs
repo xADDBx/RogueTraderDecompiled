@@ -85,6 +85,7 @@ using Kingmaker.UI.Models.SettingsUI;
 using Kingmaker.UI.Pointer;
 using Kingmaker.UI.Sound;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Groups;
@@ -2432,6 +2433,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		ControllerModeType controllerMode = s_Instance.ControllerMode;
 		await GamesModeFactoryFacade.Instance.Reset();
 		SceneEntitiesState.ClearSubscriptions();
+		AbilityTargetingCache.Instance?.SetInactive();
 		LoadingScreenRootVM loadingScreenRootVM = s_Instance?.RootUiContext.LoadingScreenRootVM;
 		if (s_Instance != null)
 		{

@@ -8,6 +8,8 @@ public abstract class UnitAnimationAction : AnimationActionBase
 
 	public virtual bool BlocksCover => false;
 
+	public virtual bool BlocksHitReaction => false;
+
 	public sealed override void OnStart(AnimationActionHandle handle)
 	{
 		OnStart((UnitAnimationActionHandle)handle);

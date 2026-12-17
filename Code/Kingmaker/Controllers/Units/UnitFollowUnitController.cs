@@ -90,25 +90,26 @@ public class UnitFollowUnitController : BaseUnitController
 
 	private static bool ShouldAct(AbstractUnitEntity follower, Vector3 desiredPosition)
 	{
-		bool result = false;
-		float num = Mathf.Pow(follower.GetOptional<UnitPartFollowUnit>()?.FollowingSettings?.m_RepathDistance ?? Game.Instance.BlueprintRoot.Formations.FollowersFormation.RepathDistance, 2f);
+		float repathDistance = follower.GetOptional<UnitPartFollowUnit>()?.FollowingSettings?.m_RepathDistance ?? Game.Instance.BlueprintRoot.Formations.FollowersFormation.RepathDistance;
 		UnitMoveTo currentMoveTo = follower.Commands.CurrentMoveTo;
 		if (currentMoveTo != null)
 		{
 			if (currentMoveTo.IsStarted && !currentMoveTo.IsFinished && !follower.View.MovementAgent.WantsToMove)
 			{
-				result = true;
+				return true;
 			}
-			if (GeometryUtils.SqrDistance2D(currentMoveTo.ApproachPoint, desiredPosition) > num)
-			{
-				result = true;
-			}
+			return IsFarOrOnOtherLevel(currentMoveTo.ApproachPoint, desiredPosition, repathDistance);
 		}
-		else
+		return IsFarOrOnOtherLevel(follower.Position, desiredPosition, repathDistance);
+	}
+
+	private static bool IsFarOrOnOtherLevel(Vector3 from, Vector3 to, float repathDistance)
+	{
+		if (!(GeometryUtils.SqrDistance2D(from, to) > repathDistance * repathDistance))
 		{
-			result = GeometryUtils.SqrDistance2D(desiredPosition, follower.Position) > num;
+			return Mathf.Abs(from.y - to.y) > Mathf.Max(repathDistance, GraphParamsMechanicsCache.MaxClimb);
 		}
-		return result;
+		return true;
 	}
 
 	private static void HandleMoveCommand(AbstractUnitEntity unit, UnitMoveTo move, BaseUnitEntity leader, bool alwaysRun)

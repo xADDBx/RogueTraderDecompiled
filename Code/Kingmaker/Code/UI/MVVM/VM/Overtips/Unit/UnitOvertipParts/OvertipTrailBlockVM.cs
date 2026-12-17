@@ -6,6 +6,7 @@ using Kingmaker.Blueprints.Root;
 using Kingmaker.Code.UI.MVVM.VM.Common.UnitState;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
+using Kingmaker.GameModes;
 using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
@@ -20,11 +21,13 @@ using UnityEngine;
 
 namespace Kingmaker.Code.UI.MVVM.VM.Overtips.Unit.UnitOvertipParts;
 
-public class OvertipTrailBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, ISubscriber, IEntitySubscriber, IAbilityTargetHoverUIHandler
+public class OvertipTrailBlockVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable, IUnitBuffHandler<EntitySubscriber>, IEventTag<IUnitBuffHandler, EntitySubscriber>, IUnitBuffHandler, ISubscriber<IBaseUnitEntity>, ISubscriber, IEntitySubscriber, IAbilityTargetHoverUIHandler, IGameModeHandler
 {
 	public readonly UnitState UnitState;
 
 	public readonly ReactiveProperty<Sprite> InTrailIcon = new ReactiveProperty<Sprite>();
+
+	public readonly ReactiveProperty<bool> IsInDialog = new ReactiveProperty<bool>();
 
 	private readonly MechanicEntity m_Unit;
 
@@ -52,6 +55,7 @@ public class OvertipTrailBlockVM : BaseDisposable, IViewModel, IBaseDisposable, 
 	{
 		UnitState = unitState;
 		m_Unit = unitState.Unit.MechanicEntity;
+		IsInDialog.Value = Game.Instance.CurrentMode == GameModeType.Dialog;
 		AddDisposable(EventBus.Subscribe(this));
 		AddDisposable(UnitState.IsMouseOverUnit.Subscribe(delegate
 		{
@@ -120,6 +124,15 @@ public class OvertipTrailBlockVM : BaseDisposable, IViewModel, IBaseDisposable, 
 				UpdateInTrailUnitsMarks();
 			}
 		}
+	}
+
+	void IGameModeHandler.OnGameModeStart(GameModeType gameMode)
+	{
+		IsInDialog.Value = gameMode == GameModeType.Dialog;
+	}
+
+	void IGameModeHandler.OnGameModeStop(GameModeType gameMode)
+	{
 	}
 
 	private bool ShouldHandle(Buff buff)

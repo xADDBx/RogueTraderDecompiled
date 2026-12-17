@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using JetBrains.Annotations;
+using Kingmaker.Blueprints;
 using Kingmaker.Code.UI.MVVM.VM.Bark;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Globalmap.Blueprints;
@@ -18,10 +19,13 @@ public class BarkBanterPlayer
 
 		internal readonly LocalizedString Text;
 
-		public Entry(Entity speaker, LocalizedString text)
+		internal readonly bool IsTemporarySpeaker;
+
+		public Entry(Entity speaker, LocalizedString text, bool isTemporarySpeaker = false)
 		{
 			Speaker = speaker;
 			Text = text;
+			IsTemporarySpeaker = isTemporarySpeaker;
 		}
 
 		[CanBeNull]
@@ -60,6 +64,11 @@ public class BarkBanterPlayer
 		m_Entries.Add(new Entry(speaker, text));
 	}
 
+	public void AddTemporarySpeakerEntry([NotNull] BlueprintUnit unit, LocalizedString text)
+	{
+		m_Entries.Add(new Entry(unit.CreateEntity(), text, isTemporarySpeaker: true));
+	}
+
 	public void AddBrief(BlueprintAstropathBrief brief)
 	{
 		m_Brief = brief;
@@ -94,6 +103,7 @@ public class BarkBanterPlayer
 		{
 			m_CurrentBark = null;
 			Finished = true;
+			DisposeTemporarySpeakers();
 		}
 	}
 
@@ -101,5 +111,17 @@ public class BarkBanterPlayer
 	{
 		m_CurrentBark?.InterruptBark();
 		m_CurrentBark = null;
+		DisposeTemporarySpeakers();
+	}
+
+	private void DisposeTemporarySpeakers()
+	{
+		foreach (Entry entry in m_Entries)
+		{
+			if (entry.IsTemporarySpeaker)
+			{
+				entry.Speaker.Dispose();
+			}
+		}
 	}
 }

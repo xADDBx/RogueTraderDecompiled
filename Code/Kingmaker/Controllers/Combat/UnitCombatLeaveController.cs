@@ -47,14 +47,23 @@ public class UnitCombatLeaveController : IControllerTick, IController
 				num++;
 			}
 		}
+		bool flag = false;
 		if (s_SpawnPsychicPhenomenaCache.Count > 0 && num == s_SpawnPsychicPhenomenaCache.Count)
 		{
 			foreach (BaseUnitEntity item in s_SpawnPsychicPhenomenaCache)
 			{
 				item.LifeState.ManualDeath();
 			}
+			flag = true;
 		}
 		s_SpawnPsychicPhenomenaCache.Clear();
+		if (flag && ignoreTimer)
+		{
+			foreach (UnitGroup unitGroup2 in Game.Instance.UnitGroups)
+			{
+				TickGroup(unitGroup2, ignoreLeaveTimer: true);
+			}
+		}
 		LeaveCombatHiddenPartyUnits(ignoreTimer);
 		if (!isInCombat || Game.Instance.Player.IsInCombat)
 		{
@@ -169,7 +178,7 @@ public class UnitCombatLeaveController : IControllerTick, IController
 		{
 			return false;
 		}
-		if (group.IsEnemy(unit) && !unit.LifeState.IsDead)
+		if (group.IsEnemy(unit) && !unit.LifeState.IsDead && !unit.LifeState.MarkedForDeath)
 		{
 			if (group.IsPlayerParty)
 			{

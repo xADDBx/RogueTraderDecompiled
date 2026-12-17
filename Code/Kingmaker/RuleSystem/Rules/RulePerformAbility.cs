@@ -75,6 +75,7 @@ public class RulePerformAbility : RulebookEvent
 			using (ContextData<AbilityData.ForceFreeAction>.RequestIf(ForceFreeAction))
 			{
 				Context.IsBonusOrFreeCast = Spell.IsFreeAction || Spell.IsBonusUsage;
+				Context.IsForcedFreeCast = ContextData<AbilityData.ForceFreeAction>.Current;
 				Spell.Caster.GetTwoWeaponFightingOptional()?.RecordHandCooldowns(Context);
 				Result = Spell.Cast(Context);
 			}

@@ -1436,14 +1436,14 @@ public class UnitMovementAgentBase : MonoBehaviour, IEntitySubscriber, IUnitLife
 		UpdateBlocker();
 	}
 
-	public void UpdateBlocker(bool ignoreHiddenFeature = false)
+	public void UpdateBlocker(bool ignoreHiddenFeature = false, bool forceUpdate = false)
 	{
 		if (Blocker == null)
 		{
 			return;
 		}
 		bool flag = IsNodeBlockNeeded(ignoreHiddenFeature);
-		if (Blocker.IsBlocking != flag)
+		if (forceUpdate || Blocker.IsBlocking != flag)
 		{
 			if (flag)
 			{

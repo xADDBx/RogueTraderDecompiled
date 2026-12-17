@@ -112,6 +112,8 @@ public class UnitAnimationActionProne : UnitAnimationAction
 
 	public override UnitAnimationType Type => UnitAnimationType.Prone;
 
+	public bool HasFallingClip => HasClip(m_Falling);
+
 	public override void OnStart(UnitAnimationActionHandle handle)
 	{
 		AnimationClipWrapper animationClipWrapper = ((handle.Manager.IsDead || !m_Unconscious) ? m_Dead : m_Unconscious);
@@ -125,22 +127,21 @@ public class UnitAnimationActionProne : UnitAnimationAction
 		}
 		else if (DismembermentHandler.CanUseAnimation(entityData))
 		{
-			AnimationClipWrapper animationClipWrapper2 = (handle.DeathFromProne ? m_DyingWhileProne : m_Falling);
-			animationClipWrapper2 = (animationClipWrapper2 ? animationClipWrapper2 : m_Falling);
-			if (animationClipWrapper2 != null && (bool)animationClipWrapper2.AnimationClip)
+			AnimationClipWrapper dyingClip = GetDyingClip(handle.DeathFromProne);
+			if (dyingClip != null && (bool)dyingClip.AnimationClip)
 			{
-				handle.StartClip(animationClipWrapper2, animationClipWrapper ? ClipDurationType.Oneshot : ClipDurationType.Endless);
+				handle.StartClip(dyingClip, animationClipWrapper ? ClipDurationType.Oneshot : ClipDurationType.Endless);
 			}
 			else
 			{
-				UberDebug.LogError((UnityEngine.Object)(((object)animationClipWrapper2) ?? ((object)this)), "Animation clip is not set for object {0}", ((object)animationClipWrapper2) ?? ((object)this));
+				UberDebug.LogError((UnityEngine.Object)(((object)dyingClip) ?? ((object)this)), "Animation clip is not set for object {0}", ((object)dyingClip) ?? ((object)this));
 			}
 			if ((bool)animationClipWrapper)
 			{
 				handle.ActiveAnimation.ChangeTransitionTime(m_TransitionToLyingTime);
 			}
 			actionData2.HasLyingClip = animationClipWrapper;
-			actionData2.FallingTime = (animationClipWrapper2 ? animationClipWrapper2.Length : 0f);
+			actionData2.FallingTime = (dyingClip ? dyingClip.Length : 0f);
 		}
 		else
 		{
@@ -258,13 +259,10 @@ public class UnitAnimationActionProne : UnitAnimationAction
 		if (handle.ActiveAnimation == null)
 		{
 			actionData.FallingFinished = true;
-			if (actionData.IsRagdoll)
+			bool valueOrDefault = (handle.Unit.EntityData?.GetOptional<PartSavedRagdollState>()?.Active).GetValueOrDefault();
+			if (actionData.IsRagdoll && (valueOrDefault || (!HasFallingClip && !GetLyingClip(handle))))
 			{
-				PartSavedRagdollState optional = handle.Unit.EntityData.GetOptional<PartSavedRagdollState>();
-				if (optional != null && optional.Active)
-				{
-					return;
-				}
+				return;
 			}
 			handle.Unit.RigidbodyController.CancelRagdoll();
 			AnimationClipWrapper lyingClip = GetLyingClip(handle);
@@ -310,6 +308,24 @@ public class UnitAnimationActionProne : UnitAnimationAction
 		if (!actionData.HasLyingClip && handle.GetTime() >= actionData.FallingTime)
 		{
 			return true;
+		}
+		return false;
+	}
+
+	private AnimationClipWrapper GetDyingClip(bool fromProne)
+	{
+		if (!fromProne || !HasClip(m_DyingWhileProne))
+		{
+			return m_Falling;
+		}
+		return m_DyingWhileProne;
+	}
+
+	private static bool HasClip(AnimationClipWrapper wrapper)
+	{
+		if ((bool)wrapper)
+		{
+			return wrapper.AnimationClip;
 		}
 		return false;
 	}

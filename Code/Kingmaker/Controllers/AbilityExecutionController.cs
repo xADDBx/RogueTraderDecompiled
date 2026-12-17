@@ -21,9 +21,9 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 
 	private bool m_IsDetachingAll;
 
-	private TimeSpan m_LastExecutionProcessListChangeTime;
-
 	public ReadonlyList<AbilityExecutionProcess> Abilities => m_Abilities;
+
+	public TimeSpan LastExecutionProcessListChangeTime { get; private set; }
 
 	public AbilityExecutionProcess Execute(AbilityExecutionContext context)
 	{
@@ -49,7 +49,7 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 		context.CastTime = Game.Instance.TimeController.GameTime;
 		m_Abilities.Add(abilityExecutionProcess);
 		context.ParentCast?.RegisterSubCast(abilityExecutionProcess);
-		m_LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
+		LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
 		if (caster.IsInCombat)
 		{
 			Game.Instance.PlayerInputInCombatController.RequestLockPlayerInput();
@@ -67,7 +67,7 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 		{
 			DetachInternal(process);
 			m_Abilities.Remove(process);
-			m_LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
+			LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
 		}
 	}
 
@@ -141,12 +141,12 @@ public class AbilityExecutionController : IControllerTick, IController, IControl
 				{
 					Game.Instance.PlayerInputInCombatController.RequestUnlockPlayerInput();
 				}
-				m_LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
+				LastExecutionProcessListChangeTime = Game.Instance.TimeController.RealTime;
 				return true;
 			}
 			return false;
 		});
-		if (Abilities.Count > 0 && Game.Instance.TimeController.RealTime - m_LastExecutionProcessListChangeTime > TimeSpan.FromSeconds(AiBrainController.SecondsAiTimeout))
+		if (Abilities.Count > 0 && Game.Instance.TimeController.RealTime - LastExecutionProcessListChangeTime > TimeSpan.FromSeconds(AiBrainController.SecondsAiTimeout))
 		{
 			AbilityExecutionProcess abilityExecutionProcess = m_Abilities.FirstItem((AbilityExecutionProcess p) => !p.Context.HasLiveSubCasts) ?? m_Abilities.First();
 			PFLog.Ability.Error("Ability process got stuck, forcing it to end. Ability : " + abilityExecutionProcess.Context.AbilityBlueprint.NameSafe() + " by " + abilityExecutionProcess.Context.Caster.Name);

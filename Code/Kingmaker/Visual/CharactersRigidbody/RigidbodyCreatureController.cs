@@ -9,6 +9,7 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
 using Kingmaker.View;
+using Kingmaker.View.Equipment;
 using Kingmaker.View.Mechanics.Entities;
 using Kingmaker.Visual.Animation.Kingmaker;
 using Kingmaker.Visual.Particles;
@@ -97,6 +98,8 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 	private const int SETTLED_WINDOWS_TO_STOP = 2;
 
 	private const float DEFAULT_KICK_UP_VALUE = 0.1f;
+
+	private const float DROPPED_WEAPON_IMPULSE_MULTIPLIER = 120f;
 
 	private static readonly LogChannel Logger = LogChannelFactory.GetOrCreate("RigidbodyCreatureController");
 
@@ -432,37 +435,18 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 			return;
 		}
 		InitBakedCharactersBonesPosition();
-		if (UnitEntityViewRCC != null)
+		if (UnitEntityViewRCC == null)
 		{
-			GameObject weaponModel = UnitEntityViewRCC.HandsEquipment.GetWeaponModel(offHand: false);
-			GameObject weaponModel2 = UnitEntityViewRCC.HandsEquipment.GetWeaponModel(offHand: true);
-			List<GameObject> list = new List<GameObject>();
-			if (weaponModel != null)
-			{
-				list.Add(weaponModel);
-			}
-			if (weaponModel2 != null)
-			{
-				list.Add(weaponModel2);
-			}
-			foreach (GameObject item2 in list)
-			{
-				Rigidbody component = item2.gameObject.GetComponent<Rigidbody>();
-				if (component != null)
-				{
-					WeaponRigidBones.Add(component);
-					RigidBones.Add(component);
-					BoneImpulseMultiplier item = default(BoneImpulseMultiplier);
-					item.bone = component;
-					item.multiplier = 120f;
-					WeaponImpulseMultiplier.Add(item);
-					component.transform.SetParent(null, worldPositionStays: true);
-				}
-			}
+			PFLog.TechArt.Warning("Check unit, maybe lightweight");
 		}
 		else
 		{
-			PFLog.TechArt.Warning("Check unit, maybe lightweight");
+			UnitViewHandsEquipment handsEquipment = UnitEntityViewRCC.HandsEquipment;
+			if (handsEquipment != null)
+			{
+				DetachWeapon(handsEquipment.GetWeaponModel(offHand: false));
+				DetachWeapon(handsEquipment.GetWeaponModel(offHand: true));
+			}
 		}
 		State = RagdollState.Falling;
 		m_DeathPoint = base.transform.position;
@@ -479,6 +463,22 @@ public class RigidbodyCreatureController : MonoBehaviour, IUpdatable
 		if (m_LastImpulse != null && Game.Instance.TimeController.GameTime - m_LastImpulse.Time < 0.2f.Seconds())
 		{
 			ApplyImpulseDirectly(m_LastImpulse.Direction, m_LastImpulse.MagnitudeModifier);
+		}
+	}
+
+	private void DetachWeapon(GameObject weapon)
+	{
+		Rigidbody rigidbody = ((weapon != null) ? weapon.GetComponent<Rigidbody>() : null);
+		if (!(rigidbody == null))
+		{
+			WeaponRigidBones.Add(rigidbody);
+			RigidBones.Add(rigidbody);
+			WeaponImpulseMultiplier.Add(new BoneImpulseMultiplier
+			{
+				bone = rigidbody,
+				multiplier = 120f
+			});
+			rigidbody.transform.SetParent(null, worldPositionStays: true);
 		}
 	}
 

@@ -6,6 +6,8 @@ namespace Kingmaker.Utility.UnityExtensions;
 
 public static class ApplicationPaths
 {
+	private const string FallbackTempFolderName = "Temp";
+
 	public static string dataPath { get; private set; }
 
 	public static string persistentDataPath { get; private set; }
@@ -72,6 +74,12 @@ public static class ApplicationPaths
 			}
 		}
 		temporaryCachePath = Application.temporaryCachePath;
+		if (string.IsNullOrEmpty(temporaryCachePath))
+		{
+			temporaryCachePath = Path.Combine(persistentDataPath, "Temp");
+			Directory.CreateDirectory(temporaryCachePath);
+			Debug.LogWarning("Application.temporaryCachePath doesn't exist, using " + temporaryCachePath + ".");
+		}
 		streamingAssetsPath = Application.streamingAssetsPath;
 		PrintPaths();
 	}

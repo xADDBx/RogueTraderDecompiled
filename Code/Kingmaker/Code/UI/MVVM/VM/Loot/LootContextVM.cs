@@ -175,7 +175,7 @@ public class LootContextVM : BaseDisposable, IViewModel, IBaseDisposable, IDispo
 
 	void IAddCargoActionHandler.HandleAddCargoAction(List<CargoEntity> cargoEntities)
 	{
-		if (!cargoEntities.Any())
+		if (!cargoEntities.Any() || Game.Instance.CurrentMode == GameModeType.Dialog)
 		{
 			return;
 		}

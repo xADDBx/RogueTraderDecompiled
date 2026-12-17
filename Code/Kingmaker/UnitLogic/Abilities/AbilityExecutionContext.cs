@@ -121,6 +121,9 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 	public bool IsBonusOrFreeCast { get; set; }
 
 	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool IsForcedFreeCast { get; set; }
+
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
 	public bool? PrimaryHandWasOnCooldown { get; set; }
 
 	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
@@ -412,15 +415,17 @@ public class AbilityExecutionContext : MechanicsContext, IHashable
 		result.Append(ref val15);
 		bool val16 = IsBonusOrFreeCast;
 		result.Append(ref val16);
+		bool val17 = IsForcedFreeCast;
+		result.Append(ref val17);
 		if (PrimaryHandWasOnCooldown.HasValue)
 		{
-			bool val17 = PrimaryHandWasOnCooldown.Value;
-			result.Append(ref val17);
+			bool val18 = PrimaryHandWasOnCooldown.Value;
+			result.Append(ref val18);
 		}
 		if (SecondaryHandWasOnCooldown.HasValue)
 		{
-			bool val18 = SecondaryHandWasOnCooldown.Value;
-			result.Append(ref val18);
+			bool val19 = SecondaryHandWasOnCooldown.Value;
+			result.Append(ref val19);
 		}
 		return result;
 	}

@@ -116,7 +116,7 @@ public class AbilityTargetsInPattern : AbilitySelectTarget, IAbilityAoEPatternPr
 			if (!IsIgnoreLos)
 			{
 				CustomGridNodeBase applicationNode = context.Pattern.ApplicationNode;
-				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : caster.Position, context.Caster.SizeRect, mechanicEntity).CoverType == LosCalculations.CoverType.Invisible)
+				if (LosCalculations.GetWarhammerLos(applicationNode.Walkable ? applicationNode.Vector3Position : casterNode.Vector3Position, context.Caster.SizeRect, mechanicEntity).CoverType == LosCalculations.CoverType.Invisible)
 				{
 					continue;
 				}

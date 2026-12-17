@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
+using Kingmaker.EntitySystem.Entities;
 using Kingmaker.Items;
 using Kingmaker.Items.Slots;
 using Kingmaker.Mechanics.Entities;
@@ -73,9 +74,15 @@ public class MovePartyItemsAction : GameAction
 			{
 				continue;
 			}
-			if (item7.HoldingSlot?.Owner != null)
+			MechanicEntity mechanicEntity = item7.HoldingSlot?.Owner;
+			if (mechanicEntity != null)
 			{
-				CompanionState? companionState = item7.HoldingSlot.Owner.GetOptional<UnitPartCompanion>()?.State;
+				if (mechanicEntity.IsDisposed)
+				{
+					Element.LogWarning(this, "Skipped {0}: its slot owner {1} is disposed", item7, mechanicEntity);
+					continue;
+				}
+				CompanionState? companionState = mechanicEntity.GetOptional<UnitPartCompanion>()?.State;
 				if ((m_LeaveEquipmentOf.Detached && companionState == CompanionState.InPartyDetached) || (m_LeaveEquipmentOf.Remote && companionState == CompanionState.Remote) || (m_LeaveEquipmentOf.Ex && companionState == CompanionState.ExCompanion))
 				{
 					continue;

@@ -26,6 +26,8 @@ public class UICombatLogTexts
 
 	public LocalizedString MomentumTypeTrauma;
 
+	public LocalizedString MomentumTypePsychicPhenomena;
+
 	public LocalizedString MomentumFlatBonus;
 
 	public LocalizedString MomentumResolveLostBase;

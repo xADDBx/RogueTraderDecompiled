@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
@@ -9,6 +8,8 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Entities.Base;
 using Kingmaker.Localization;
+using Kingmaker.PubSubSystem;
+using Kingmaker.PubSubSystem.Core;
 using Kingmaker.Utility.Attributes;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
@@ -133,12 +134,8 @@ public class BlueprintBarkBanter : BlueprintScriptableObject, IWeighted
 		{
 			return new BarkBanterPlayer();
 		}
-		Entity entity = Speaker;
-		if (IsNotPartySpeaker)
-		{
-			entity = Unit.CreateEntity();
-		}
-		else if (entity == null)
+		Entity speaker = Speaker;
+		if (!IsNotPartySpeaker && speaker == null)
 		{
 			return null;
 		}
@@ -148,12 +145,19 @@ public class BlueprintBarkBanter : BlueprintScriptableObject, IWeighted
 			return null;
 		}
 		BarkBanterPlayer barkBanterPlayer = new BarkBanterPlayer();
-		barkBanterPlayer.AddEntry(entity, localizedString);
-		BanterResponseEntry banterResponseEntry = SelectResponse();
-		Entity entity2 = banterResponseEntry?.Speaker;
-		if (entity2 != null)
+		if (IsNotPartySpeaker)
 		{
-			barkBanterPlayer.AddEntry(entity2, banterResponseEntry.Response);
+			barkBanterPlayer.AddTemporarySpeakerEntry(Unit, localizedString);
+		}
+		else
+		{
+			barkBanterPlayer.AddEntry(speaker, localizedString);
+		}
+		BanterResponseEntry banterResponseEntry = SelectResponse();
+		Entity entity = banterResponseEntry?.Speaker;
+		if (entity != null)
+		{
+			barkBanterPlayer.AddEntry(entity, banterResponseEntry.Response);
 		}
 		AstropathBriefComponent astropathBriefComponent = this.GetComponents<AstropathBriefComponent>().FirstOrDefault();
 		if (astropathBriefComponent != null)
@@ -196,16 +200,11 @@ public class BlueprintBarkBanter : BlueprintScriptableObject, IWeighted
 	}
 
 	[BlueprintButton(Name = "Debug Play")]
-	public async void DebugPlay()
+	public void DebugPlay()
 	{
-		BarkBanterPlayer player = CreatePlayer();
-		if (player != null)
+		EventBus.RaiseEvent(delegate(IBarkBanterPlayedHandler h)
 		{
-			while (!player.Finished)
-			{
-				player.Tick();
-				await Task.Yield();
-			}
-		}
+			h.HandleBarkBanter(this);
+		});
 	}
 }

@@ -31,7 +31,12 @@ public class PsychicPhenomenaController : IController, IAbilityExecutionProcessH
 		{
 			RuleCalculatePsychicPhenomenaEffect rule = new RuleCalculatePsychicPhenomenaEffect(context.Caster, context);
 			Rulebook.Trigger(rule);
-			RunPsychicPhenomenaEffectOnTarget(rule.OverrideTarget?.Entity ?? context.Caster, context, rule.ResultPerilsEffect, rule.ResultPsychicPhenomena);
+			Ability fact = context.Ability.Fact;
+			MechanicEntity target = rule.OverrideTarget?.Entity ?? context.Caster;
+			BlueprintAbilityReference resultPerilsEffect = rule.ResultPerilsEffect;
+			BlueprintPsychicPhenomenaRoot.PsychicPhenomenaData resultPsychicPhenomena = rule.ResultPsychicPhenomena;
+			RuleReason reason = ((fact != null) ? new RuleReason(fact) : default(RuleReason));
+			RunPsychicPhenomenaEffectOnTarget(target, context, resultPerilsEffect, resultPsychicPhenomena, in reason);
 			EventBus.RaiseEvent(delegate(IPsychicPhenomenaHandler h)
 			{
 				h.HandlePsychicPhenomena(rule);
@@ -43,10 +48,11 @@ public class PsychicPhenomenaController : IController, IAbilityExecutionProcessH
 	{
 		RuleFakeCalculatePsychicPhenomenaEffect ruleFakeCalculatePsychicPhenomenaEffect = new RuleFakeCalculatePsychicPhenomenaEffect(target, abilityReference, psychicPhenomenaData);
 		Rulebook.Trigger(ruleFakeCalculatePsychicPhenomenaEffect);
-		RunPsychicPhenomenaEffectOnTarget(ruleFakeCalculatePsychicPhenomenaEffect.OverrideTarget?.Entity ?? target, context, abilityReference, psychicPhenomenaData);
+		RuleReason reason = ((context != null && psychicPhenomenaData != null) ? new RuleReason(context) : default(RuleReason));
+		RunPsychicPhenomenaEffectOnTarget(ruleFakeCalculatePsychicPhenomenaEffect.OverrideTarget?.Entity ?? target, context, abilityReference, psychicPhenomenaData, in reason);
 	}
 
-	private static void RunPsychicPhenomenaEffectOnTarget(MechanicEntity target, MechanicsContext context, BlueprintAbilityReference abilityReference, BlueprintPsychicPhenomenaRoot.PsychicPhenomenaData psychicPhenomenaData)
+	private static void RunPsychicPhenomenaEffectOnTarget(MechanicEntity target, MechanicsContext context, BlueprintAbilityReference abilityReference, BlueprintPsychicPhenomenaRoot.PsychicPhenomenaData psychicPhenomenaData, in RuleReason reason)
 	{
 		if (target == null)
 		{
@@ -115,11 +121,11 @@ public class PsychicPhenomenaController : IController, IAbilityExecutionProcessH
 		}
 		if (flag)
 		{
-			Rulebook.Trigger(RulePerformMomentumChange.CreatePsychicPhenomena(target, psychicPhenomenaData.MomentumPenalty));
+			Rulebook.Trigger(RulePerformMomentumChange.CreatePsychicPhenomena(target, psychicPhenomenaData.MomentumPenalty, in reason));
 		}
 		else
 		{
-			Rulebook.Trigger(RulePerformMomentumChange.CreatePsychicPhenomena(target, psychicPhenomenaData.DefaultMomentumPenalty));
+			Rulebook.Trigger(RulePerformMomentumChange.CreatePsychicPhenomena(target, psychicPhenomenaData.DefaultMomentumPenalty, in reason));
 		}
 	}
 }

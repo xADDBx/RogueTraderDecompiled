@@ -230,49 +230,54 @@ public class BaseItemPart : TooltipBaseTemplate
 		bool flag2 = false;
 		bool flag3 = false;
 		bool flag4 = BlueprintItem.IsFamiliarItem();
-		for (int i = 0; i < ItemTooltipData.Restrictions.Count; i++)
+		for (int j = 0; j < ItemTooltipData.Restrictions.Count; j++)
 		{
-			UIUtilityItem.RestrictionData restrictionData = ItemTooltipData.Restrictions[i];
+			UIUtilityItem.RestrictionData restrictionData = ItemTooltipData.Restrictions[j];
+			if (type != TooltipTemplateType.Info && restrictionData.RestrictionItems.All((UIUtilityItem.RestrictionItem i) => i.MeetPrerequisite))
+			{
+				continue;
+			}
 			if (flag)
 			{
 				bricks.Add((type == TooltipTemplateType.Info) ? new TooltipBrickSeparator() : new TooltipBrickSeparator(TooltipBrickElementType.Small));
 				flag = false;
 			}
+			bool flag5 = !flag4 && !restrictionData.WithoutTitle;
 			if (restrictionData.Inverted)
 			{
-				if ((type == TooltipTemplateType.Info || restrictionData.RestrictionItems.Any((UIUtilityItem.RestrictionItem item) => !item.MeetPrerequisite)) && !flag2 && !flag4)
+				if ((type == TooltipTemplateType.Info || restrictionData.RestrictionItems.Any((UIUtilityItem.RestrictionItem item) => !item.MeetPrerequisite)) && !flag2 && flag5)
 				{
 					bricks.Add(new TooltipBrickTitle(UIStrings.Instance.Tooltips.NoFeature, TooltipTitleType.H3));
 					flag2 = true;
 					flag3 = false;
 				}
 			}
-			else if (type == TooltipTemplateType.Info && !flag3 && !flag4)
+			else if (type == TooltipTemplateType.Info && !flag3 && flag5)
 			{
 				bricks.Add(new TooltipBrickTitle(UIStrings.Instance.Tooltips.PrerequisiteFeatures, TooltipTitleType.H3));
 				flag2 = false;
 				flag3 = true;
 			}
-			bool flag5 = false;
-			for (int j = 0; j < restrictionData.RestrictionItems.Count; j++)
+			bool flag6 = false;
+			for (int k = 0; k < restrictionData.RestrictionItems.Count; k++)
 			{
-				UIUtilityItem.RestrictionItem restrictionItem = restrictionData.RestrictionItems[j];
+				UIUtilityItem.RestrictionItem restrictionItem = restrictionData.RestrictionItems[k];
 				if (restrictionItem.MeetPrerequisite && type != TooltipTemplateType.Info)
 				{
 					continue;
 				}
-				if (flag5)
+				if (flag6)
 				{
 					if (restrictionData.Inverted)
 					{
 						bricks.Add((type == TooltipTemplateType.Info) ? new TooltipBrickSeparator() : new TooltipBrickSeparator(TooltipBrickElementType.Small));
-						flag5 = false;
+						flag6 = false;
 					}
 					else
 					{
 						int num = ((type == TooltipTemplateType.Info) ? 100 : UIConfig.Instance.SubTextPercentSize);
 						bricks.Add(new TooltipBrickItemHeader($"<size={num}%>{UIStrings.Instance.Tooltips.or.Text}</size>"));
-						flag5 = false;
+						flag6 = false;
 					}
 				}
 				if (restrictionItem.UnitFact != null)
@@ -294,7 +299,7 @@ public class BaseItemPart : TooltipBaseTemplate
 					bool hasValue = !string.IsNullOrEmpty(restrictionItem.Value);
 					bricks.Add(new TooltipBrickIconStatValue(key, value, null, null, tooltipBrickIconStatValueType, tooltipBrickIconStatValueType, TooltipBrickIconStatValueStyle.Normal, null, null, null, null, null, null, null, hasValue));
 				}
-				flag5 = true;
+				flag6 = true;
 				flag = true;
 			}
 		}

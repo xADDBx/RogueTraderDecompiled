@@ -6,6 +6,7 @@ using Kingmaker.TextTools;
 using Kingmaker.UI.Models.Log.Events;
 using Kingmaker.UI.Models.Log.GameLogCntxt;
 using Kingmaker.UI.MVVM.VM.Tooltip.Templates;
+using Kingmaker.Utility.UnityExtensions;
 
 namespace Kingmaker.UI.Models.Log.CombatLog_ThreadSystem.LogThreads.Combat;
 
@@ -17,17 +18,7 @@ public class RulePerformMomentumChangeLogThread : LogThreadBase, IGameLogRuleHan
 		{
 			GameLogContext.MomentumDelta = evt.ResultDeltaValue;
 			GameLogContext.MomentumValue = evt.ResultCurrentValue;
-			string text = "<b>" + evt.ChangeReason switch
-			{
-				MomentumChangeReason.Custom => UIStrings.Instance.CombatLog.MomentumTypeCustom.Text, 
-				MomentumChangeReason.FallDeadOrUnconscious => UIStrings.Instance.CombatLog.MomentumTypeFallDeadOrUnconscious.Text, 
-				MomentumChangeReason.KillEnemy => UIStrings.Instance.CombatLog.MomentumTypeKillEnemy.Text, 
-				MomentumChangeReason.StartTurn => UIStrings.Instance.CombatLog.MomentumTypeStartTurn.Text, 
-				MomentumChangeReason.AbilityCost => UIStrings.Instance.CombatLog.MomentumTypeAbilityCost.Text, 
-				MomentumChangeReason.Wound => UIStrings.Instance.CombatLog.MomentumTypeWound.Text, 
-				MomentumChangeReason.Trauma => UIStrings.Instance.CombatLog.MomentumTypeTrauma.Text, 
-				_ => null, 
-			} + "</b>";
+			string text = "<b>" + GetChangeReasonText(evt) + "</b>";
 			GameLogContext.Text = text;
 			GameLogContext.SourceEntity = (GameLogContext.Property<IMechanicEntity>)(IMechanicEntity)evt.ConcreteInitiator;
 			GameLogContext.TargetEntity = (GameLogContext.Property<IMechanicEntity>)(IMechanicEntity)evt.MaybeTarget;
@@ -36,6 +27,47 @@ public class RulePerformMomentumChangeLogThread : LogThreadBase, IGameLogRuleHan
 			TooltipTemplateMomentumLog template = new TooltipTemplateMomentumLog(evt, initiatorName, targetName, text);
 			MechanicEntity unit = ((evt.ChangeReason == MomentumChangeReason.StartTurn) ? evt.ConcreteInitiator : null);
 			AddMessage(new CombatLogMessage(LogThreadBase.Strings.MomentumValueChanged.CreateCombatLogMessage(), template, hasTooltip: true, unit));
+		}
+	}
+
+	private static string GetChangeReasonText(RulePerformMomentumChange evt)
+	{
+		UICombatLogTexts combatLog = UIStrings.Instance.CombatLog;
+		switch (evt.ChangeReason)
+		{
+		case MomentumChangeReason.FallDeadOrUnconscious:
+			return combatLog.MomentumTypeFallDeadOrUnconscious.Text;
+		case MomentumChangeReason.KillEnemy:
+			return combatLog.MomentumTypeKillEnemy.Text;
+		case MomentumChangeReason.StartTurn:
+			return combatLog.MomentumTypeStartTurn.Text;
+		case MomentumChangeReason.AbilityCost:
+			return combatLog.MomentumTypeAbilityCost.Text;
+		case MomentumChangeReason.Wound:
+			return combatLog.MomentumTypeWound.Text;
+		case MomentumChangeReason.Trauma:
+			return combatLog.MomentumTypeTrauma.Text;
+		case MomentumChangeReason.PsychicPhenomena:
+		{
+			string text = combatLog.MomentumTypePsychicPhenomena.Text;
+			string name2 = evt.Reason.Name;
+			if (!name2.IsNullOrEmpty())
+			{
+				return text + " (" + name2 + ")";
+			}
+			return text;
+		}
+		case MomentumChangeReason.Custom:
+		{
+			string name = evt.Reason.Name;
+			if (!name.IsNullOrEmpty())
+			{
+				return name;
+			}
+			return combatLog.MomentumTypeCustom.Text;
+		}
+		default:
+			return combatLog.MomentumTypeCustom.Text;
 		}
 	}
 }

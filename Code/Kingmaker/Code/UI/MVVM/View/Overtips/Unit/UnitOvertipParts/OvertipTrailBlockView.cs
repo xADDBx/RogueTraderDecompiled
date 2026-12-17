@@ -39,7 +39,7 @@ public class OvertipTrailBlockView : ViewBase<OvertipTrailBlockVM>
 	{
 		get
 		{
-			if (base.ViewModel.UnitState.Unit.IsVisibleForPlayer && !base.ViewModel.UnitState.HasHiddenCondition.Value)
+			if (base.ViewModel.UnitState.Unit.IsVisibleForPlayer && !base.ViewModel.UnitState.HasHiddenCondition.Value && !base.ViewModel.IsInDialog.Value)
 			{
 				if (base.ViewModel.UnitState.IsDeadOrUnconsciousIsDead.Value)
 				{
@@ -122,6 +122,10 @@ public class OvertipTrailBlockView : ViewBase<OvertipTrailBlockVM>
 	protected override void BindViewImplementation()
 	{
 		AddDisposable(base.ViewModel.UnitState.InTrailUnitMarkIcon.Subscribe(delegate
+		{
+			UpdateVisibility();
+		}));
+		AddDisposable(base.ViewModel.IsInDialog.Subscribe(delegate
 		{
 			UpdateVisibility();
 		}));

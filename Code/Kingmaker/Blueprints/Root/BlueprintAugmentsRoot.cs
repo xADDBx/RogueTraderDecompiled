@@ -71,7 +71,7 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 	private BlueprintAugmentSlotReference[] m_CommonSlots;
 
 	[SerializeField]
-	[Tooltip("Lore augment visuals shown only in the augmentations window (naked doll). In game the unit keeps its own look (e.g. the arm from its base outfit).")]
+	[Tooltip("Lore augment visuals of the naked unit: the augmentations window and cutscene undress. Dressed, the unit keeps its own look (e.g. the arm from its base outfit).")]
 	private AugmentDollRoomVisual[] m_DollRoomVisuals = Array.Empty<AugmentDollRoomVisual>();
 
 	private static HashSet<BlueprintAugmentSlot> s_CommonSlotsCache;
@@ -88,6 +88,23 @@ public class BlueprintAugmentsRoot : BlueprintScriptableObject
 		foreach (AugmentDollRoomVisual augmentDollRoomVisual in dollRoomVisuals)
 		{
 			if (augmentDollRoomVisual != null && augmentDollRoomVisual.Slot?.Get() == slot.Blueprint && augmentDollRoomVisual.MatchesUnit(unit) && augmentDollRoomVisual.AppliesTo(slot.ItemBlueprint))
+			{
+				return augmentDollRoomVisual.EquipmentEntity?.Get();
+			}
+		}
+		return null;
+	}
+
+	public KingmakerEquipmentEntity GetLockedVisual(BaseUnitEntity unit, AugmentSlot slot)
+	{
+		if (unit == null || slot == null || m_DollRoomVisuals == null)
+		{
+			return null;
+		}
+		AugmentDollRoomVisual[] dollRoomVisuals = m_DollRoomVisuals;
+		foreach (AugmentDollRoomVisual augmentDollRoomVisual in dollRoomVisuals)
+		{
+			if (augmentDollRoomVisual != null && augmentDollRoomVisual.IsLocked && augmentDollRoomVisual.Slot?.Get() == slot.Blueprint && augmentDollRoomVisual.MatchesUnit(unit))
 			{
 				return augmentDollRoomVisual.EquipmentEntity?.Get();
 			}

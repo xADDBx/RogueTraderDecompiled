@@ -22,6 +22,8 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private const float DefaultPlaybackSpeed = 1f;
 
+	private const bool WaitWhileVideoPlayerOpens = false;
+
 	private static double? s_ForceVideoSeekTime = 0.0;
 
 	[SerializeField]
@@ -74,11 +76,17 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private SoundStateType? m_PreviousSoundStateType;
 
+	private bool m_IsVideoPlayerOpening;
+
+	private bool m_IsVideoPlayerStopPending;
+
+	private bool m_IsVideoPlayerPreparePending;
+
 	public bool IsPlaying
 	{
 		get
 		{
-			if ((bool)m_VideoPlayer && m_VideoPlayer.isPlaying)
+			if ((bool)m_VideoPlayer && m_VideoPlayer.isPlaying && !HasPendingVideoPlayerCalls)
 			{
 				if (!m_IsAudioPlaying)
 				{
@@ -115,6 +123,20 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	public VideoPlayer VideoPlayer => m_VideoPlayer;
 
+	private bool ShouldDeferVideoPlayerCalls => false;
+
+	private bool HasPendingVideoPlayerCalls
+	{
+		get
+		{
+			if (!m_IsVideoPlayerStopPending && !m_IsVideoPlayerPreparePending)
+			{
+				return m_VideoPlayer.clip != m_VideoClip;
+			}
+			return true;
+		}
+	}
+
 	private void Start()
 	{
 		Initialize();
@@ -135,10 +157,11 @@ public class VideoPlayerHelper : MonoBehaviour
 		}
 		m_VideoPlayer.audioOutputMode = VideoAudioOutputMode.None;
 		m_VideoPlayer.clip = m_VideoClip;
-		m_VideoPlayer.playOnAwake = m_PlayOnAwake;
+		m_VideoPlayer.playOnAwake = false;
 		m_VideoPlayer.isLooping = m_IsLooping;
 		m_VideoPlayer.aspectRatio = m_AspectRatio;
-		if (m_VideoPlayer.playOnAwake)
+		m_VideoPlayer.errorReceived += OnVideoPlayerError;
+		if (m_PlayOnAwake)
 		{
 			Play();
 		}
@@ -147,7 +170,7 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private void OnEnable()
 	{
-		if (m_VideoPlayer != null && m_VideoPlayer.playOnAwake)
+		if (m_VideoPlayer != null && m_PlayOnAwake)
 		{
 			Play();
 		}
@@ -155,14 +178,23 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private void OnDisable()
 	{
-		Stop();
+		if (m_Initialized)
+		{
+			m_IsVideoPlayerPreparePending = false;
+			CompleteOpening();
+			Stop();
+		}
 	}
 
 	public void SetClip(VideoClip clip, SoundStateType soundStateType, bool prepareVideo, string soundStartEventName, string soundStopEventName)
 	{
 		ResetValues();
 		m_VideoClip = clip;
-		m_VideoPlayer.clip = m_VideoClip;
+		m_IsVideoPlayerPreparePending = false;
+		if (!ShouldDeferVideoPlayerCalls)
+		{
+			SetVideoPlayerClip();
+		}
 		m_SoundStartEventName = (soundStartEventName.IsNullOrEmpty() ? null : soundStartEventName);
 		m_SoundStopEventName = (soundStopEventName.IsNullOrEmpty() ? null : soundStopEventName);
 		m_HasAudio = m_SoundStartEventName != null;
@@ -171,7 +203,7 @@ public class VideoPlayerHelper : MonoBehaviour
 		{
 			Prepare();
 		}
-		if (m_VideoPlayer.playOnAwake)
+		if (m_PlayOnAwake)
 		{
 			Play();
 		}
@@ -190,14 +222,93 @@ public class VideoPlayerHelper : MonoBehaviour
 	{
 		if (TryCreateRenderTexture())
 		{
-			m_VideoPlayer.Prepare();
+			if (ShouldDeferVideoPlayerCalls)
+			{
+				m_IsVideoPlayerPreparePending = true;
+			}
+			else
+			{
+				PrepareVideoPlayer();
+			}
 		}
 	}
 
 	public void Stop()
 	{
-		m_VideoPlayer.Stop();
+		if (ShouldDeferVideoPlayerCalls)
+		{
+			m_IsVideoPlayerStopPending = true;
+		}
+		else
+		{
+			StopVideoPlayer();
+		}
+		m_IsVideoPlayerPreparePending = false;
 		ResetValues();
+	}
+
+	private void PrepareVideoPlayer()
+	{
+		m_VideoPlayer.Prepare();
+		m_IsVideoPlayerOpening = m_VideoPlayer.isActiveAndEnabled && !m_VideoPlayer.isPrepared;
+	}
+
+	private void PlayVideoPlayer()
+	{
+		m_VideoPlayer.Play();
+		m_IsVideoPlayerOpening = m_VideoPlayer.isActiveAndEnabled && !m_VideoPlayer.isPrepared;
+	}
+
+	private void StopVideoPlayer()
+	{
+		m_VideoPlayer.Stop();
+		m_IsVideoPlayerOpening = false;
+	}
+
+	private void SetVideoPlayerClip()
+	{
+		if (m_VideoPlayer.clip != m_VideoClip)
+		{
+			m_IsVideoPlayerOpening = false;
+		}
+		m_VideoPlayer.clip = m_VideoClip;
+	}
+
+	private void OnVideoPlayerError(VideoPlayer source, string message)
+	{
+		if (m_IsVideoPlayerOpening)
+		{
+			CompleteOpening();
+		}
+	}
+
+	private void CompleteOpening()
+	{
+		m_IsVideoPlayerOpening = false;
+		ApplyPendingVideoPlayerCalls();
+	}
+
+	private void ApplyPendingVideoPlayerCalls()
+	{
+		bool flag = m_VideoPlayer.clip != m_VideoClip;
+		if (m_IsVideoPlayerStopPending || flag)
+		{
+			StopVideoPlayer();
+		}
+		m_IsVideoPlayerStopPending = false;
+		if (flag)
+		{
+			SetVideoPlayerClip();
+		}
+		if (m_RenderTexture != null)
+		{
+			m_VideoPlayer.targetTexture = m_RenderTexture;
+		}
+		if (m_IsVideoPlayerPreparePending)
+		{
+			m_IsVideoPlayerPreparePending = false;
+			PrepareVideoPlayer();
+		}
 	}
 
 	private void ResetValues()
@@ -239,12 +350,12 @@ public class VideoPlayerHelper : MonoBehaviour
 	private bool TryCreateRenderTexture()
 	{
 		ReleaseRenderTexture();
-		VideoClip clip = m_VideoPlayer.clip;
-		if (clip == null)
+		VideoClip videoClip = m_VideoClip;
+		if (videoClip == null)
 		{
 			return false;
 		}
-		m_RenderTexture = new RenderTexture((int)clip.width, (int)clip.height, 0, RenderTextureFormat.ARGB32);
+		m_RenderTexture = new RenderTexture((int)videoClip.width, (int)videoClip.height, 0, RenderTextureFormat.ARGB32);
 		RenderTexture active = RenderTexture.active;
 		RenderTexture.active = m_RenderTexture;
 		GL.Clear(clearDepth: true, clearColor: true, Color.black);
@@ -255,7 +366,10 @@ public class VideoPlayerHelper : MonoBehaviour
 			return false;
 		}
 		m_RawImage.texture = m_RenderTexture;
-		m_VideoPlayer.targetTexture = m_RenderTexture;
+		if (!ShouldDeferVideoPlayerCalls)
+		{
+			m_VideoPlayer.targetTexture = m_RenderTexture;
+		}
 		return true;
 	}
 
@@ -280,9 +394,9 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private void PlayVideo()
 	{
-		if (m_Play && !m_IsVideoLaunched && (!m_HasAudio || m_IsAudioPrepared))
+		if (m_Play && !m_IsVideoLaunched && !ShouldDeferVideoPlayerCalls && (!m_HasAudio || m_IsAudioPrepared))
 		{
-			m_VideoPlayer.Play();
+			PlayVideoPlayer();
 			SetDefaultVideoPlaybackSpeed();
 			m_PlayStartTime = Game.Instance.Player.RealTime;
 			m_VideoDuration = m_VideoPlayer.clip.length;
@@ -292,7 +406,7 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	private void PlayAudio()
 	{
-		if (!m_Play || !m_VideoPlayer.isPrepared || !m_HasAudio || !m_IsAudioPrepared || m_IsAudioLaunched)
+		if (!m_Play || !m_IsVideoLaunched || !m_VideoPlayer.isPrepared || !m_HasAudio || !m_IsAudioPrepared || m_IsAudioLaunched)
 		{
 			return;
 		}
@@ -336,6 +450,10 @@ public class VideoPlayerHelper : MonoBehaviour
 
 	public void Update()
 	{
+		if (m_IsVideoPlayerOpening && m_VideoPlayer.isPrepared)
+		{
+			CompleteOpening();
+		}
 		PrepareAudio();
 		PlayVideo();
 		PlayAudio();

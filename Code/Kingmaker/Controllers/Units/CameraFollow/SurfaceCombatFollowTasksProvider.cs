@@ -22,13 +22,16 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.UnitLogic.Squads;
 using Kingmaker.Utility;
 using Kingmaker.View;
+using Kingmaker.View.Mechanics;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
 
 namespace Kingmaker.Controllers.Units.CameraFollow;
 
-public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, ISubscriber<IMechanicEntity>, ISubscriber, IContinueTurnHandler, IInterruptTurnStartHandler, IWarhammerAttackHandler, IUnitCommandStartHandler, IUnitCommandEndHandler, IUnitDeathHandler, IUnitCommandActHandler, ICameraFocusTargetHandler, IInterruptTurnContinueHandler
+public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, ISubscriber<IMechanicEntity>, ISubscriber, IContinueTurnHandler, IInterruptTurnStartHandler, IWarhammerAttackHandler, IUnitCommandStartHandler, IUnitCommandEndHandler, IUnitDeathHandler, IUnitCommandActHandler, ICameraFocusTargetHandler, ICameraFocusOnEntityHandler, IInterruptTurnContinueHandler
 {
+	private const int FocusOnEntityPriority = 100;
+
 	private readonly Action<ICameraFollowTask, bool, float> m_AddTask;
 
 	private bool m_IsCommandInAction;
@@ -404,6 +407,35 @@ public class SurfaceCombatFollowTasksProvider : IDisposable, ITurnStartHandler, 
 			cameraFollowTaskContext2.Params = CameraFollowSettings.NewTurn;
 			CameraScrollToTask task = new CameraScrollToTask(CameraFollowHelper.GetTaskParamsEntry(cameraFollowTaskContext2.Params, cameraFollowTaskContext2.IsMelee), mechanicEntity, mechanicEntity.Position, 100);
 			AddTask(task, checkOnScreen: false);
+		}
+	}
+
+	public void HandleCameraFocusOnEntity(float flyTime, float observeTime)
+	{
+		if (IsTurnBased)
+		{
+			MechanicEntity mechanicEntity = EventInvokerExtensions.MechanicEntity;
+			if (mechanicEntity != null)
+			{
+				Game.Instance.CameraController?.Follower?.Release();
+				CameraFollowTaskParamsEntry taskParamsEntry = CameraFollowHelper.GetTaskParamsEntry(CameraFollowSettings.NewTurn, isMelee: false);
+				CameraFollowTaskParamsEntry taskParams = new CameraFollowTaskParamsEntry
+				{
+					CameraObserveTime = observeTime,
+					TimeScale = taskParamsEntry.TimeScale,
+					CameraFlyParams = new CameraFlyAnimationParams
+					{
+						MaxTime = flyTime,
+						AutoSpeed = true,
+						AnimationCurve = taskParamsEntry.CameraFlyParams.AnimationCurve
+					}
+				};
+				MechanicEntityView view = mechanicEntity.View;
+				UnityEngine.Object @object = view;
+				Vector3 value = (((object)@object != null && @object != null) ? view.ViewTransform.position : mechanicEntity.Position);
+				m_AddTask?.Invoke(new CameraScrollToTask(taskParams, mechanicEntity, value, 100), arg2: false, 0f);
+				RequestTurnStartFocus();
+			}
 		}
 	}
 }

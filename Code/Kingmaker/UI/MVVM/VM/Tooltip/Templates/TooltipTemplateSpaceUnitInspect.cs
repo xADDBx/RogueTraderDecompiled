@@ -201,7 +201,7 @@ public class TooltipTemplateSpaceUnitInspect : TooltipBaseTemplate
 	[CanBeNull]
 	private static ItemEntityStarshipWeapon GetEvasionNeutralWeapon(StarshipEntity attacker)
 	{
-		return attacker.Hull.Weapons.FirstOrDefault((ItemEntityStarshipWeapon w) => !w.IsAEAmmo && !w.Ammo.Blueprint.IsIgnoreEvasion);
+		return attacker.Hull.Weapons.FirstOrDefault((ItemEntityStarshipWeapon w) => w.Ammo != null && !w.IsAEAmmo && !w.Ammo.Blueprint.IsIgnoreEvasion);
 	}
 
 	private void HitAndCritChance(List<ITooltipBrick> bricks)

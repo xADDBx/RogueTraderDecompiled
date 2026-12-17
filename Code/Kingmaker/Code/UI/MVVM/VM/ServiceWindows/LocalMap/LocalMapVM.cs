@@ -156,7 +156,7 @@ public class LocalMapVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposab
 		Vector3 worldPos = WarhammerLocalMapRenderer.Instance.ViewportToWorldPoint(viewPortPos);
 		if (!LocalMapModel.IsInCurrentArea(worldPos))
 		{
-			worldPos = Game.Instance.CurrentlyLoadedAreaPart.Bounds.LocalMapBounds.ClosestPoint(worldPos);
+			worldPos = LocalMapModel.CurrentBounds.ClosestPoint(worldPos);
 		}
 		if (!canPing || !PhotonManager.Ping.CheckPingCoop(delegate
 		{

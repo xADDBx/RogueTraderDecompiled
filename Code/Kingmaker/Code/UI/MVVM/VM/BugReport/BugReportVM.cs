@@ -142,7 +142,7 @@ public class BugReportVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 
 	private void HideDrawing()
 	{
-		m_BugReportDrawingVM.Value?.Dispose();
+		DisposeAndRemove(m_BugReportDrawingVM);
 	}
 
 	public void ShowDuplicates()
@@ -152,7 +152,7 @@ public class BugReportVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposa
 
 	private void HideDuplicates()
 	{
-		m_BugReportDuplicatesVM.Value?.Dispose();
+		DisposeAndRemove(m_BugReportDuplicatesVM);
 	}
 
 	protected override void DisposeImplementation()

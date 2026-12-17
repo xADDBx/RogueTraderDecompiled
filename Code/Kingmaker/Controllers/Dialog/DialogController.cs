@@ -1230,6 +1230,10 @@ public class DialogController : IControllerTick, IController, IControllerStart, 
 
 	public void OnStop()
 	{
+		if (CameraRig != null)
+		{
+			CameraRig.SetViewportOffset(Vector2.zero);
+		}
 		if (m_CurrentSpeakerAnimation != null)
 		{
 			m_CurrentSpeakerAnimation.Release();

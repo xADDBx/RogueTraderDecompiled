@@ -638,7 +638,7 @@ public class UnitViewHandsEquipment
 		{
 			int i = 0;
 			bool flag = false;
-			if (!Character.PeacefulMode && !Character.ForbidBeltItemVisualization)
+			if (!Character.PeacefulMode && !Character.ForbidBeltItemVisualization && !HiddenByCutscene)
 			{
 				foreach (UsableSlot item in from s in Owner.Body.QuickSlots
 					where s.HasItem && (bool)s.Item.Blueprint.BeltItemPrefab
@@ -1014,7 +1014,11 @@ public class UnitViewHandsEquipment
 
 	public void UpdateVisibility(bool isVisible)
 	{
-		if ((HiddenByCutscene && isVisible) || !Active)
+		if (HiddenByCutscene)
+		{
+			isVisible = false;
+		}
+		if (!Active)
 		{
 			return;
 		}

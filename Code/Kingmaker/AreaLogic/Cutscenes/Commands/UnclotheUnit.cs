@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
@@ -13,6 +12,8 @@ namespace Kingmaker.AreaLogic.Cutscenes.Commands;
 [TypeId("ba6d4f6d238af3d419709dc7fdc422eb")]
 public class UnclotheUnit : CommandBase
 {
+	private const string LogTag = "UnclotheUnit";
+
 	[SerializeReference]
 	public AbstractUnitEvaluator Unit;
 
@@ -24,11 +25,11 @@ public class UnclotheUnit : CommandBase
 		{
 			if (ClotheON)
 			{
-				Clothe(unit, avatar);
+				UnitUnclotheUtility.Clothe(unit, avatar, "UnclotheUnit");
 			}
 			else
 			{
-				Unclothe(unit, avatar);
+				UnitUnclotheUtility.Unclothe(unit, avatar, "UnclotheUnit");
 			}
 		}
 	}
@@ -47,7 +48,7 @@ public class UnclotheUnit : CommandBase
 		base.Interrupt(player);
 		if (TryGetUnit(out var unit, out var avatar))
 		{
-			Clothe(unit, avatar);
+			UnitUnclotheUtility.Clothe(unit, avatar, "UnclotheUnit");
 		}
 	}
 
@@ -78,76 +79,6 @@ public class UnclotheUnit : CommandBase
 			}
 			return false;
 		}
-		avatar = unit.View?.CharacterAvatar;
-		if (avatar == null)
-		{
-			PFLog.TechArt.Error("[UnclotheUnit] Character avatar not found for unit " + unit.CharacterName);
-			return false;
-		}
-		if (avatar.BakedCharacter != null)
-		{
-			PFLog.TechArt.Log("[UnclotheUnit] Skip baked character: " + unit.CharacterName);
-			return false;
-		}
-		if (UnitUnclotheUtility.ShouldSkipUnclothe(unit))
-		{
-			PFLog.TechArt.Log("[UnclotheUnit] Skip unit with mechadendrites: " + unit.CharacterName);
-			return false;
-		}
-		return true;
-	}
-
-	private static void Unclothe(BaseUnitEntity unit, Character avatar)
-	{
-		avatar.SavedBeforeCutsceneEquipment.Clear();
-		avatar.SavedBeforeCutsceneRampIndices.Clear();
-		avatar.SavedBeforeCutsceneEquipment.AddRange(avatar.EquipmentEntities);
-		avatar.SavedBeforeCutsceneRampIndices.AddRange(avatar.RampIndices);
-		if (!avatar.SavedBeforeCutsceneShowHelmAboveAll.HasValue)
-		{
-			avatar.SavedBeforeCutsceneShowHelmAboveAll = unit.UISettings.ShowHelmAboveAll;
-		}
-		avatar.UpdateHelmetVisibilityAboveAll(showHelmetAboveAll: false);
-		List<EquipmentEntity> nakedEquipmentEntities = UnitUnclotheUtility.GetNakedEquipmentEntities(unit, avatar, avatar);
-		avatar.RemoveAllEquipmentEntities();
-		foreach (EquipmentEntity item in nakedEquipmentEntities)
-		{
-			if (!UnitUnclotheUtility.IsUnderwear(item))
-			{
-				avatar.AddEquipmentEntity(item);
-				UnitUnclotheUtility.ApplySavedRamp(avatar, item);
-			}
-		}
-		EquipmentEntity targetUnderwear = UnitUnclotheUtility.GetTargetUnderwear(unit);
-		if (targetUnderwear != null)
-		{
-			avatar.AddEquipmentEntity(targetUnderwear);
-		}
-		UnitUnclotheUtility.AddAugmentEquipmentEntities(unit, avatar);
-		unit.View.HandsEquipment.UpdateVisibility(isVisible: false);
-		unit.View.HandsEquipment.HiddenByCutscene = true;
-		PFLog.TechArt.Log("[UnclotheUnit] Unclothed " + unit.CharacterName + ": " + $"{avatar.SavedBeforeCutsceneEquipment.Count} -> {avatar.EquipmentEntities.Count} EE");
-	}
-
-	private static void Clothe(BaseUnitEntity unit, Character avatar)
-	{
-		if (!avatar.SavedBeforeCutsceneShowHelmAboveAll.HasValue)
-		{
-			PFLog.TechArt.Log("[UnclotheUnit] Skip clothe, " + unit.CharacterName + " is not unclothed");
-			return;
-		}
-		avatar.UpdateHelmetVisibilityAboveAll(avatar.SavedBeforeCutsceneShowHelmAboveAll.Value);
-		avatar.SavedBeforeCutsceneShowHelmAboveAll = null;
-		avatar.RemoveAllEquipmentEntities();
-		avatar.RestoreEquipment();
-		foreach (EquipmentEntity item in avatar.SavedBeforeCutsceneEquipment)
-		{
-			UnitUnclotheUtility.ApplySavedRamp(avatar, item);
-		}
-		unit.View.UpdateBodyEquipmentModel();
-		avatar.IsDirty = true;
-		unit.View.HandsEquipment.HiddenByCutscene = false;
-		unit.View.HandsEquipment.UpdateVisibility(isVisible: true);
-		PFLog.TechArt.Log($"[UnclotheUnit] Clothed {unit.CharacterName}: {avatar.EquipmentEntities.Count} EE");
+		return UnitUnclotheUtility.TryGetUnclotheAvatar(unit, "UnclotheUnit", out avatar);
 	}
 }

@@ -8,6 +8,7 @@ using Kingmaker.UI.Models.Log.GameLogCntxt;
 using Kingmaker.UI.MVVM.View.ShipCustomization.Console;
 using Owlcat.Runtime.UI.ConsoleTools.GamepadInput;
 using Owlcat.Runtime.UI.ConsoleTools.HintTool;
+using Owlcat.Runtime.UniRx;
 using Rewired;
 using UniRx;
 using UnityEngine;
@@ -22,12 +23,23 @@ public class ShipHealthAndRepairConsoleView : ShipHealthAndRepairBaseView, IStar
 
 	private readonly ReactiveProperty<bool> m_ShipIsMoving = new ReactiveProperty<bool>();
 
-	public void AddInput(InputLayer inputLayer)
+	public void AddInput(InputLayer inputLayer, IReadOnlyReactiveProperty<bool> mapInputFree = null)
 	{
+		IReadOnlyReactiveProperty<bool> readOnlyReactiveProperty;
+		if (mapInputFree != null)
+		{
+			readOnlyReactiveProperty = base.ViewModel.CanRepair.And(mapInputFree).ToReactiveProperty();
+		}
+		else
+		{
+			IReadOnlyReactiveProperty<bool> canRepair = base.ViewModel.CanRepair;
+			readOnlyReactiveProperty = canRepair;
+		}
+		IReadOnlyReactiveProperty<bool> readOnlyReactiveProperty2 = readOnlyReactiveProperty;
 		AddDisposable(m_RepairHint.Bind(inputLayer.AddButton(delegate
 		{
 			TryRepair();
-		}, 10, base.ViewModel.CanRepair, InputActionEventType.ButtonJustLongPressed)));
+		}, 10, readOnlyReactiveProperty2, InputActionEventType.ButtonJustLongPressed)));
 		m_RepairHint.SetLabel(UIStrings.Instance.SystemMap.RepairHullSimple);
 	}
 

@@ -46,6 +46,10 @@ public class Cutscene : Gate, ICutscene
 	[ShowIf("LockControl")]
 	public bool ShowPets;
 
+	[KDB("Если стоит галочка, то катсцена начнется только после полного окончания каста текущей абилки. Цепочка абилок ждётся целиком.\nВо избежание возможных зависаний, ожидание ограничено таймаутом в 10с с последнего каста.")]
+	[ShowIf("LockControl")]
+	public bool WaitForExecutingAbilityEnd;
+
 	public bool ShowOverlay;
 
 	[Tooltip("Usually if unit is Marked by cutscene, Roaming is disabled. This option allows Roaming to remain enabled even if unit is Marked by this cutscene (other cutscenes may still prevent unit from roaming).")]

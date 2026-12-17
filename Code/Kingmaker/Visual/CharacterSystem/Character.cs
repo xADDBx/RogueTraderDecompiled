@@ -1394,7 +1394,7 @@ public class Character : RegisteredBehaviour, IUpdatable
 			item3.Deconstruct(out var key, out var value);
 			BodyPart bodyPart2 = key;
 			EquipmentEntity entity = value;
-			List<BodyPart> bodyParts = (UsesAugmentationAtlas(entity) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+			List<BodyPart> list2 = (UsesAugmentationAtlas(entity) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
 			if (entity.ShowLowerMaterials)
 			{
 				foreach (EquipmentEntity item4 in from ee in m_ProxyEquipmentEntities
@@ -1404,12 +1404,15 @@ public class Character : RegisteredBehaviour, IUpdatable
 				{
 					if (!ShouldHideEquipmentEntity(item4) && !IsHelmetThatShouldBeHidden(item4))
 					{
-						List<BodyPart> bodyParts2 = (UsesAugmentationAtlas(item4) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
-						AddBodyParts(bodyParts2, bodyPart2.Type, item4);
+						List<BodyPart> list3 = (UsesAugmentationAtlas(item4) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+						if (list3 == list2)
+						{
+							AddBodyParts(list3, bodyPart2.Type, item4);
+						}
 					}
 				}
 			}
-			AddBodyParts(bodyParts, bodyPart2.Type, entity);
+			AddBodyParts(list2, bodyPart2.Type, entity);
 			if (IsPinnedBodyPart(entity, bodyPart2.Type))
 			{
 				continue;
@@ -1421,8 +1424,11 @@ public class Character : RegisteredBehaviour, IUpdatable
 			{
 				if (!ShouldHideEquipmentEntity(item5) && !IsHelmetThatShouldBeHidden(item5))
 				{
-					List<BodyPart> bodyParts3 = (UsesAugmentationAtlas(item5) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
-					AddBodyParts(bodyParts3, bodyPart2.Type, item5);
+					List<BodyPart> list4 = (UsesAugmentationAtlas(item5) ? m_AugOverlayBodyParts : m_OverlayBodyParts);
+					if (list4 == list2)
+					{
+						AddBodyParts(list4, bodyPart2.Type, item5);
+					}
 				}
 			}
 		}
@@ -2275,17 +2281,25 @@ public class Character : RegisteredBehaviour, IUpdatable
 		{
 			return list;
 		}
-		BodyPartType[] array = new BodyPartType[3]
+		BodyPartType[] obj = new BodyPartType[3]
 		{
 			BodyPartType.Forearms,
 			BodyPartType.Hands,
 			BodyPartType.UpperArms
 		};
+		bool leftWristAug = false;
+		bool rightWristAug = false;
+		BodyPartType[] array = obj;
 		foreach (BodyPartType armType in array)
 		{
 			BodyPartType augRightType = ((armType == BodyPartType.Forearms) ? BodyPartType.ForearmAugRight : ((armType == BodyPartType.Hands) ? BodyPartType.HandsAugRight : BodyPartType.UpperArmsAugRight));
 			bool flag2 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Left && kvp.Key.Type == armType);
 			bool flag3 = geometryBodyParts.Any((KeyValuePair<BodyPart, EquipmentEntity> kvp) => (kvp.Value.IsAugmentation && kvp.Value.AugmentationArmSide == EquipmentEntity.AugmentArmSide.Right && kvp.Key.Type == armType) || kvp.Key.Type == augRightType || (IsRightArmReplacementPart(kvp.Value, kvp.Key.Type) && GetRightArmReplacementArmType(kvp.Key.Type) == armType));
+			if (armType != BodyPartType.UpperArms)
+			{
+				leftWristAug |= flag2;
+				rightWristAug |= flag3;
+			}
 			if (!flag2 && !flag3)
 			{
 				PFLog.TechArt.Log($"[EditAugmentationArmMesh] Type={armType}: no aug coverage for this type — non-aug body parts kept intact");
@@ -2303,11 +2317,11 @@ public class Character : RegisteredBehaviour, IUpdatable
 				CutArmBodyPartsOfType(geometryBodyParts, armType2, left, right, list);
 			}
 		}
-		if (flag)
+		if (leftWristAug || rightWristAug)
 		{
-			CutArmBodyPartsOfType(geometryBodyParts, BodyPartType.Cuffs, cutLeft: false, cutRight: true, list);
+			CutArmBodyPartsOfType(geometryBodyParts, BodyPartType.Cuffs, leftWristAug, rightWristAug, list);
 			foreach (BodyPart item in (from kvp in geometryBodyParts
-				where kvp.Key.Type == BodyPartType.CuffR && !UsesAugmentationAtlas(kvp.Value)
+				where !UsesAugmentationAtlas(kvp.Value) && ((leftWristAug && kvp.Key.Type == BodyPartType.CuffL) || (rightWristAug && kvp.Key.Type == BodyPartType.CuffR))
 				select kvp.Key).ToList())
 			{
 				geometryBodyParts.Remove(item);

@@ -42,7 +42,7 @@ public class UnitJoinedCombatTrigger : UnitFactComponentDelegate, IUnitCombatHan
 
 	public void HandleTurnBasedModeSwitched(bool isTurnBased)
 	{
-		if (isTurnBased)
+		if (base.Owner.IsInGame && !base.Owner.IsPreviewUnit && isTurnBased)
 		{
 			RunActions();
 		}

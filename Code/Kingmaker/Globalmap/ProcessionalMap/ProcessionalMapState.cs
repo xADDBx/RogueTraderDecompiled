@@ -40,6 +40,9 @@ public class ProcessionalMapState : IHashable
 	private readonly Dictionary<BlueprintProcessionalMapObject, string> m_NameOverrides = new Dictionary<BlueprintProcessionalMapObject, string>();
 
 	[JsonProperty]
+	private readonly Dictionary<BlueprintProcessionalMapObject, ProcessionalMapObjectContent> m_ContentOverrides = new Dictionary<BlueprintProcessionalMapObject, ProcessionalMapObjectContent>();
+
+	[JsonProperty]
 	private readonly List<string> m_RevealedRoutes = new List<string>();
 
 	[JsonProperty]
@@ -171,6 +174,30 @@ public class ProcessionalMapState : IHashable
 		}
 	}
 
+	public ProcessionalMapObjectContent? GetContentOverride([CanBeNull] BlueprintProcessionalMapObject mapObject)
+	{
+		if (mapObject == null || !m_ContentOverrides.TryGetValue(mapObject, out var value))
+		{
+			return null;
+		}
+		return value;
+	}
+
+	public void SetContentOverride([CanBeNull] BlueprintProcessionalMapObject mapObject, ProcessionalMapObjectContent? content)
+	{
+		if (mapObject != null)
+		{
+			if (content.HasValue)
+			{
+				m_ContentOverrides[mapObject] = content.Value;
+			}
+			else
+			{
+				m_ContentOverrides.Remove(mapObject);
+			}
+		}
+	}
+
 	public virtual Hash128 GetHash128()
 	{
 		Hash128 result = default(Hash128);
@@ -214,13 +241,29 @@ public class ProcessionalMapState : IHashable
 			}
 			result.Append(ref val8);
 		}
+		Dictionary<BlueprintProcessionalMapObject, ProcessionalMapObjectContent> contentOverrides = m_ContentOverrides;
+		if (contentOverrides != null)
+		{
+			int val11 = 0;
+			foreach (KeyValuePair<BlueprintProcessionalMapObject, ProcessionalMapObjectContent> item3 in contentOverrides)
+			{
+				Hash128 hash3 = default(Hash128);
+				Hash128 val12 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(item3.Key);
+				hash3.Append(ref val12);
+				ProcessionalMapObjectContent obj3 = item3.Value;
+				Hash128 val13 = UnmanagedHasher<ProcessionalMapObjectContent>.GetHash128(ref obj3);
+				hash3.Append(ref val13);
+				val11 ^= hash3.GetHashCode();
+			}
+			result.Append(ref val11);
+		}
 		List<string> revealedRoutes = m_RevealedRoutes;
 		if (revealedRoutes != null)
 		{
 			for (int i = 0; i < revealedRoutes.Count; i++)
 			{
-				Hash128 val11 = StringHasher.GetHash128(revealedRoutes[i]);
-				result.Append(ref val11);
+				Hash128 val14 = StringHasher.GetHash128(revealedRoutes[i]);
+				result.Append(ref val14);
 			}
 		}
 		return result;

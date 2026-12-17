@@ -63,7 +63,7 @@ public static class CombatEngagementHelper
 		return ListPool<EntityRef<BaseUnitEntity>>.Claim();
 	}
 
-	private static void ReleaseList(List<EntityRef<BaseUnitEntity>> list)
+	public static void ReleaseList(List<EntityRef<BaseUnitEntity>> list)
 	{
 		ListPool<EntityRef<BaseUnitEntity>>.Release(list);
 	}
@@ -103,7 +103,7 @@ public static class CombatEngagementHelper
 		foreach (CustomGridNodeBase item in GridAreaHelper.GetNodesSpiralAround(currentUnwalkableNode, unit.SizeRect, 1))
 		{
 			BaseUnitEntity unit2 = item.GetUnit();
-			if (unit2 != null && (predicate == null || predicate(unit2)))
+			if (unit2 != null && !list.Contains(unit2) && (predicate == null || predicate(unit2)))
 			{
 				list.Add(unit2);
 			}

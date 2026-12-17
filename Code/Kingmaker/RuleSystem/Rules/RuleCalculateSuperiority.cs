@@ -59,10 +59,6 @@ public class RuleCalculateSuperiority : RulebookTargetEvent
 		PartUnitBody optional = ((MechanicEntity)Target).GetOptional<PartUnitBody>();
 		int num2 = ((optional != null && optional.PrimaryHand.MaybeWeapon?.Blueprint.IsMelee == true) ? Math.Max(0, (int)(Target.Size - 4)) : 0);
 		ResultSuperiorityNumber = num - num2;
-		if (base.InitiatorUnit.HasMechanicFeature(MechanicsFeatureType.HiveOutnumber) && ResultSuperiorityNumber > 0)
-		{
-			ResultSuperiorityNumber++;
-		}
 		if (base.TargetUnit != null && base.TargetUnit != Game.Instance.DefaultUnit && base.InitiatorUnit != null)
 		{
 			foreach (BaseUnitEntity engagedByUnit in base.TargetUnit.GetEngagedByUnits())
@@ -78,6 +74,17 @@ public class RuleCalculateSuperiority : RulebookTargetEvent
 				{
 					ResultSuperiorityNumber -= Math.Max(1, (int)(engagedByUnit2.Size - 3));
 				}
+			}
+		}
+		if (ResultSuperiorityNumber > 0)
+		{
+			if (base.ConcreteInitiator.HasMechanicFeature(MechanicsFeatureType.HiveOutnumber))
+			{
+				ResultSuperiorityNumber++;
+			}
+			if (base.ConcreteTarget.HasMechanicFeature(MechanicsFeatureType.HiveOutnumber))
+			{
+				ResultSuperiorityNumber--;
 			}
 		}
 		BaseUnitEntity targetUnit = base.TargetUnit;

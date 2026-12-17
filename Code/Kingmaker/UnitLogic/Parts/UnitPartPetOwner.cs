@@ -171,6 +171,19 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 		}
 	}
 
+	public void PlacePetIfLeftBehind()
+	{
+		if (PetUnit != null && IsPetFollowing && !PetIsDeactivated && !Game.Instance.TurnController.InCombat)
+		{
+			float repathDistance = Game.Instance.BlueprintRoot.Formations.FollowersFormation.RepathDistance;
+			if (!((PetUnit.Position - base.Owner.Position).sqrMagnitude <= repathDistance * repathDistance))
+			{
+				PetUnit.Commands.InterruptAllInterruptible();
+				PlacePet();
+			}
+		}
+	}
+
 	public void PlacePet()
 	{
 		if (!base.Owner.IsInGame)
@@ -289,11 +302,14 @@ public class UnitPartPetOwner : BaseUnitPart, IAreaHandler, ISubscriber, IUnitFa
 
 	public void HandleBeginPreparationTurn(bool canDeploy)
 	{
-		CustomGridNodeBase freeNodeAround = GetFreeNodeAround(base.Owner.CurrentUnwalkableNode);
-		if (freeNodeAround != null)
+		if (PetUnit != null && !PetIsDeactivated)
 		{
-			PetUnit.Commands.InterruptAllInterruptible();
-			PetUnit.Commands.AddToQueue(new UnitTeleportParams(freeNodeAround.Vector3Position, isSynchronized: false, interruptible: false));
+			CustomGridNodeBase freeNodeAround = GetFreeNodeAround(base.Owner.CurrentUnwalkableNode);
+			if (freeNodeAround != null)
+			{
+				PetUnit.Commands.InterruptAllInterruptible();
+				PetUnit.Commands.AddToQueue(new UnitTeleportParams(freeNodeAround.Vector3Position, isSynchronized: false, interruptible: false));
+			}
 		}
 	}
 

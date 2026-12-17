@@ -1102,6 +1102,10 @@ public static class AbilityDataHelper
 
 	private static void HandleAbilityConditionalActionForContourProvider([NotNull] AbilityData ability, [NotNull] Conditional conditional, [CanBeNull] ref AbilityExecutionContext context, Vector3 casterPosition, [CanBeNull] TargetWrapper clickedTarget, List<IContourProvider> actionsOut, int castDepth)
 	{
+		if (!HasContourProvider(ability, conditional.IfTrue, castDepth) && !HasContourProvider(ability, conditional.IfFalse, castDepth))
+		{
+			return;
+		}
 		bool flag = false;
 		if (clickedTarget != null)
 		{
@@ -1118,6 +1122,55 @@ public static class AbilityDataHelper
 			}
 		}
 		CollectAbilityActionsContourProviders(ability, flag ? conditional.IfTrue : conditional.IfFalse, ref context, casterPosition, clickedTarget, actionsOut, castDepth);
+	}
+
+	private static bool HasContourProvider([NotNull] AbilityData ability, [CanBeNull] ActionList actions, int castDepth)
+	{
+		if (actions == null)
+		{
+			return false;
+		}
+		GameAction[] actions2 = actions.Actions;
+		foreach (GameAction gameAction in actions2)
+		{
+			GameAction gameAction2 = gameAction;
+			if (!(gameAction2 is Conditional conditional))
+			{
+				if (!(gameAction2 is ContextActionSavingThrow contextActionSavingThrow))
+				{
+					if (!(gameAction2 is ContextActionConditionalSaved contextActionConditionalSaved))
+					{
+						if (gameAction2 is ContextActionCastSpell contextActionCastSpell && castDepth < 1 && contextActionCastSpell.Spell != null)
+						{
+							foreach (AbilityEffectRunAction component in contextActionCastSpell.Spell.GetComponents<AbilityEffectRunAction>())
+							{
+								if (HasContourProvider(ability, component.Actions, castDepth + 1))
+								{
+									return true;
+								}
+							}
+						}
+						else if (gameAction is IContourProvider contourProvider && contourProvider.MatchesForPreview(ability))
+						{
+							return true;
+						}
+					}
+					else if (HasContourProvider(ability, contextActionConditionalSaved.Failed, castDepth) || HasContourProvider(ability, contextActionConditionalSaved.Succeed, castDepth))
+					{
+						return true;
+					}
+				}
+				else if (HasContourProvider(ability, contextActionSavingThrow.Actions, castDepth))
+				{
+					return true;
+				}
+			}
+			else if (HasContourProvider(ability, conditional.IfTrue, castDepth) || HasContourProvider(ability, conditional.IfFalse, castDepth))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static OrientedPatternData BuildCoreHighlight(OrientedPatternData core)

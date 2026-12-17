@@ -132,7 +132,7 @@ public class CommandBarkUnit : CommandBase
 		}
 		else if (value != null && value.LifeState.IsConscious)
 		{
-			commandData.BarkHandle = (SharedText ? BarkPlayer.Bark(value, SharedText.String, duration, TryPlayVoiceOver) : BarkPlayer.Bark(value, Text, duration));
+			commandData.BarkHandle = (SharedText ? BarkPlayer.Bark(value, SharedText.String, duration, TryPlayVoiceOver, null, synced: false) : BarkPlayer.Bark(value, Text, duration, null, null, synced: false));
 		}
 		commandData.Delay = CommandDurationShift;
 		commandData.StopPlaySignal = SignalService.Instance.RegisterNext();

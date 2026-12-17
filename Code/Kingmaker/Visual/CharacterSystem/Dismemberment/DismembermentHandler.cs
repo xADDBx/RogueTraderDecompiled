@@ -11,6 +11,8 @@ using Kingmaker.UnitLogic.Mechanics.Damage;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility.DotNetExtensions;
 using Kingmaker.Utility.Random;
+using Kingmaker.Visual.Animation.Kingmaker;
+using Kingmaker.Visual.Animation.Kingmaker.Actions;
 using Kingmaker.Visual.HitSystem;
 using Kingmaker.Visual.Particles;
 using UnityEngine;
@@ -198,7 +200,20 @@ public static class DismembermentHandler
 		{
 			deathType = DeathType.Animation;
 		}
+		if (deathType == DeathType.Animation && unit.View.RigidbodyController != null && !HasDeathAnimation(unit))
+		{
+			deathType = DeathType.RagDoll;
+		}
 		return deathType;
+	}
+
+	private static bool HasDeathAnimation(AbstractUnitEntity unit)
+	{
+		if (unit.View.AnimationManager?.GetAction(UnitAnimationType.Prone) is UnitAnimationActionProne unitAnimationActionProne)
+		{
+			return unitAnimationActionProne.HasFallingClip;
+		}
+		return true;
 	}
 
 	public static bool CanUseAnimation(AbstractUnitEntity unit)

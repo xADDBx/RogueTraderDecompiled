@@ -57,6 +57,10 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 	[SerializeField]
 	private DestructionStageSettings[] m_DestructionStages = new DestructionStageSettings[0];
 
+	[SerializeField]
+	[Tooltip("Fog of war tests the point this far from the object's pivot towards each revealer. Raise it when the pivot sits inside a fog of war blocker (wall, column), otherwise the object stays hidden in fog and cannot be selected.")]
+	private float m_FogOfWarFudgeRadius;
+
 	private new Collider[] m_Colliders;
 
 	private DestructionStage m_DestructionStage;
@@ -144,6 +148,18 @@ public class DestructibleEntityView : MapObjectView, IDestructionStagesManager
 	}
 
 	public override bool CanBeAttackedDirectly => m_CanBeAttackedDirectly;
+
+	public override float FogOfWarFudgeRadius
+	{
+		get
+		{
+			return m_FogOfWarFudgeRadius;
+		}
+		set
+		{
+			m_FogOfWarFudgeRadius = value;
+		}
+	}
 
 	public Vector3 OvertipPosition
 	{

@@ -153,11 +153,14 @@ public static class UIUtilityItem
 
 		public readonly bool CanEquip;
 
-		public RestrictionData(RestrictionItem restrictionItem, bool inverted, bool canEquip)
+		public readonly bool WithoutTitle;
+
+		public RestrictionData(RestrictionItem restrictionItem, bool inverted, bool canEquip, bool withoutTitle = false)
 		{
 			Inverted = inverted;
 			RestrictionItems = new List<RestrictionItem> { restrictionItem };
 			CanEquip = canEquip;
+			WithoutTitle = withoutTitle;
 		}
 
 		public RestrictionData(List<RestrictionItem> restrictionItems, bool inverted, bool canEquip)
@@ -473,47 +476,61 @@ public static class UIUtilityItem
 				{
 					if (!(component is EquipmentRestrictionMachineTrait equipmentRestrictionMachineTrait))
 					{
-						if (!(component is EquipmentRestrictionNoShield))
+						if (!(component is EquipmentRestrictionMainPlayer equipmentRestrictionMainPlayer))
 						{
-							if (component is EquipmentRestrictionAugmentTier)
+							if (!(component is EquipmentRestrictionNoShield))
 							{
+								if (component is EquipmentRestrictionAugmentTier)
+								{
+								}
+								continue;
 							}
-							continue;
-						}
-						string text = EquipmentRestrictionNoShield.FindEquippedShield(unit)?.Name;
-						if (!string.IsNullOrEmpty(text))
-						{
-							RestrictionItem restrictionItem = new RestrictionItem
+							string text = EquipmentRestrictionNoShield.FindEquippedShield(unit)?.Name;
+							if (!string.IsNullOrEmpty(text))
 							{
-								Key = text,
+								RestrictionItem restrictionItem = new RestrictionItem
+								{
+									Key = text,
+									Value = string.Empty,
+									MeetPrerequisite = false
+								};
+								data.Restrictions.Add(new RestrictionData(restrictionItem, inverted: true, canEquip: false));
+							}
+						}
+						else
+						{
+							bool flag = equipmentRestrictionMainPlayer.CanBeEquippedBy(unit);
+							RestrictionItem restrictionItem2 = new RestrictionItem
+							{
+								Key = UIStrings.Instance.Tooltips.OnlyRogueTraderCanEquip.Text,
 								Value = string.Empty,
-								MeetPrerequisite = false
+								MeetPrerequisite = flag
 							};
-							data.Restrictions.Add(new RestrictionData(restrictionItem, inverted: true, canEquip: false));
+							data.Restrictions.Insert(0, new RestrictionData(restrictionItem2, inverted: false, flag, withoutTitle: true));
 						}
 					}
 					else
 					{
 						string statText = UIUtility.GetStatText(StatType.MachineTrait);
-						RestrictionItem restrictionItem2 = new RestrictionItem
+						RestrictionItem restrictionItem3 = new RestrictionItem
 						{
 							Key = statText,
 							Value = equipmentRestrictionMachineTrait.MinRank.ToString(),
 							MeetPrerequisite = component.CanBeEquippedBy(unit)
 						};
-						data.Restrictions.Add(new RestrictionData(restrictionItem2, inverted: false, equipmentRestrictionMachineTrait.CanBeEquippedBy(unit)));
+						data.Restrictions.Add(new RestrictionData(restrictionItem3, inverted: false, equipmentRestrictionMachineTrait.CanBeEquippedBy(unit)));
 					}
 				}
 				else
 				{
 					string statText2 = UIUtility.GetStatText(equipmentRestrictionStat.Stat);
-					RestrictionItem restrictionItem3 = new RestrictionItem
+					RestrictionItem restrictionItem4 = new RestrictionItem
 					{
 						Key = statText2,
 						Value = equipmentRestrictionStat.MinValue.ToString(),
 						MeetPrerequisite = component.CanBeEquippedBy(unit)
 					};
-					data.Restrictions.Add(new RestrictionData(restrictionItem3, inverted: false, equipmentRestrictionStat.CanBeEquippedBy(unit)));
+					data.Restrictions.Add(new RestrictionData(restrictionItem4, inverted: false, equipmentRestrictionStat.CanBeEquippedBy(unit)));
 				}
 				continue;
 			}
@@ -543,13 +560,13 @@ public static class UIUtilityItem
 			string text2 = EquipmentRestrictionNoShield.FindBlockingItem(unit)?.Name;
 			if (!string.IsNullOrEmpty(text2))
 			{
-				RestrictionItem restrictionItem4 = new RestrictionItem
+				RestrictionItem restrictionItem5 = new RestrictionItem
 				{
 					Key = text2,
 					Value = string.Empty,
 					MeetPrerequisite = false
 				};
-				data.Restrictions.Add(new RestrictionData(restrictionItem4, inverted: true, canEquip: false));
+				data.Restrictions.Add(new RestrictionData(restrictionItem5, inverted: true, canEquip: false));
 			}
 		}
 	}

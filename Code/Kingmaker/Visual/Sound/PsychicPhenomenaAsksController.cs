@@ -1,15 +1,13 @@
 using System;
 using Kingmaker.Controllers.Enums;
 using Kingmaker.EntitySystem.Entities;
-using Kingmaker.EntitySystem.Interfaces;
-using Kingmaker.PubSubSystem;
 using Kingmaker.PubSubSystem.Core;
 using Kingmaker.PubSubSystem.Core.Interfaces;
 using Kingmaker.RuleSystem.Rules;
 
 namespace Kingmaker.Visual.Sound;
 
-public class PsychicPhenomenaAsksController : IUnitAsksController, IDisposable, IGlobalRulebookHandler<RuleCalculatePsychicPhenomenaEffect>, IRulebookHandler<RuleCalculatePsychicPhenomenaEffect>, ISubscriber, IGlobalRulebookSubscriber, IFakePsychicPhenomenaTrigger, ISubscriber<IBaseUnitEntity>
+public class PsychicPhenomenaAsksController : IUnitAsksController, IDisposable, IGlobalRulebookHandler<RuleCalculatePsychicPhenomenaEffect>, IRulebookHandler<RuleCalculatePsychicPhenomenaEffect>, ISubscriber, IGlobalRulebookSubscriber
 {
 	public PsychicPhenomenaAsksController()
 	{
@@ -47,11 +45,6 @@ public class PsychicPhenomenaAsksController : IUnitAsksController, IDisposable, 
 	public void OnEventDidTrigger(RuleCalculatePsychicPhenomenaEffect evt)
 	{
 		TryTriggerAsk(evt.IsPsychicPhenomena, evt.IsPerilsOfTheWarp);
-	}
-
-	public void HandleFakePsychicPhenomena(bool isPsychicPhenomena, bool isPerilsOfTheWarp)
-	{
-		TryTriggerAsk(isPsychicPhenomena, isPerilsOfTheWarp);
 	}
 
 	private void TryTriggerAsk(bool isPsychicPhenomena, bool isPerilsOfTheWarp)

@@ -22,6 +22,17 @@ public class QuestNotificationQuestVM : VMBase
 		Description = ((quest.State == QuestState.Completed && quest.Blueprint.CompletionText.IsSet()) ? quest.Blueprint.CompletionText : quest.Blueprint.Description);
 	}
 
+	public static QuestNotificationQuestVM FromQuestState(Quest quest)
+	{
+		return new QuestNotificationQuestVM(quest, quest.State switch
+		{
+			QuestState.Completed => QuestNotificationState.Completed, 
+			QuestState.Failed => QuestNotificationState.Failed, 
+			QuestState.Postponed => QuestNotificationState.Postponed, 
+			_ => QuestNotificationState.Updated, 
+		});
+	}
+
 	public void SetCurrentQuest()
 	{
 		JournalHelper.ChangeCurrentQuest(Quest);

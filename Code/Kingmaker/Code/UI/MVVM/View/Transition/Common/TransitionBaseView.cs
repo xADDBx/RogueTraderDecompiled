@@ -79,7 +79,7 @@ public class TransitionBaseView : ViewBase<TransitionVM>
 
 	public void SetBeamOnCurrentLocation()
 	{
-		TransitionLegendButtonVM transitionLegendButtonVM = base.ViewModel.ObjectsList.FirstOrDefault((TransitionLegendButtonVM o) => o.IsVisible && o.TransitionEntryVM.IsCurrentlyLocation);
+		TransitionLegendButtonVM transitionLegendButtonVM = base.ViewModel.ObjectsList.FirstOrDefault((TransitionLegendButtonVM o) => o.IsVisible && o.TransitionEntryVM.IsCurrentlyLocation) ?? base.ViewModel.ObjectsList.FirstOrDefault((TransitionLegendButtonVM o) => o.IsVisible);
 		if (transitionLegendButtonVM != null)
 		{
 			transitionLegendButtonVM.IsHover.Value = true;

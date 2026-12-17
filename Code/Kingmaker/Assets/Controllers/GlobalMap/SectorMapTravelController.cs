@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.AreaLogic.Etudes;
 using Kingmaker.Blueprints;
@@ -166,6 +167,15 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 			return false;
 		}
 		return etudeTriggerActionInWarpDelayed.TimeToStart == EtudeTriggerActionInWarpDelayed.TimeToStartAction.AfterTravelFinished;
+	}
+
+	private static bool IsOwnerEtudePlaying(BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> trigger)
+	{
+		if (trigger.Get()?.OwnerBlueprint is BlueprintEtude blueprint)
+		{
+			return Game.Instance.Player.EtudesSystem.Etudes.Get(blueprint)?.IsPlaying ?? false;
+		}
+		return false;
 	}
 
 	private bool TryRunRandomEncounter()
@@ -365,7 +375,6 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		}
 		else if (warpTravelState.TriggeredEtude != null)
 		{
-			warpTravelState.EtudesInWarpQueue.Remove(Game.Instance.Player.WarpTravelState.TriggeredEtude);
 			warpTravelState.TriggeredEtude = null;
 		}
 		EventBus.RaiseEvent((ISectorMapObjectEntity)m_From, (Action<ISectorMapWarpTravelHandler>)delegate(ISectorMapWarpTravelHandler h)
@@ -429,7 +438,9 @@ public class SectorMapTravelController : IControllerEnable, IController, IContro
 		int num = ((passage.CurrentDifficulty == SectorMapPassageEntity.PassageDifficulty.Deadly) ? 20 : int.MinValue);
 		EtudeTriggerActionInWarpDelayed result = null;
 		int num2 = int.MinValue;
-		foreach (BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> item in Game.Instance.Player.WarpTravelState.EtudesInWarpQueue)
+		List<BlueprintComponentReference<EtudeTriggerActionInWarpDelayed>> etudesInWarpQueue = Game.Instance.Player.WarpTravelState.EtudesInWarpQueue;
+		etudesInWarpQueue.RemoveAll((BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> etudeRef) => !IsOwnerEtudePlaying(etudeRef));
+		foreach (BlueprintComponentReference<EtudeTriggerActionInWarpDelayed> item in etudesInWarpQueue)
 		{
 			EtudeTriggerActionInWarpDelayed etudeTriggerActionInWarpDelayed = item.Get();
 			if (etudeTriggerActionInWarpDelayed.TriggerType == EtudeTriggerActionInWarpDelayed.EventType.OncePerTravel && etudeTriggerActionInWarpDelayed.Priority > num2 && etudeTriggerActionInWarpDelayed.Priority > num)

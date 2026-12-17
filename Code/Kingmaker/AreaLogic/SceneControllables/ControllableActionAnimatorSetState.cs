@@ -10,6 +10,7 @@ namespace Kingmaker.AreaLogic.SceneControllables;
 [TypeId("069b9553e9bf4011ad8e4a10e67e805c")]
 public class ControllableActionAnimatorSetState : GameAction
 {
+	[ControllableAnimatorState("IdOfObject")]
 	public int State;
 
 	[Tooltip("Прямая ссылка на ControllableAnimator")]

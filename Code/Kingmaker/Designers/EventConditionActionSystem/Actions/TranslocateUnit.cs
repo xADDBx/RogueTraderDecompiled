@@ -27,6 +27,10 @@ public class TranslocateUnit : GameAction
 	[Tooltip("Если true, то целевые ноды будут блокироваться даже если юнит имеет фичу Hidden")]
 	private bool m_ForceBlockTargetPosition;
 
+	[SerializeField]
+	[KDB("Принудительно обновляет блокеры юнита в новой позиции после перемещения, даже если юнит уже блокирует какие-то ноды.\nПо-хорошему должно быть всегда true, но в старом контенте может что-то неявно сломать (см. WH-516818).")]
+	private bool m_ForceUpdateBlocker;
+
 	[SerializeReference]
 	public AbstractUnitEvaluator Unit;
 
@@ -115,7 +119,7 @@ public class TranslocateUnit : GameAction
 		{
 			unit2.SnapToGrid();
 		}
-		unit.View.MovementAgent.UpdateBlocker(m_ForceBlockTargetPosition);
+		unit.View.MovementAgent.UpdateBlocker(m_ForceBlockTargetPosition, m_ForceUpdateBlocker);
 		if (m_CopyRotation && translocateOrientationEvaluator != null)
 		{
 			unit.SetOrientation(translocateOrientationEvaluator.GetValue());

@@ -155,6 +155,16 @@ public class OwlcatInputField : MonoBehaviour, IConfirmClickHandler, IConsoleEnt
 		}
 	}
 
+	public void SetInteractable(bool value)
+	{
+		if (!value)
+		{
+			Abort();
+		}
+		m_InputField.interactable = value;
+		m_Button.Interactable = value;
+	}
+
 	public bool IsValid()
 	{
 		return base.isActiveAndEnabled;

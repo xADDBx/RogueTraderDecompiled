@@ -214,6 +214,12 @@ public class QuestNotificatorBaseView : ViewBase<QuestNotificatorVM>
 		objective.SetCurrentQuest();
 		QuestNotificationEntityVM currentObjective = m_CurrentObjective;
 		m_CurrentObjective = objective;
+		if (m_CurrentQuest != null && m_CurrentQuest.Quest != objective.Quest)
+		{
+			base.ViewModel.HandleQuestShowed(m_CurrentQuest);
+			m_CurrentQuest = null;
+			m_QuestView.Bind(objective.QuestHeader);
+		}
 		m_Title.gameObject.SetActive(value: true);
 		m_Title.text = objective.QuestName;
 		m_AddendumView.Bind(objective.IsAddendum ? objective : null);

@@ -369,12 +369,12 @@ public class Polymorph : UnitBuffComponentDelegate, IUnitSpawnHandler<EntitySubs
 		{
 			yield break;
 		}
-		newView.ParticlesSnapMap.RestoreBoneTransforms();
+		ObjectExtensions.Or(newView.ParticlesSnapMap, null)?.RestoreBoneTransforms();
 		bool doNotAdjustScale = true;
 		newView.DoNotAdjustScale = true;
 		oldView.DoNotAdjustScale = doNotAdjustScale;
-		float? oldCorpulence = oldView.ParticlesSnapMap["Locator_TorsoCenterFX"]?.Transform?.lossyScale.x;
-		float? newCorpulence = newView.ParticlesSnapMap["Locator_TorsoCenterFX"]?.Transform?.lossyScale.x;
+		float? oldCorpulence = ObjectExtensions.Or(oldView.ParticlesSnapMap, null)?["Locator_TorsoCenterFX"]?.Transform?.lossyScale.x;
+		float? newCorpulence = ObjectExtensions.Or(newView.ParticlesSnapMap, null)?["Locator_TorsoCenterFX"]?.Transform?.lossyScale.x;
 		if (!oldCorpulence.HasValue || !newCorpulence.HasValue)
 		{
 			oldCorpulence = oldView.Corpulence + 1f;

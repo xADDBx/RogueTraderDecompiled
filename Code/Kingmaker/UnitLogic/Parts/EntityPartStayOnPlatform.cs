@@ -35,6 +35,12 @@ public class EntityPartStayOnPlatform : MechanicEntityPart<MechanicEntity>, IHas
 		{
 			abstractUnitEntity.View.ForcePlaceAboveGround();
 			abstractUnitEntity.GetFamiliarLeaderOptional()?.TeleportFamiliarsToOwner(afterCutscene: true);
+			abstractUnitEntity.GetOptional<UnitPartPetOwner>()?.PlacePetIfLeftBehind();
+			UnitPartPetOwner unitPartPetOwner = (abstractUnitEntity as BaseUnitEntity)?.Master?.GetOptional<UnitPartPetOwner>();
+			if (unitPartPetOwner?.PetUnit == abstractUnitEntity)
+			{
+				unitPartPetOwner.PlacePetIfLeftBehind();
+			}
 		}
 	}
 

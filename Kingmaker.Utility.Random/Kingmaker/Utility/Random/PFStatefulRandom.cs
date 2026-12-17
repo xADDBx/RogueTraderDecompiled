@@ -275,6 +275,7 @@ public static class PFStatefulRandom
 		list.Remove(PreviewUnitRandom);
 		list.Remove(Visuals.AnimationIdle);
 		list.Remove(Visuals.DollRoom);
+		list.Remove(Visuals.Critters);
 		list.Remove(Visuals.Particles);
 		list.Remove(Visuals.Sounds);
 		list.Remove(Visuals.UnitAsks);

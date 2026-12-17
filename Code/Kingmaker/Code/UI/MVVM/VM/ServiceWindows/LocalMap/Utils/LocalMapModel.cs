@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Kingmaker.AreaLogic.Etudes;
 using Owlcat.Runtime.Core.Utility;
 using UnityEngine;
 
@@ -8,8 +9,10 @@ public static class LocalMapModel
 {
 	public static readonly HashSet<ILocalMapMarker> Markers = new HashSet<ILocalMapMarker>();
 
+	public static Bounds CurrentBounds => EtudeBracketOverrideAreaBounds.GetLocalMapBounds(Game.Instance.CurrentlyLoadedAreaPart);
+
 	public static bool IsInCurrentArea(Vector3 pos)
 	{
-		return Game.Instance.CurrentlyLoadedAreaPart.Bounds.LocalMapBounds.ContainsXZ(pos);
+		return CurrentBounds.ContainsXZ(pos);
 	}
 }
