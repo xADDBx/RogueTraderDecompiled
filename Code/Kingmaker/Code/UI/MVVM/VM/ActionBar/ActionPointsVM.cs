@@ -3,6 +3,7 @@ using System.Linq;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.Blueprints.Root.Strings;
 using Kingmaker.Code.UI.MVVM.VM.Common.UnitState;
+using Kingmaker.Controllers.Combat;
 using Kingmaker.Controllers.TurnBased;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Interfaces;
@@ -116,11 +117,15 @@ public class ActionPointsVM : BaseDisposable, IViewModel, IBaseDisposable, IDisp
 	{
 		if (m_UnitUIWrapper.MechanicEntity != null && m_UnitUIWrapper.CombatState != null)
 		{
-			MaxBlueAP.Value = Mathf.Max(m_UnitUIWrapper.CombatState.ActionPointsBlueMax, m_UnitUIWrapper.CombatState.ActionPointsBlue);
+			PartUnitCombatState combatState = m_UnitUIWrapper.CombatState;
+			bool isInCombat = combatState.IsInCombat;
+			float num = (isInCombat ? combatState.ActionPointsBlueMax : ((float)(int)combatState.WarhammerInitialAPBlue));
+			int num2 = (isInCombat ? combatState.ActionPointsYellowMax : ((int)combatState.WarhammerInitialAPYellow));
+			MaxBlueAP.Value = (isInCombat ? Mathf.Max(num, combatState.ActionPointsBlue) : num);
 			BlueAP.Value = GetBlueAP();
 			PredictedBlueAP.Value = BlueAP.Value;
 			SpentBlueAP.Value = m_UnitUIWrapper.CombatState.ActionPointsBlueSpentThisTurn;
-			MaxYellowAP.Value = Mathf.Max(m_UnitUIWrapper.CombatState.ActionPointsYellowMax, m_UnitUIWrapper.CombatState.ActionPointsYellow);
+			MaxYellowAP.Value = (isInCombat ? Mathf.Max(num2, combatState.ActionPointsYellow) : num2);
 			YellowAP.Value = m_UnitUIWrapper.CombatState.ActionPointsYellow;
 			PredictedYellowAP.Value = YellowAP.Value;
 			SpentYellowAP.Value = GetSpentYellowAP();

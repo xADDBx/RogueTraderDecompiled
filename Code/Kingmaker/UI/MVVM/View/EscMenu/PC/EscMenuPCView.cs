@@ -88,7 +88,7 @@ public class EscMenuPCView : EscMenuBaseView
 
 	private void OnQuickLoadConfirm()
 	{
-		UIUtility.ShowMessageBox(UIStrings.Instance.SaveLoadTexts.ConfirmQuickLoad, DialogMessageBoxBase.BoxType.Dialog, delegate(DialogMessageBoxBase.BoxButton button)
+		UIUtility.ShowMessageBox(base.ViewModel.GetQuickLoadConfirmText(), DialogMessageBoxBase.BoxType.Dialog, delegate(DialogMessageBoxBase.BoxButton button)
 		{
 			if (button == DialogMessageBoxBase.BoxButton.Yes)
 			{

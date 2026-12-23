@@ -72,7 +72,7 @@ public class GameLogEventAbility : GameLogEventBrackets<GameLogEventAbility>
 				GameLogEventAttack gameLogEventAttack2 = ScatterAttacks[num];
 				if (gameLogEventAttack2.RollPerformAttackRule.ResultIsHit && !gameLogEventAttack.RollPerformAttackRule.IsMelee && gameLogEventAttack.RollPerformAttackRule.BurstIndex == gameLogEventAttack2.RollPerformAttackRule.BurstIndex)
 				{
-					if (gameLogEventAttack.RollPerformAttackRule.Ability.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade)
+					if (gameLogEventAttack.RollPerformAttackRule.Ability.Blueprint.AbilityTag != AbilityTag.ThrowingGrenade && gameLogEventAttack2.RollRuleDamage != null)
 					{
 						bool flag = gameLogEventAttack2.RollRuleDamage.ResultOverpenetration?.IsRicochet ?? false;
 						gameLogEventAttack2.SetRicochetTrigger(flag);

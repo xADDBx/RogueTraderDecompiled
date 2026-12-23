@@ -181,7 +181,28 @@ public class MainMenuVM : VMBase, IUIMainMenu
 
 	public void LoadLastGame()
 	{
-		EnterGame(LoadLastSave);
+		Game.Instance.SaveManager.UpdateSaveListIfNeeded();
+		MainThreadDispatcher.StartCoroutine(UIUtilityCheckSaves.WaitForSaveUpdated(delegate
+		{
+			SaveInfo save = Game.Instance.SaveManager.GetAnyLatestSave();
+			if (save == null)
+			{
+				EnterGame(delegate
+				{
+					Game.Instance.LoadNewGame();
+				});
+			}
+			else
+			{
+				UIUtilityCheckSaves.ConfirmModdedSaveLoad(save, delegate
+				{
+					EnterGame(delegate
+					{
+						Game.Instance.LoadGameFromMainMenu(save);
+					});
+				});
+			}
+		}));
 	}
 
 	public void ShowNetLobby()
@@ -299,23 +320,6 @@ public class MainMenuVM : VMBase, IUIMainMenu
 		Runner.StartManually();
 		m_EnterGameStarted = false;
 		Runner.ShouldStartManually = false;
-	}
-
-	private void LoadLastSave()
-	{
-		Game.Instance.SaveManager.UpdateSaveListIfNeeded();
-		MainThreadDispatcher.StartCoroutine(UIUtilityCheckSaves.WaitForSaveUpdated(delegate
-		{
-			SaveInfo anyLatestSave = Game.Instance.SaveManager.GetAnyLatestSave();
-			if (anyLatestSave != null)
-			{
-				Game.Instance.LoadGameFromMainMenu(anyLatestSave);
-			}
-			else
-			{
-				Game.Instance.LoadNewGame();
-			}
-		}));
 	}
 
 	private static bool IsVersionUpdated()

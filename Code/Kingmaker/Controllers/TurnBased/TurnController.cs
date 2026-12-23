@@ -315,19 +315,25 @@ public class TurnController : IControllerEnable, IController, IControllerDisable
 
 	public void OnDisable()
 	{
-		UnitCombatLeaveController.TickGroups(ignoreTimer: true);
-		if (Data.InCombat && (CurrentUnit == null || Data.EndTurnRequested) && !m_OnAreaBeginUnloading)
+		try
 		{
-			if (IsRoamingTurn)
+			UnitCombatLeaveController.TickGroups(ignoreTimer: true);
+			if (Data.InCombat && (CurrentUnit == null || Data.EndTurnRequested) && !m_OnAreaBeginUnloading)
 			{
-				EndRoamingUnitsTurn();
+				if (IsRoamingTurn)
+				{
+					EndRoamingUnitsTurn();
+				}
+				EndUnitTurn(CurrentUnit, isTurnBased: true, Data.EndTurnRequested);
 			}
-			EndUnitTurn(CurrentUnit, isTurnBased: true, Data.EndTurnRequested);
 		}
-		EventBus.Unsubscribe(VeilThicknessCounter);
-		EventBus.Unsubscribe(MomentumController);
-		MomentumController.OnDisable();
-		Game.Instance.Player.UISettings.StopSpeedUp();
+		finally
+		{
+			EventBus.Unsubscribe(VeilThicknessCounter);
+			EventBus.Unsubscribe(MomentumController);
+			MomentumController.OnDisable();
+			Game.Instance.Player.UISettings.StopSpeedUp();
+		}
 	}
 
 	public void OnStop()

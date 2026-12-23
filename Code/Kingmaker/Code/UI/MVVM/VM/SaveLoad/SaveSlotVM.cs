@@ -47,6 +47,8 @@ public class SaveSlotVM : SelectionGroupEntityVM
 
 	public List<List<string>> DlcRequiredMap = new List<List<string>>();
 
+	public readonly ReactiveProperty<string> ModdedSaveWarning = new ReactiveProperty<string>();
+
 	public readonly BoolReactiveProperty ShowAutoSaveMark = new BoolReactiveProperty();
 
 	public readonly BoolReactiveProperty ShowQuickSaveMark = new BoolReactiveProperty();
@@ -60,6 +62,8 @@ public class SaveSlotVM : SelectionGroupEntityVM
 	public readonly BoolReactiveProperty ShowArrowPartyHint = new BoolReactiveProperty();
 
 	private readonly SaveLoadActions m_SaveLoadActions;
+
+	private bool m_ModdedSaveWarningRequested;
 
 	public SaveInfo Reference { get; private set; }
 
@@ -185,6 +189,24 @@ public class SaveSlotVM : SelectionGroupEntityVM
 		}
 		IsCurrentIronManSave.Value = saveInfo.Type == SaveInfo.SaveType.IronMan && !RootUIContext.Instance.IsMainMenu && saveInfo.GameId == Game.Instance.Player.GameId;
 		CheckDLC();
+		if (m_ModdedSaveWarningRequested)
+		{
+			UpdateModdedSaveWarning();
+		}
+	}
+
+	public void RequestModdedSaveWarning()
+	{
+		if (!m_ModdedSaveWarningRequested)
+		{
+			m_ModdedSaveWarningRequested = true;
+			UpdateModdedSaveWarning();
+		}
+	}
+
+	private void UpdateModdedSaveWarning()
+	{
+		ModdedSaveWarning.Value = UIUtilityCheckSaves.GetModdedSaveWarning(Reference);
 	}
 
 	public void TrySetSaveName(string newName)
@@ -237,6 +259,7 @@ public class SaveSlotVM : SelectionGroupEntityVM
 		TimeInGame.Value = string.Empty;
 		ShowDlcRequiredLabel.Value = false;
 		IsCurrentIronManSave.Value = false;
+		ModdedSaveWarning.Value = null;
 		ShowAutoSaveMark.Value = false;
 		ShowQuickSaveMark.Value = false;
 		ReactiveProperty<List<SaveLoadPortraitVM>> partyPortraits = PartyPortraits;

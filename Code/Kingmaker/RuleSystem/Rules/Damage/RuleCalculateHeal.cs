@@ -50,6 +50,8 @@ public class RuleCalculateHeal : RulebookTargetEvent
 
 	public bool Nullify { get; set; }
 
+	public bool IgnoreModifiers { get; set; }
+
 	public bool UIIsCritical
 	{
 		get
@@ -96,26 +98,37 @@ public class RuleCalculateHeal : RulebookTargetEvent
 	{
 		if (TargetHealth != null && !this.SkipBecauseOfShadow())
 		{
-			int num = 0;
+			int num = ((!IgnoreModifiers) ? FlatBonus : 0);
+			int num2 = ((!IgnoreModifiers) ? PercentBonus : 0);
+			int num3 = 0;
 			if (UseDiceFormula)
 			{
 				HealFormula = new DiceFormula(HealFormula.Rolls, HealFormula.Dice);
-				MinHealingModified = HealFormula.MinValue(Bonus + FlatBonus) * (100 + PercentBonus) / 100;
-				MaxHealingModified = HealFormula.MaxValue(Bonus + FlatBonus) * (100 + PercentBonus) / 100;
+				MinHealingModified = HealFormula.MinValue(Bonus + num) * (100 + num2) / 100;
+				MaxHealingModified = HealFormula.MaxValue(Bonus + num) * (100 + num2) / 100;
 				DiceResult = Dice.D(HealFormula);
 			}
 			else
 			{
-				float num2 = Math.Clamp((float)Dice.D(new DiceFormula(1, DiceType.D100)) / 100f, 0f, 1f);
-				MinHealingModified = (MinHealing + Bonus + FlatBonus) * (100 + PercentBonus) / 100;
-				MaxHealingModified = (MaxHealing + Bonus + FlatBonus) * (100 + PercentBonus) / 100;
-				DiceResult = MinHealing + Mathf.RoundToInt((float)(MaxHealing - MinHealing) * num2);
+				float num4 = Math.Clamp((float)Dice.D(new DiceFormula(1, DiceType.D100)) / 100f, 0f, 1f);
+				MinHealingModified = (MinHealing + Bonus + num) * (100 + num2) / 100;
+				MaxHealingModified = (MaxHealing + Bonus + num) * (100 + num2) / 100;
+				DiceResult = MinHealing + Mathf.RoundToInt((float)(MaxHealing - MinHealing) * num4);
 			}
-			num += DiceResult + Bonus;
-			ValueWithoutReduction = Math.Max(0, num);
-			UIValueBase = Math.Min(ValueWithoutReduction, TargetHealth.Damage);
-			UIValueWithoutCriticalBonus = (UIValueBase + FlatBonus) * (100 + PercentBonus - UIPercentCriticalBonus) / 100;
-			Value = ((!Nullify) ? ((Math.Min(ValueWithoutReduction, TargetHealth.Damage) + FlatBonus) * (100 + PercentBonus) / 100) : 0);
+			num3 += DiceResult + Bonus;
+			ValueWithoutReduction = Math.Max(0, num3);
+			if (IgnoreModifiers)
+			{
+				UIValueBase = ValueWithoutReduction;
+				UIValueWithoutCriticalBonus = ValueWithoutReduction;
+				Value = ValueWithoutReduction;
+			}
+			else
+			{
+				UIValueBase = Math.Min(ValueWithoutReduction, TargetHealth.Damage);
+				UIValueWithoutCriticalBonus = (UIValueBase + FlatBonus) * (100 + PercentBonus - UIPercentCriticalBonus) / 100;
+				Value = ((!Nullify) ? ((Math.Min(ValueWithoutReduction, TargetHealth.Damage) + FlatBonus) * (100 + PercentBonus) / 100) : 0);
+			}
 		}
 	}
 }

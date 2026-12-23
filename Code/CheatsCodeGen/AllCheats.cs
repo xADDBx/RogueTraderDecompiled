@@ -2212,19 +2212,28 @@ public static class AllCheats
 		new CheatMethodInfoInternal(new Action(Replay.NeedToSaveState.TurnOff), "void TurnOff()", "replay_log_off", "Disables per-tick game-state logging used by replay recording.", "", ExecutionPolicy.All, new CheatParameter[0], "void", "NeedToSaveState"),
 		new CheatMethodInfoInternal(new Action(TexturesQualityController.EnableTextureQualityLoweringToReduceMemoryUsage), "void EnableTextureQualityLoweringToReduceMemoryUsage()", "enable_texture_quality_lowering_to_reduce_memory_usage", "Enables automatic texture-quality lowering to reduce memory usage.", "", ExecutionPolicy.All, new CheatParameter[0], "void", "Graphics"),
 		new CheatMethodInfoInternal(new Action(TexturesQualityController.DisableTextureQualityLoweringToReduceMemoryUsage), "void DisableTextureQualityLoweringToReduceMemoryUsage()", "disable_texture_quality_lowering_to_reduce_memory_usage", "Disables automatic texture-quality lowering (restores full mip levels).", "", ExecutionPolicy.All, new CheatParameter[0], "void", "Graphics"),
-		new CheatMethodInfoInternal(new Action<int, string>(TexturesQualityController.TexturesMipmapLevelController.CheatSetMipMapLevel), "void CheatSetMipMapLevel(int level, string groupName = null)", "set_mipmap_level", "Sets the texture mipmap limit level, optionally for a named texture group.", "", ExecutionPolicy.PlayMode, new CheatParameter[2]
+		new CheatMethodInfoInternal(new Action<int>(TexturesQualityController.TexturesMipmapLevelController.CheatSetGlobalMipmapLimit), "void CheatSetGlobalMipmapLimit(int level)", "set_global_mipmap", "Sets the global texture mipmap limit.", "", ExecutionPolicy.PlayMode, new CheatParameter[1]
 		{
 			new CheatParameter
 			{
 				Name = "level",
 				Type = "System.Int32",
 				HasDefaultValue = false
-			},
+			}
+		}, "void", "Graphics"),
+		new CheatMethodInfoInternal(new Action<string, int>(TexturesQualityController.TexturesMipmapLevelController.CheatSetMipmapGroupOffset), "void CheatSetMipmapGroupOffset(string groupName, int offset)", "set_mipmap_group_offset", "Sets the mipmap limit offset over the global limit for a named texture group.", "", ExecutionPolicy.PlayMode, new CheatParameter[2]
+		{
 			new CheatParameter
 			{
 				Name = "groupName",
 				Type = "System.String",
-				HasDefaultValue = true
+				HasDefaultValue = false
+			},
+			new CheatParameter
+			{
+				Name = "offset",
+				Type = "System.Int32",
+				HasDefaultValue = false
 			}
 		}, "void", "Graphics"),
 		new CheatMethodInfoInternal(new Action(SettingsRoot.DeletePlayerPrefs), "void DeletePlayerPrefs()", "clear_prefs", "Deletes all PlayerPrefs.", "", ExecutionPolicy.All, new CheatParameter[0], "void", "Settings"),

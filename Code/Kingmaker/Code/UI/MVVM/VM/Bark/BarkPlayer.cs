@@ -58,9 +58,13 @@ public static class BarkPlayer
 				h.HandleOnShowBark(text);
 			}, isCheckRuntime: true);
 		}
-		if (entity == null || !entity.IsVisibleForPlayer)
+		if (!entity.IsVisibleForPlayer)
 		{
-			return null;
+			if (!synced)
+			{
+				return null;
+			}
+			return BarkHandle.CreateLocallyFinished(entity);
 		}
 		if (string.IsNullOrEmpty(overrideName))
 		{

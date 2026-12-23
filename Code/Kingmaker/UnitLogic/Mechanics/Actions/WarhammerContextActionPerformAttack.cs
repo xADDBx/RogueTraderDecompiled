@@ -56,6 +56,9 @@ public class WarhammerContextActionPerformAttack : ContextAction, IDamagePredict
 	[ShowIf("UseCurrentWeapon")]
 	public AttackHand Hand;
 
+	[ShowIf("UseCurrentWeapon")]
+	public bool CountAsAoE;
+
 	public bool PerformActionsOnDamagePortion;
 
 	public bool PerformActionsOnHit;
@@ -186,6 +189,7 @@ public class WarhammerContextActionPerformAttack : ContextAction, IDamagePredict
 		return new AbilityData(blueprintAbility, caster)
 		{
 			IsCharge = (sourceAbility?.IsCharge ?? false),
+			CountAsAoE = CountAsAoE,
 			OverrideWeapon = weapon
 		};
 	}

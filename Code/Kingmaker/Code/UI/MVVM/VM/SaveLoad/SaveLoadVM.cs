@@ -217,9 +217,9 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 	{
 		SaveInfo si = saveInfo ?? SelectedSaveSlot.Value?.Reference;
 		SaveInfo saveInfo2 = si;
-		bool flag = saveInfo2 != null && saveInfo2.Type == SaveInfo.SaveType.IronMan;
-		bool flag2 = RootUIContext.Instance.IsMainMenu || !SettingsRoot.Difficulty.OnlyOneSave;
-		if (PhotonManager.Lobby.IsActive && flag)
+		bool isIronManSave = saveInfo2 != null && saveInfo2.Type == SaveInfo.SaveType.IronMan;
+		bool ironManNowNotActive = RootUIContext.Instance.IsMainMenu || !SettingsRoot.Difficulty.OnlyOneSave;
+		if (PhotonManager.Lobby.IsActive && isIronManSave)
 		{
 			EventBus.RaiseEvent(delegate(IWarningNotificationUIHandler h)
 			{
@@ -227,7 +227,7 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 			});
 			return;
 		}
-		IsCurrentIronManSave.Value = flag && !RootUIContext.Instance.IsMainMenu && si.GameId == Game.Instance.Player.GameId;
+		IsCurrentIronManSave.Value = isIronManSave && !RootUIContext.Instance.IsMainMenu && si.GameId == Game.Instance.Player.GameId;
 		if (IsCurrentIronManSave.Value)
 		{
 			UIUtility.ShowMessageBox(UIStrings.Instance.SaveLoadTexts.CannotLoadCurrentIronManSave, DialogMessageBoxBase.BoxType.Message, delegate
@@ -235,7 +235,24 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 			});
 			return;
 		}
-		string text = ((flag && flag2) ? ((string)UIStrings.Instance.SaveLoadTexts.YouLoadIronManSave) : ((!flag && !flag2) ? ((string)UIStrings.Instance.SaveLoadTexts.YouLoadNotIronManSave) : string.Empty));
+		string moddedSaveLoadConfirmText = UIUtilityCheckSaves.GetModdedSaveLoadConfirmText(si);
+		if (moddedSaveLoadConfirmText == null)
+		{
+			ContinueLoad(si, isIronManSave, ironManNowNotActive, confirmed: false);
+			return;
+		}
+		UIUtility.ShowMessageBox(moddedSaveLoadConfirmText, DialogMessageBoxBase.BoxType.Dialog, delegate(DialogMessageBoxBase.BoxButton button)
+		{
+			if (button == DialogMessageBoxBase.BoxButton.Yes)
+			{
+				ContinueLoad(si, isIronManSave, ironManNowNotActive, confirmed: true);
+			}
+		});
+	}
+
+	private void ContinueLoad(SaveInfo si, bool isIronManSave, bool ironManNowNotActive, bool confirmed)
+	{
+		string text = ((isIronManSave && ironManNowNotActive) ? ((string)UIStrings.Instance.SaveLoadTexts.YouLoadIronManSave) : ((!isIronManSave && !ironManNowNotActive) ? ((string)UIStrings.Instance.SaveLoadTexts.YouLoadNotIronManSave) : string.Empty));
 		if (!string.IsNullOrWhiteSpace(text))
 		{
 			UIUtility.ShowMessageBox(text, DialogMessageBoxBase.BoxType.Dialog, delegate(DialogMessageBoxBase.BoxButton button)
@@ -248,20 +265,20 @@ public class SaveLoadVM : BaseDisposable, ISavesUpdatedHandler, ISubscriber, IVi
 						{
 							LoadingProcess.Instance.StartLoadingProcess(Game.Instance.SaveManager.SaveRoutine(Game.Instance.SaveManager.GetNextAutoslot(), forceAuto: true), delegate
 							{
-								m_LoadService.Load(si);
+								m_LoadService.Load(si, confirmed);
 							}, LoadingProcessTag.Save);
 						}));
 					}
 					else
 					{
-						m_LoadService.Load(si);
+						m_LoadService.Load(si, confirmed);
 					}
 				}
 			});
 		}
 		else
 		{
-			m_LoadService.Load(si);
+			m_LoadService.Load(si, confirmed);
 		}
 	}
 

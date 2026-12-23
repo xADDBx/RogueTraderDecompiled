@@ -184,6 +184,10 @@ public abstract class AbstractUnitEntityView : MechanicEntityView, IAreaHandler,
 		}
 		set
 		{
+			if (EntityData == null)
+			{
+				return;
+			}
 			if (SetValueSafe(m_MouseHighlighted, value))
 			{
 				UpdateHighlight();

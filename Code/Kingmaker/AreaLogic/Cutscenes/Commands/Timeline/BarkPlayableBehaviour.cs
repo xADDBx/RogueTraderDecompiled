@@ -34,7 +34,7 @@ public class BarkPlayableBehaviour : IPlayableBehaviour
 	{
 		if (Application.isPlaying && (bool)Owner)
 		{
-			BarkPlayer.Bark(Owner.EntityData, SharedText.String, Duration);
+			BarkPlayer.Bark(Owner.EntityData, SharedText.String, Duration, playVoiceOver: false, null, synced: false);
 		}
 	}
 

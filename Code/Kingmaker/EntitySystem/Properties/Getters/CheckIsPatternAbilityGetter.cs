@@ -1,5 +1,6 @@
 using Kingmaker.Blueprints.JsonSystem.Helpers;
 using Kingmaker.EntitySystem.Properties.BaseGetter;
+using Kingmaker.UnitLogic.Abilities;
 
 namespace Kingmaker.EntitySystem.Properties.Getters;
 
@@ -8,7 +9,12 @@ public class CheckIsPatternAbilityGetter : PropertyGetter, PropertyContextAccess
 {
 	protected override int GetBaseValue()
 	{
-		if (this.GetAbility()?.GetPatternSettings() == null)
+		AbilityData ability = this.GetAbility();
+		if (ability == null)
+		{
+			return 0;
+		}
+		if (!ability.CountAsAoE && ability.GetPatternSettings() == null)
 		{
 			return 0;
 		}

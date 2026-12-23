@@ -79,7 +79,11 @@ public class GameOverVM : CommonStaticComponentVM
 	{
 		MainThreadDispatcher.StartCoroutine(UIUtilityCheckSaves.WaitForSaveUpdated(delegate
 		{
-			Game.Instance.LoadGame(SaveManager.GetLatestSave((SaveInfo info) => info.Type != SaveInfo.SaveType.IronMan));
+			SaveInfo save = SaveManager.GetLatestSave((SaveInfo info) => info.Type != SaveInfo.SaveType.IronMan);
+			UIUtilityCheckSaves.ConfirmModdedSaveLoad(save, delegate
+			{
+				Game.Instance.LoadGame(save);
+			});
 		}));
 	}
 

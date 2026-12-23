@@ -60,6 +60,9 @@ public class SaveSlotBaseView : SelectionGroupEntityView<SaveSlotVM>, IWidgetVie
 	[SerializeField]
 	private Image m_IronManIcon;
 
+	[SerializeField]
+	private Image m_ModdedSaveWarningIcon;
+
 	[Header("Portraits")]
 	[SerializeField]
 	private SaveLoadPortraitBaseView m_PortraitPrefab;
@@ -111,6 +114,15 @@ public class SaveSlotBaseView : SelectionGroupEntityView<SaveSlotVM>, IWidgetVie
 		if (flag && m_IronManIcon != null)
 		{
 			m_IronManIcon.SetHint(UIStrings.Instance.SaveLoadTexts.SaveHasIronManMode);
+		}
+		if (m_ModdedSaveWarningIcon != null)
+		{
+			AddDisposable(base.ViewModel.ModdedSaveWarning.Subscribe(delegate(string warning)
+			{
+				m_ModdedSaveWarningIcon.gameObject.SetActive(warning != null);
+			}));
+			AddDisposable(m_ModdedSaveWarningIcon.SetHint(base.ViewModel.ModdedSaveWarning));
+			base.ViewModel.RequestModdedSaveWarning();
 		}
 	}
 

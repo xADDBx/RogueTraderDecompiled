@@ -187,18 +187,21 @@ public class AttackOfOpportunityController : IController, IUnitRunCommandHandler
 	{
 		if (abilityBp != null)
 		{
-			callback?.Invoke(MakeSpellAttackOfOpportunity(attacker, target, reason, abilityBp));
+			UnitCommandHandle obj = MakeSpellAttackOfOpportunity(attacker, target, reason, abilityBp);
+			callback?.Invoke(obj);
 		}
 		else if (attacker.GetThreatHand()?.MaybeWeapon != null)
 		{
 			GetSuitablePositionForAttackOfOpportunity(attacker, target, canMove, delegate(CustomGridNodeBase suitableAttackerNode, Dictionary<GraphNode, WarhammerPathPlayerCell> reachable)
 			{
-				callback?.Invoke(MakeAttackOfOpportunity(suitableAttackerNode, attacker, target, reason, canMove, canUseInRange, reachable));
+				UnitCommandHandle obj3 = MakeAttackOfOpportunity(suitableAttackerNode, attacker, target, reason, canMove, canUseInRange, reachable);
+				callback?.Invoke(obj3);
 			});
 		}
 		else if (canUseInRange)
 		{
-			callback?.Invoke(MakeRangedAttackOfOpportunity(attacker, target, reason));
+			UnitCommandHandle obj2 = MakeRangedAttackOfOpportunity(attacker, target, reason);
+			callback?.Invoke(obj2);
 		}
 		else
 		{

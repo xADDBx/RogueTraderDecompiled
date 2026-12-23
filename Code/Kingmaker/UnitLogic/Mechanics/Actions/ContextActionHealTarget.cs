@@ -28,6 +28,9 @@ public class ContextActionHealTarget : ContextAction
 	[ShowIf("UseMinMaxValues")]
 	public ContextValue Bonus;
 
+	[KDB("Если галочка включена - хил пройдет строго на указанное кол-во здоровья, без влияния баффов и других триггеров на его значение")]
+	public bool IgnoreHealModifiers;
+
 	public override string GetCaption()
 	{
 		return $"Heal {Value} of hit point damage";
@@ -45,8 +48,9 @@ public class ContextActionHealTarget : ContextAction
 		}
 		else
 		{
-			RuleHealDamage rule = (UseMinMaxValues ? new RuleHealDamage(base.Context.MaybeCaster, base.Target.Entity, MinHealing.Calculate(base.Context), MaxHealing.Calculate(base.Context), Bonus.Calculate(base.Context)) : new RuleHealDamage(base.Context.MaybeCaster, base.Target.Entity, new DiceFormula(Value.DiceCountValue.Calculate(base.Context), Value.DiceType), Value.BonusValue.Calculate(base.Context), base.Context.SourceAbilityContext?.Ability));
-			base.Context.TriggerRule(rule);
+			RuleHealDamage ruleHealDamage = (UseMinMaxValues ? new RuleHealDamage(base.Context.MaybeCaster, base.Target.Entity, MinHealing.Calculate(base.Context), MaxHealing.Calculate(base.Context), Bonus.Calculate(base.Context)) : new RuleHealDamage(base.Context.MaybeCaster, base.Target.Entity, new DiceFormula(Value.DiceCountValue.Calculate(base.Context), Value.DiceType), Value.BonusValue.Calculate(base.Context), base.Context.SourceAbilityContext?.Ability));
+			ruleHealDamage.CalculateHealRule.IgnoreModifiers = IgnoreHealModifiers;
+			base.Context.TriggerRule(ruleHealDamage);
 		}
 	}
 
@@ -58,7 +62,9 @@ public class ContextActionHealTarget : ContextAction
 		}
 		using (ContextData<DisableStatefulRandomContext>.Request())
 		{
-			RuleCalculateHeal ruleCalculateHeal = (UseMinMaxValues ? Rulebook.Trigger(new RuleCalculateHeal(context.Caster, target, MinHealing.Calculate(context), MaxHealing.Calculate(context), Bonus.Calculate(context))) : Rulebook.Trigger(new RuleCalculateHeal(context.Caster, target, new DiceFormula(Value.DiceCountValue.Calculate(context), Value.DiceType), Value.BonusValue.Calculate(context))));
+			RuleCalculateHeal ruleCalculateHeal = ((!UseMinMaxValues) ? new RuleCalculateHeal(context.Caster, target, new DiceFormula(Value.DiceCountValue.Calculate(context), Value.DiceType), Value.BonusValue.Calculate(context)) : new RuleCalculateHeal(context.Caster, target, MinHealing.Calculate(context), MaxHealing.Calculate(context), Bonus.Calculate(context)));
+			ruleCalculateHeal.IgnoreModifiers = IgnoreHealModifiers;
+			Rulebook.Trigger(ruleCalculateHeal);
 			return new HealPredictionData
 			{
 				Bonus = ruleCalculateHeal.Bonus,

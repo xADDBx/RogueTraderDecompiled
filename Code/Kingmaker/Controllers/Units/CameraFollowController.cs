@@ -75,22 +75,28 @@ public class CameraFollowController : IControllerTick, IController, IControllerS
 
 	public void OnDisable()
 	{
-		SetTimescale(1f, force: true);
-		if (m_IsSpaceCombat)
-		{
-			m_SpaceTasksProvider.Dispose();
-			m_SpaceTasksProvider = null;
-			return;
-		}
 		try
 		{
-			m_TasksProvider.FlushTurnStartFocus();
+			SetTimescale(1f, force: true);
+			if (!m_IsSpaceCombat)
+			{
+				m_TasksProvider?.FlushTurnStartFocus();
+			}
 		}
 		finally
 		{
-			m_TasksProvider.Dispose();
-			m_TasksProvider = null;
+			DisposeTasksProviders();
 		}
+	}
+
+	private void DisposeTasksProviders()
+	{
+		SurfaceCombatFollowTasksProvider tasksProvider = m_TasksProvider;
+		SpaceCombatFollowTasksProvider spaceTasksProvider = m_SpaceTasksProvider;
+		m_TasksProvider = null;
+		m_SpaceTasksProvider = null;
+		tasksProvider?.Dispose();
+		spaceTasksProvider?.Dispose();
 	}
 
 	void IControllerStop.OnStop()

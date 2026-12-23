@@ -1710,7 +1710,7 @@ public sealed class Player : Entity, IDisposable, IHashable
 
 	private void ApplySwitchOnDlcLoad()
 	{
-		Game.Instance.QuickLoadGame();
+		Game.Instance.QuickLoadGame(confirmed: true);
 	}
 
 	public bool IsBlockedOn(AbstractUnitCommand command)

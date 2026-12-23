@@ -25,7 +25,7 @@ public class CheckAbilityIsAoEGetter : PropertyGetter, PropertyContextAccessor.I
 			return 0;
 		}
 		IAbilityAoEPatternProvider abilityAoEPatternProvider = ability.Blueprint.PatternSettings ?? ability.Blueprint.PatternProviderPerCast?.GetPatternProvider(ability);
-		if ((abilityAoEPatternProvider == null || (DoNotIncludeScatter && abilityAoEPatternProvider is ScatterPattern)) && (!IncludeAreaEffects || !ability.IsAOE) && (!ability.Caster.Features.AllAttacksCountAsAoe || (ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && ability.Blueprint.GetComponent<AbilityMeleeBurst>() == null)))
+		if ((abilityAoEPatternProvider == null || (DoNotIncludeScatter && abilityAoEPatternProvider is ScatterPattern)) && !ability.CountAsAoE && (!IncludeAreaEffects || !ability.IsAOE) && (!ability.Caster.Features.AllAttacksCountAsAoe || (ability.Blueprint.GetComponent<WarhammerAbilityAttackDelivery>() == null && ability.Blueprint.GetComponent<AbilityMeleeBurst>() == null)))
 		{
 			return 0;
 		}

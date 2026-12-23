@@ -545,14 +545,24 @@ public class UnitAnimationManager : AnimationManager, IEntitySubscriber, IUnitCo
 
 	private void TryInitLocoMotion()
 	{
-		if (m_LocoMotionHandle == null)
+		if (m_LocoMotionHandle != null)
 		{
-			m_LocoMotionHandle = ((IsInDollRoom && GetAction(UnitAnimationType.DollRoomLocoMotion) != null) ? CreateHandle(UnitAnimationType.DollRoomLocoMotion) : CreateHandle(UnitAnimationType.LocoMotion));
-			if (m_LocoMotionHandle != null)
+			return;
+		}
+		m_LocoMotionHandle = ((IsInDollRoom && GetAction(UnitAnimationType.DollRoomLocoMotion) != null) ? CreateHandle(UnitAnimationType.DollRoomLocoMotion) : CreateHandle(UnitAnimationType.LocoMotion));
+		if (m_LocoMotionHandle != null)
+		{
+			AnimationActionHandle currentAction = base.CurrentAction;
+			if (currentAction != null && !currentAction.IsReleased && !currentAction.IsFinished && !currentAction.DontReleaseOnInterrupt)
+			{
+				AddActionHandle(m_LocoMotionHandle);
+				m_LocoMotionHandle.StartInternal();
+			}
+			else
 			{
 				Execute(m_LocoMotionHandle);
-				m_LocoMotionHandle.ActiveAnimation?.Update(1f, 1f);
 			}
+			m_LocoMotionHandle.ActiveAnimation?.Update(1f, 1f);
 		}
 	}
 

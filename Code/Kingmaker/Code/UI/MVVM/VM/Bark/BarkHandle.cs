@@ -23,11 +23,13 @@ public class BarkHandle : IBarkHandle, IUpdatable
 
 	private SignalWrapper m_StopPlaySignal;
 
+	private bool m_FinishedLocally;
+
 	private BarkHandle(Entity entity, float duration = -1f, VoiceOverStatus voiceOverStatus = null, bool synced = true)
 	{
-		if (Game.Instance.CustomUpdateController.TryFind((IUpdatable x) => x is BarkHandle barkHandle && barkHandle.m_Entity == entity, out var result))
+		if (Game.Instance.CustomUpdateController.TryFind((IUpdatable x) => x is BarkHandle { m_FinishedLocally: false } barkHandle && barkHandle.m_Entity == entity, out var result))
 		{
-			((IBarkHandle)result).InterruptBark();
+			((BarkHandle)result).FinishLocally();
 		}
 		m_Entity = entity;
 		m_VoiceOverStatus = voiceOverStatus;
@@ -60,6 +62,36 @@ public class BarkHandle : IBarkHandle, IUpdatable
 		EventBus.RaiseEvent((IEntity)entity, (Action<IBarkHandler>)delegate(IBarkHandler h)
 		{
 			h.HandleOnShowLinkedBark(text, encyclopediaLink);
+		}, isCheckRuntime: true);
+	}
+
+	public static BarkHandle CreateLocallyFinished(Entity entity)
+	{
+		return new BarkHandle(entity)
+		{
+			m_RemainingTime = 0f,
+			m_FinishedLocally = true
+		};
+	}
+
+	private void FinishLocally()
+	{
+		if (!m_IsActive || m_FinishedLocally)
+		{
+			return;
+		}
+		if (m_StopPlaySignal.IsEmpty)
+		{
+			InterruptBark();
+			return;
+		}
+		m_FinishedLocally = true;
+		m_VoiceOverStatus?.Stop();
+		m_VoiceOverStatus = null;
+		m_RemainingTime = 0f;
+		EventBus.RaiseEvent((IEntity)m_Entity, (Action<IBarkHandler>)delegate(IBarkHandler h)
+		{
+			h.HandleOnHideBark();
 		}, isCheckRuntime: true);
 	}
 
@@ -107,18 +139,22 @@ public class BarkHandle : IBarkHandle, IUpdatable
 
 	public void InterruptBark()
 	{
-		if (m_IsActive)
+		if (!m_IsActive)
 		{
-			m_IsActive = false;
+			return;
+		}
+		m_IsActive = false;
+		if (!m_FinishedLocally)
+		{
 			EventBus.RaiseEvent((IEntity)m_Entity, (Action<IBarkHandler>)delegate(IBarkHandler h)
 			{
 				h.HandleOnHideBark();
 			}, isCheckRuntime: true);
-			Game.Instance.CustomUpdateController.Remove(this);
-			m_VoiceOverStatus?.Stop();
-			m_VoiceOverStatus = null;
-			m_RemainingTime = -1f;
-			m_StopPlaySignal = SignalWrapper.Empty;
 		}
+		Game.Instance.CustomUpdateController.Remove(this);
+		m_VoiceOverStatus?.Stop();
+		m_VoiceOverStatus = null;
+		m_RemainingTime = -1f;
+		m_StopPlaySignal = SignalWrapper.Empty;
 	}
 }

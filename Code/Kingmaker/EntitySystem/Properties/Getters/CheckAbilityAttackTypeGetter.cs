@@ -37,7 +37,7 @@ public class CheckAbilityAttackTypeGetter : PropertyGetter, PropertyContextAcces
 			return 1;
 		case AttackAbilityType.Pattern:
 		{
-			bool flag = ability.Blueprint.GetComponents<FakeAttackType>().Any((FakeAttackType fake) => fake.CountAsAoE && fake.CountAsScatter) || (bool)ability.Caster.Features.AllAttacksCountAsAoe;
+			bool flag = ability.Blueprint.GetComponents<FakeAttackType>().Any((FakeAttackType fake) => fake.CountAsAoE && fake.CountAsScatter) || (bool)ability.Caster.Features.AllAttacksCountAsAoe || ability.CountAsAoE;
 			if (!((ability.IsAOE && !ability.IsScatter) || flag))
 			{
 				return 0;
@@ -45,7 +45,7 @@ public class CheckAbilityAttackTypeGetter : PropertyGetter, PropertyContextAcces
 			return 1;
 		}
 		case AttackAbilityType.SingleShot:
-			if (!ability.IsSingleShot)
+			if (!ability.IsSingleShot || ability.CountAsAoE)
 			{
 				return 0;
 			}

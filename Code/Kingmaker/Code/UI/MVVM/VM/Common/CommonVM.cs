@@ -268,7 +268,7 @@ public class CommonVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposable
 		AddDisposable(disposable);
 	}
 
-	public void Load(SaveInfo saveInfo)
+	public void Load(SaveInfo saveInfo, bool confirmed = false)
 	{
 		Load(saveInfo, null);
 	}

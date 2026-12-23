@@ -4,15 +4,18 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using JetBrains.Annotations;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Area;
 using Kingmaker.Blueprints.Quests;
 using Kingmaker.Blueprints.Root;
 using Kingmaker.DLC;
 using Kingmaker.ElementsSystem.ContextData;
+using Kingmaker.GameInfo;
 using Kingmaker.Localization;
 using Kingmaker.Stores.DlcInterfaces;
 using Kingmaker.Utility.DotNetExtensions;
+using Kingmaker.Utility.Serialization;
 using Kingmaker.Utility.StatefulRandom;
 using MemoryPack;
 using MemoryPack.Formatters;
@@ -96,6 +99,12 @@ public class SaveInfo : IDisposable, IMemoryPackable<SaveInfo>, IMemoryPackForma
 			m_SaveInfo?.UpdateSaverMode();
 			m_SaveInfo = null;
 		}
+	}
+
+	private class GameStatisticMetaStub
+	{
+		[JsonProperty]
+		public GameMetaData Meta;
 	}
 
 	[Preserve]
@@ -320,6 +329,30 @@ public class SaveInfo : IDisposable, IMemoryPackable<SaveInfo>, IMemoryPackForma
 		SaveScreenshotManager.Instance.DisposeScreenshotTexture(Screenshot);
 		ScreenshotHighRes = null;
 		Screenshot = null;
+	}
+
+	[CanBeNull]
+	public GameMetaData ReadGameMetaData()
+	{
+		if (Saver == null)
+		{
+			return null;
+		}
+		try
+		{
+			string text;
+			using (GetReadScope())
+			{
+				using ISaver saver = Saver.Clone();
+				text = saver.ReadJson("statistic");
+			}
+			return (text == null) ? null : GameStatistic.Serializer.DeserializeObject<GameStatisticMetaStub>(text)?.Meta;
+		}
+		catch (Exception ex)
+		{
+			PFLog.Default.Exception(ex, "Cannot read game metadata from save " + FileName);
+			return null;
+		}
 	}
 
 	public IDisposable GetReadScope(bool upgradeable = false)

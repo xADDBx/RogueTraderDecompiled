@@ -654,6 +654,9 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		}
 	}
 
+	[JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+	public bool CountAsAoE { get; set; }
+
 	public bool IsHeroicAct => Blueprint.IsHeroicAct;
 
 	public bool IsDesperateMeasure => Blueprint.IsDesperateMeasure;
@@ -2562,6 +2565,8 @@ public class AbilityData : IUIDataProvider, IAbilityDataProviderForPattern, IHas
 		result.Append(ref val13);
 		Hash128 val14 = Kingmaker.StateHasher.Hashers.SimpleBlueprintHasher.GetHash128(FXSettingsOverride);
 		result.Append(ref val14);
+		bool val15 = CountAsAoE;
+		result.Append(ref val15);
 		return result;
 	}
 }

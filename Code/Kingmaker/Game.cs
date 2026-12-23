@@ -786,7 +786,10 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 			{
 				MakeQuickSave();
 			});
-			Keyboard.Bind("QuickLoad", QuickLoadGame);
+			Keyboard.Bind("QuickLoad", delegate
+			{
+				QuickLoadGame();
+			});
 			Keyboard.Bind("Stop", delegate
 			{
 				UIAccess.SelectionManager.Stop();
@@ -1307,6 +1310,7 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		{
 			h.OnAreaBeginUnloading();
 		});
+		State.ClearAwakeUnits();
 		EntitySpawner.Tick();
 		EntityDestroyer.Tick();
 		StopAllModes();
@@ -2265,11 +2269,11 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 		return baseUnitEntity;
 	}
 
-	public void QuickLoadGame()
+	public void QuickLoadGame(bool confirmed = false)
 	{
 		SaveManager.UpdateSaveListIfNeeded();
-		SaveInfo newestQuickslot = SaveManager.GetNewestQuickslot();
-		if (newestQuickslot == null)
+		SaveInfo newestSlot = SaveManager.GetNewestQuickslot();
+		if (newestSlot == null)
 		{
 			EventBus.RaiseEvent(delegate(IWarningNotificationUIHandler h)
 			{
@@ -2283,9 +2287,21 @@ public class Game : IGameDoStartMode, IGameDoStopMode, IGameDoSwitchCutsceneLock
 			}
 			PFLog.Default.Log(stringBuilder.ToString());
 		}
-		else if (!SettingsRoot.Difficulty.OnlyOneSave.GetValue() || !(newestQuickslot.GameId == Player.GameId))
+		else
 		{
-			LoadGame(newestQuickslot);
+			if (SettingsRoot.Difficulty.OnlyOneSave.GetValue() && newestSlot.GameId == Player.GameId)
+			{
+				return;
+			}
+			if (confirmed)
+			{
+				LoadGame(newestSlot);
+				return;
+			}
+			UIUtilityCheckSaves.ConfirmModdedSaveLoad(newestSlot, delegate
+			{
+				LoadGame(newestSlot);
+			});
 		}
 	}
 

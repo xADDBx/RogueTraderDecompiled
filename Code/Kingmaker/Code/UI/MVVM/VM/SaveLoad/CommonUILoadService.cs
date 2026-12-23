@@ -19,14 +19,14 @@ public class CommonUILoadService : IUILoadService
 		m_DisposeAction = disposeAction;
 	}
 
-	public void Load(SaveInfo saveInfo)
+	public void Load(SaveInfo saveInfo, bool confirmed = false)
 	{
 		Action load = delegate
 		{
 			m_DisposeAction?.Invoke();
 			Game.Instance.LoadGame(saveInfo);
 		};
-		if (Game.Instance.CurrentMode == GameModeType.GameOver)
+		if (confirmed || Game.Instance.CurrentMode == GameModeType.GameOver)
 		{
 			load();
 			return;

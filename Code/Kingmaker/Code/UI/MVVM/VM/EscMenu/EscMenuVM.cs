@@ -101,12 +101,17 @@ public class EscMenuVM : BaseDisposable, IViewModel, IBaseDisposable, IDisposabl
 		}));
 	}
 
+	public string GetQuickLoadConfirmText()
+	{
+		return UIUtilityCheckSaves.GetModdedSaveLoadConfirmText(Game.Instance.SaveManager.GetNewestQuickslot()) ?? UIStrings.Instance.SaveLoadTexts.ConfirmQuickLoad.Text;
+	}
+
 	public void OnQuickLoad()
 	{
 		MainThreadDispatcher.StartCoroutine(UIUtilityCheckSaves.WaitForSaveUpdated(delegate
 		{
 			OnClose();
-			Game.Instance.QuickLoadGame();
+			Game.Instance.QuickLoadGame(confirmed: true);
 		}));
 	}
 

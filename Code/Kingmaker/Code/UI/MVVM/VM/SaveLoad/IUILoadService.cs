@@ -4,5 +4,5 @@ namespace Kingmaker.Code.UI.MVVM.VM.SaveLoad;
 
 public interface IUILoadService
 {
-	void Load(SaveInfo saveInfo);
+	void Load(SaveInfo saveInfo, bool confirmed = false);
 }
